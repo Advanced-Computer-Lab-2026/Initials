@@ -8,24 +8,24 @@ require("../models/Course");
 require("../models/CourseOffering");
 
 function validId(value) {
-return (
-    typeof value === "string" &&
-    mongoose.isObjectIdOrHexString(value)
-);
+  return (
+    typeof value === "string" && mongoose.isObjectIdOrHexString(value)
+  );
 }
 
 function toMinutes(time) {
-const [hours, minutes] = time.split(":").map(Number);
+  const [hours, minutes] = time.split(":").map(Number);
   return hours * 60 + minutes;
 }
 
-async function createScheduleTemplate(req, res) {
-try {
-    const { term, major, semester, studyGroup, slots } =
-    req.body || {};
+// Shared validation for create + update.
+// Returns { error: { status, body } } on failure,
+// or { data: { academicTerm, major, semester, studyGroup, slotIds } } on success.
+async function validateTemplatePayload(body) {
+  const { term, major, semester, studyGroup, slots } = body || {};
 
-    // 1. Validate the request fields.
-    if (
+  // 1. Validate request fields
+  if (
     !validId(term) ||
     !["CS", "DMET"].includes(major) ||
     !Number.isInteger(semester) ||
@@ -35,214 +35,323 @@ try {
     !Array.isArray(slots) ||
     slots.length === 0 ||
     !slots.every(validId)
-    ) {
-    return res.status(400).json({
-        message:
-        "Provide a valid term, major, semester, studyGroup and nonempty slots array",
-    });
-    }
+  ) {
+    return {
+      error: {
+        status: 400,
+        body: {
+          message:
+            "Provide a valid term, major, semester, studyGroup and nonempty slots array",
+        },
+      },
+    };
+  }
 
-    // ObjectId hex values are case-insensitive.
-    const slotIds = slots.map((id) => id.toLowerCase());
+  const slotIds = slots.map((id) => id.toLowerCase());
 
-    if (new Set(slotIds).size !== slotIds.length) {
-    return res.status(400).json({
-        message: "The same slot cannot be selected twice",
-    });
-    }
+  if (new Set(slotIds).size !== slotIds.length) {
+    return {
+      error: {
+        status: 400,
+        body: { message: "The same slot cannot be selected twice" },
+      },
+    };
+  }
 
-    // 2. Check that the academic term exists.
-    const academicTerm = await AcademicTerm.findById(term);
+  // 2. Term exists
+  const academicTerm = await AcademicTerm.findById(term);
+  if (!academicTerm) {
+    return {
+      error: {
+        status: 404,
+        body: { message: "Academic term not found" },
+      },
+    };
+  }
 
-    if (!academicTerm) {
-    return res.status(404).json({
-        message: "Academic term not found",
-    });
-    }
-
-    // 3. Retrieve slots with their offering details.
-    const selectedSlots = await Slot.find({
+  // 3. Retrieve slots with their offering details
+  const selectedSlots = await Slot.find({
     _id: { $in: slotIds },
-    }).populate("courseOffering");
+  }).populate("courseOffering");
 
-    if (selectedSlots.length !== slotIds.length) {
-    return res.status(400).json({
-        message: "One or more selected slots do not exist",
-    });
-    }
+  if (selectedSlots.length !== slotIds.length) {
+    return {
+      error: {
+        status: 400,
+        body: { message: "One or more selected slots do not exist" },
+      },
+    };
+  }
 
-    const offeringCounts = new Map();
+  const offeringCounts = new Map();
 
-    for (const slot of selectedSlots) {
+  for (const slot of selectedSlots) {
     const offering = slot.courseOffering;
 
     if (!offering) {
-        return res.status(400).json({
-        message: "A selected slot has no valid course offering",
-        });
+      return {
+        error: {
+          status: 400,
+          body: { message: "A selected slot has no valid course offering" },
+        },
+      };
     }
 
     if (!offering.term.equals(academicTerm._id)) {
-        return res.status(400).json({
-        message: "All slots must belong to the selected term",
-        });
+      return {
+        error: {
+          status: 400,
+          body: { message: "All slots must belong to the selected term" },
+        },
+      };
     }
 
     if (!offering.isPublished) {
-        return res.status(400).json({
-        message: "Only published course offerings can be selected",
-        });
+      return {
+        error: {
+          status: 400,
+          body: { message: "Only published course offerings can be selected" },
+        },
+      };
     }
 
     const eligible = offering.eligibleGroups.some(
-        (group) =>
-        group.major === major && group.semester === semester
+      (group) => group.major === major && group.semester === semester
     );
 
     if (!eligible) {
-        return res.status(400).json({
-        message:
-            "A selected offering is not available for this major and semester",
-        });
+      return {
+        error: {
+          status: 400,
+          body: {
+            message:
+              "A selected offering is not available for this major and semester",
+          },
+        },
+      };
     }
 
     const offeringId = offering._id.toString();
-
     if (!offeringCounts.has(offeringId)) {
-        offeringCounts.set(offeringId, {
+      offeringCounts.set(offeringId, {
         offering,
         lecture: 0,
         tutorial: 0,
         lab: 0,
-        });
+      });
     }
-
     const counts = offeringCounts.get(offeringId);
     counts[slot.type.toLowerCase()] += 1;
-    }
+  }
 
-    // 4. Check session counts for each selected offering.
-    for (const counts of offeringCounts.values()) {
+  // 4. Session counts
+  for (const counts of offeringCounts.values()) {
     for (const type of ["lecture", "tutorial", "lab"]) {
-        const required =
-        counts.offering.requiredSessions[type];
-
-        if (counts[type] !== required) {
-        return res.status(400).json({
-            message:
-            `Offering ${counts.offering._id} requires ` +
-            `${required} ${type} session(s); ` +
-            `${counts[type]} selected`,
-        });
-        }
+      const required = counts.offering.requiredSessions[type];
+      if (counts[type] !== required) {
+        return {
+          error: {
+            status: 400,
+            body: {
+              message:
+                `Offering ${counts.offering._id} requires ` +
+                `${required} ${type} session(s); ` +
+                `${counts[type]} selected`,
+            },
+          },
+        };
+      }
     }
-    }
+  }
 
-    // 5. Reject overlapping sessions.
-    for (let i = 0; i < selectedSlots.length; i++) {
+  // 5. Reject overlapping sessions
+  for (let i = 0; i < selectedSlots.length; i++) {
     for (let j = i + 1; j < selectedSlots.length; j++) {
-        const first = selectedSlots[i];
-        const second = selectedSlots[j];
+      const first = selectedSlots[i];
+      const second = selectedSlots[j];
 
-        const overlap =
+      const overlap =
         first.day === second.day &&
-        toMinutes(first.startTime) <
-            toMinutes(second.endTime) &&
-        toMinutes(second.startTime) <
-            toMinutes(first.endTime);
+        toMinutes(first.startTime) < toMinutes(second.endTime) &&
+        toMinutes(second.startTime) < toMinutes(first.endTime);
 
-        if (overlap) {
-        return res.status(400).json({
-            message: "Selected slots overlap",
-            conflictingSlots: [
-            first._id.toString(),
-            second._id.toString(),
-            ],
-        });
-        }
+      if (overlap) {
+        return {
+          error: {
+            status: 400,
+            body: {
+              message: "Selected slots overlap",
+              conflictingSlots: [
+                first._id.toString(),
+                second._id.toString(),
+              ],
+            },
+          },
+        };
+      }
     }
-    }
+  }
 
-    // 6. Save only the fields we explicitly allow.
+  return {
+    data: {
+      academicTerm,
+      major,
+      semester,
+      studyGroup: studyGroup.trim(),
+      slotIds,
+    },
+  };
+}
+
+async function createScheduleTemplate(req, res) {
+  try {
+    const { error, data } = await validateTemplatePayload(req.body);
+    if (error) return res.status(error.status).json(error.body);
+
     const template = await ScheduleTemplate.create({
-    term: academicTerm._id,
-    major,
-    semester,
-    studyGroup: studyGroup.trim(),
-    slots: slotIds,
-    isPublished: false,
+      term: data.academicTerm._id,
+      major: data.major,
+      semester: data.semester,
+      studyGroup: data.studyGroup,
+      slots: data.slotIds,
+      isPublished: false,
     });
 
     return res.status(201).json({
-    message: "Schedule template created",
-    template,
+      message: "Schedule template created",
+      template,
     });
-} catch (error) {
+  } catch (error) {
     if (error.code === 11000) {
-    return res.status(409).json({
+      return res.status(409).json({
         message:
-        "A template already exists for this term, major, semester and study group",
-    });
+          "A template already exists for this term, major, semester and study group",
+      });
     }
 
     if (error.name === "ValidationError") {
-    return res.status(400).json({
+      return res.status(400).json({
         message: "Template validation failed",
-        errors: Object.values(error.errors).map(
-        (item) => item.message
-        ),
-    });
+        errors: Object.values(error.errors).map((item) => item.message),
+      });
     }
 
     console.error("Create template failed:", error.name);
 
     return res.status(500).json({
-    message: "Could not create the schedule template",
+      message: "Could not create the schedule template",
     });
+  }
 }
-}
-async function getScheduleTemplate(req, res) {
-try {
+
+async function updateScheduleTemplate(req, res) {
+  try {
     const { id } = req.params;
 
     if (!validId(id)) {
-    return res.status(400).json({
+      return res.status(400).json({
         message: "Invalid schedule template ID",
+      });
+    }
+
+    const existing = await ScheduleTemplate.findById(id);
+    if (!existing) {
+      return res.status(404).json({
+        message: "Schedule template not found",
+      });
+    }
+
+    // Per requirement: draft templates only.
+    if (existing.isPublished) {
+      return res.status(400).json({
+        message:
+          "Published templates cannot be updated. Unpublish the template first.",
+      });
+    }
+
+    const { error, data } = await validateTemplatePayload(req.body);
+    if (error) return res.status(error.status).json(error.body);
+
+    // Mutate only after validation passed.
+    existing.term = data.academicTerm._id;
+    existing.major = data.major;
+    existing.semester = data.semester;
+    existing.studyGroup = data.studyGroup;
+    existing.slots = data.slotIds;
+
+    // save() keeps the same _id.
+    const updated = await existing.save();
+
+    return res.status(200).json({
+      message: "Schedule template updated",
+      template: updated,
     });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message:
+          "Another template already exists for this term, major, semester and study group",
+      });
+    }
+
+    if (error.name === "ValidationError") {
+      return res.status(400).json({
+        message: "Template validation failed",
+        errors: Object.values(error.errors).map((item) => item.message),
+      });
+    }
+
+    console.error("Update template failed:", error.name);
+
+    return res.status(500).json({
+      message: "Could not update the schedule template",
+    });
+  }
+}
+
+async function getScheduleTemplate(req, res) {
+  try {
+    const { id } = req.params;
+
+    if (!validId(id)) {
+      return res.status(400).json({
+        message: "Invalid schedule template ID",
+      });
     }
 
     const template = await ScheduleTemplate.findById(id)
-    .populate("term")
-    .populate({
+      .populate("term")
+      .populate({
         path: "slots",
         populate: {
-        path: "courseOffering",
-        populate: {
+          path: "courseOffering",
+          populate: {
             path: "course",
+          },
         },
-        },
-    });
+      });
 
     if (!template) {
-    return res.status(404).json({
+      return res.status(404).json({
         message: "Schedule template not found",
-    });
+      });
     }
 
     return res.status(200).json({
-    message: "Schedule template retrieved",
-    template,
+      message: "Schedule template retrieved",
+      template,
     });
-} catch (error) {
+  } catch (error) {
     console.error("Get template failed:", error.name);
 
     return res.status(500).json({
-    message: "Could not retrieve the schedule template",
+      message: "Could not retrieve the schedule template",
     });
-}
+  }
 }
 
 module.exports = {
-createScheduleTemplate,
-getScheduleTemplate,
+  createScheduleTemplate,
+  updateScheduleTemplate,
+  getScheduleTemplate,
 };

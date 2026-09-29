@@ -1,8 +1,16 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const path = require("path");
+const dns = require("node:dns");
+
+// Force public DNS to fix MongoDB Atlas SRV resolution issues (EBADRESP).
+// If you are on a VPN or restricted network and get connection timeouts, 
+// comment out the line below.
+dns.setServers(['1.1.1.1', '8.8.8.8']);
+
 const ScheduleTemplate = require("./models/ScheduleTemplate");
 const scheduleTemplateRoutes = require("./routes/scheduleTemplateRoutes");
+
 
 require("dotenv").config({
 path: path.join(__dirname, ".env"),
@@ -60,7 +68,7 @@ try {
     app.listen(PORT, "127.0.0.1", () => {console.log(`Server running on http://localhost:${PORT}`);
     });
 } catch (error) {
-    console.error("Database connection failed:", error.name);
+    console.error("Database connection failed:", error.message);
     process.exit(1);
 }
 }
