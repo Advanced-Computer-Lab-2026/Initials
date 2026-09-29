@@ -1,0 +1,9 @@
+# Ignore environment files in all folders
+.env
+.env.*
+
+# Allow a template containing no secrets
+!.env.example
+
+# Ignore installed Node.js dependencies
+node_modules/
