@@ -1,9 +1,31 @@
+:root {
+  --green-950: #051f20;
+  --green-900: #0b2b26;
+  --green-800: #163832;
+  --green-700: #235347;
+  --green-300: #8eb69b;
+  --green-100: #daf1de;
+}
+
+body {
+  margin: 0;
+  background: var(--green-100);
+}
+
 .sw-page {
   max-width: 1400px;
   margin: 0 auto;
   padding: 24px 16px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  color: #1f2937;
+  color: var(--green-950);
+}
+
+.sw-header {
+  margin-bottom: 20px;
+  padding: 20px 24px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--green-950), var(--green-700));
+  color: var(--green-100);
 }
 
 .sw-header h1 {
@@ -12,8 +34,8 @@
 }
 
 .sw-header p {
-  margin: 0 0 20px;
-  color: #6b7280;
+  margin: 0;
+  color: var(--green-300);
 }
 
 .sw-filters {
@@ -26,9 +48,18 @@
 .sw-filters input,
 .sw-filters select {
   padding: 8px 10px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--green-300);
   border-radius: 6px;
+  background: #fff;
+  color: var(--green-950);
   font: inherit;
+}
+
+.sw-filters input:focus,
+.sw-filters select:focus {
+  outline: 2px solid var(--green-700);
+  outline-offset: 1px;
+  border-color: var(--green-700);
 }
 
 .sw-filters input {
@@ -37,7 +68,7 @@
 
 .sw-count,
 .sw-message {
-  color: #6b7280;
+  color: var(--green-700);
   font-size: 0.9rem;
 }
 
@@ -47,8 +78,9 @@
 
 .sw-table-wrap {
   overflow-x: auto;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--green-300);
   border-radius: 8px;
+  background: #fff;
 }
 
 .sw-table {
@@ -61,30 +93,31 @@
 .sw-table td {
   padding: 10px 12px;
   text-align: left;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--green-100);
   white-space: nowrap;
 }
 
 .sw-table th {
-  background: #f9fafb;
+  background: var(--green-800);
+  color: var(--green-100);
   font-weight: 600;
 }
 
 .sw-table tbody tr:hover {
-  background: #f9fafb;
+  background: var(--green-100);
 }
 
 .sw-status {
   display: inline-block;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #eef2ff;
-  color: #3730a3;
+  background: var(--green-300);
+  color: var(--green-950);
   font-size: 0.8rem;
   font-weight: 500;
 }
 
 .sw-empty {
   text-align: center;
-  color: #6b7280;
+  color: var(--green-700);
 }
