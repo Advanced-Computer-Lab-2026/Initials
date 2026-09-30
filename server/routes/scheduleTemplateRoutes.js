@@ -1,13 +1,13 @@
-const express = require("express");
+import express from "express";
 
-const {
+import {
 createScheduleTemplate,
 getScheduleTemplate,
-} = require("../controllers/scheduleTemplateController");
+} from "../controllers/scheduleTemplateController.js";
 
 const router = express.Router();
 
 router.post("/", createScheduleTemplate);
 router.get("/:id", getScheduleTemplate);
 
-module.exports = router;
+export default router;

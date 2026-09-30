@@ -1,11 +1,11 @@
-const mongoose = require("mongoose");
-const ScheduleTemplate = require("../models/ScheduleTemplate");
-const AcademicTerm = require("../models/AcademicTerm");
-const Slot = require("../models/Slot");
-require("../models/Course");
+import mongoose from "mongoose";
+import ScheduleTemplate from "../models/ScheduleTemplate.js";
+import Term from "../models/term.js";
+import Slot from "../models/Slot.js";
 
-// Register the model used by populate().
-require("../models/CourseOffering");
+// Register the models used by populate().
+import "../models/Course.js";
+import "../models/CourseOffering.js";
 
 function validId(value) {
 return (
@@ -124,8 +124,7 @@ try {
     // 4. Check session counts for each selected offering.
     for (const counts of offeringCounts.values()) {
     for (const type of ["lecture", "tutorial", "lab"]) {
-        const required =
-        counts.offering.requiredSessions[type];
+        const required = counts.offering.requiredSessions[type];
 
         if (counts[type] !== required) {
         return res.status(400).json({
@@ -146,10 +145,8 @@ try {
 
         const overlap =
         first.day === second.day &&
-        toMinutes(first.startTime) <
-            toMinutes(second.endTime) &&
-        toMinutes(second.startTime) <
-            toMinutes(first.endTime);
+        toMinutes(first.startTime) < toMinutes(second.endTime) &&
+        toMinutes(second.startTime) < toMinutes(first.endTime);
 
         if (overlap) {
         return res.status(400).json({
@@ -201,6 +198,7 @@ try {
     });
 }
 }
+
 async function getScheduleTemplate(req, res) {
 try {
     const { id } = req.params;
@@ -242,7 +240,7 @@ try {
 }
 }
 
-module.exports = {
+export {
 createScheduleTemplate,
 getScheduleTemplate,
 };

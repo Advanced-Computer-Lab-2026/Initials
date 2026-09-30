@@ -1,7 +1,5 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
-// Minimal development model for testing schedule templates.
-// Align with the catalog team's model during integration.
 const courseSchema = new mongoose.Schema(
 {
     code: {
@@ -29,4 +27,4 @@ const courseSchema = new mongoose.Schema(
 }
 );
 
-module.exports = mongoose.model("Course", courseSchema);
+export default mongoose.model("Course", courseSchema);

@@ -1,10 +1,10 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const scheduleTemplateSchema = new mongoose.Schema(
 {
     term: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: "AcademicTerm",
+    ref: "Term",
     required: true,
     },
 
@@ -20,7 +20,8 @@ const scheduleTemplateSchema = new mongoose.Schema(
     min: 1,
     validate: {
         validator: Number.isInteger,
-        message: "Semester must be a whole number", },
+        message: "Semester must be a whole number",
+    },
     },
 
     studyGroup: {
@@ -60,7 +61,4 @@ scheduleTemplateSchema.index(
 }
 );
 
-module.exports = mongoose.model(
-"ScheduleTemplate",
-scheduleTemplateSchema
-);
+export default mongoose.model("ScheduleTemplate", scheduleTemplateSchema);

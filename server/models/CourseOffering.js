@@ -1,8 +1,7 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 // Development model for schedule-template testing.
 // Align with the catalog team's model during integration.
-
 const eligibleGroupSchema = new mongoose.Schema(
 {
     major: {
@@ -21,7 +20,9 @@ const eligibleGroupSchema = new mongoose.Schema(
     },
     },
 },
-{ _id: false }
+{
+    _id: false,
+}
 );
 
 const sessionCount = {
@@ -44,7 +45,7 @@ const courseOfferingSchema = new mongoose.Schema(
 
     term: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: "AcademicTerm",
+    ref: "Term",
     required: true,
     },
 
@@ -77,7 +78,4 @@ courseOfferingSchema.index(
 { unique: true }
 );
 
-module.exports = mongoose.model(
-"CourseOffering",
-courseOfferingSchema
-);
+export default mongoose.model("CourseOffering", courseOfferingSchema);

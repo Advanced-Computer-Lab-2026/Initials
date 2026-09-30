@@ -1,8 +1,7 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 // Development model for schedule-template testing.
 // Align with the catalog team's model during integration.
-
 const slotSchema = new mongoose.Schema(
 {
     courseOffering: {
@@ -76,4 +75,4 @@ const slotSchema = new mongoose.Schema(
 }
 );
 
-module.exports = mongoose.model("Slot", slotSchema);
+export default mongoose.model("Slot", slotSchema);
