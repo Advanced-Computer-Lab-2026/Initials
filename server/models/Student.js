@@ -1,0 +1,28 @@
+const mongoose = require('mongoose');
+const { STUDENT_TYPES } = require('../services/workflowStatus');
+
+const studentSchema = new mongoose.Schema(
+  {
+    fullName: { type: String, required: true, trim: true },
+    gucEmail: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+      match: [/^[^\s@]+@([a-z0-9-]+\.)*guc\.edu\.eg$/, 'Must be a GUC email'],
+    },
+    studentId: { type: String, required: true, unique: true, trim: true },
+    studentType: { type: String, required: true, enum: STUDENT_TYPES },
+    major: { type: String, required: true, trim: true },
+    currentSemester: { type: Number, required: true, min: 1 },
+    // Only Advising Students have an assigned Advisor.
+    advisor: {
+      name: { type: String, trim: true },
+      email: { type: String, lowercase: true, trim: true },
+    },
+  },
+  { timestamps: true }
+);
+
+module.exports = mongoose.model('Student', studentSchema);

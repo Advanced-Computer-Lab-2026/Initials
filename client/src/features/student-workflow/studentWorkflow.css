@@ -1,0 +1,90 @@
+.sw-page {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 24px 16px;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: #1f2937;
+}
+
+.sw-header h1 {
+  margin: 0 0 4px;
+  font-size: 1.6rem;
+}
+
+.sw-header p {
+  margin: 0 0 20px;
+  color: #6b7280;
+}
+
+.sw-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.sw-filters input,
+.sw-filters select {
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font: inherit;
+}
+
+.sw-filters input {
+  flex: 1 1 240px;
+}
+
+.sw-count,
+.sw-message {
+  color: #6b7280;
+  font-size: 0.9rem;
+}
+
+.sw-error {
+  color: #b91c1c;
+}
+
+.sw-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.sw-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.sw-table th,
+.sw-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid #e5e7eb;
+  white-space: nowrap;
+}
+
+.sw-table th {
+  background: #f9fafb;
+  font-weight: 600;
+}
+
+.sw-table tbody tr:hover {
+  background: #f9fafb;
+}
+
+.sw-status {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #3730a3;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.sw-empty {
+  text-align: center;
+  color: #6b7280;
+}
