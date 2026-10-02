@@ -35,8 +35,17 @@ const courseSchema = new mongoose.Schema({
     prerequisites: [{ 
         type: mongoose.Schema.Types.ObjectId, 
         ref: 'Course' 
-    }]
+    }],
+    offeringSeason: {
+    type: String,
+    enum: ['Winter', 'Spring', 'Summer'],
+    required: true
+},
 }, { timestamps: true });
 
-// THIS IS THE LINE THAT FIXES YOUR ERROR:
-export default mongoose.model('Course', courseSchema);
+const Course = mongoose.model('Course', courseSchema);
+
+// Removes leftover indexes (like the old code_1) that are no longer in the schema
+Course.syncIndexes().catch((err) => console.error('Index sync failed:', err.message));
+
+export default Course;
