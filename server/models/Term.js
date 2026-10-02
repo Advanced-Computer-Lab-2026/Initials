@@ -1,11 +1,14 @@
 import mongoose from 'mongoose';
 
 const termSchema = new mongoose.Schema({
-    termName: {
+    academicYear: {
+        type: String, // e.g., "2025" or "2025-2026"
+        required: true
+    },
+    season: {
         type: String,
-        required: true,
-        unique: true,
-        trim: true // e.g., "Winter 2026"
+        enum: ['Winter', 'Spring', 'Summer'], 
+        required: true
     },
     termStart: {
         type: Date,
@@ -33,4 +36,7 @@ const termSchema = new mongoose.Schema({
     }
 }, { timestamps: true });
 
+
+
 export default mongoose.model('Term', termSchema);
+
