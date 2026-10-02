@@ -2,7 +2,18 @@ import mongoose from "mongoose";
 
 const academicTermSchema = new mongoose.Schema(
   {
-    name: { type: String, required: true },
+    academicYear: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    season: {
+      type: String,
+      enum: ["Winter", "Spring", "Summer"],
+      required: true,
+    },
+
     startDate: { type: Date },
     endDate: { type: Date },
     teachingStart: { type: Date },
@@ -10,9 +21,15 @@ const academicTermSchema = new mongoose.Schema(
     advisingDeadline: { type: Date },
     swapDeadline: { type: Date },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+  }
 );
 
-const AcademicTerm = mongoose.model("AcademicTerm", academicTermSchema);
+// The combination must be unique.
+academicTermSchema.index(
+  { academicYear: 1, season: 1 },
+  { unique: true }
+);
 
-export default AcademicTerm;
+export default mongoose.model("AcademicTerm", academicTermSchema);

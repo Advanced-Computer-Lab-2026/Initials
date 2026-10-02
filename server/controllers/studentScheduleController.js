@@ -169,7 +169,7 @@ export async function assignStudentToGroup(req, res) {
     // 7. Return the schedule with populated references.
     const populated = await StudentSchedule.findById(schedule._id)
       .populate("student", "studentId fullName email major currentSemester")
-      .populate("term", "name")
+      .populate("term", "academicYear season")
       .populate({
         path: "courses.courseOffering",
         populate: { path: "course" },

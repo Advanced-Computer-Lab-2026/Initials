@@ -3,13 +3,14 @@ import mongoose from "mongoose";
 import dotenv from "dotenv";
 import { fileURLToPath } from "node:url";
 
-import dns from "node:dns";
-dns.setServers(["1.1.1.1", "8.8.8.8"]);
+//import dns from "node:dns";
+//dns.setServers(["1.1.1.1", "8.8.8.8"]);
 
 //import termRoutes from "./routes/termRoutes.js";
 //import courseRoutes from "./routes/courseRoutes.js";
 import scheduleTemplateRoutes from "./routes/scheduleTemplateRoutes.js";
 import ScheduleTemplate from "./models/ScheduleTemplate.js";
+import studentScheduleRoutes from "./routes/studentScheduleRoutes.js";
 
 // Load server/.env.
 dotenv.config({
@@ -19,6 +20,21 @@ path: fileURLToPath(new URL("./.env", import.meta.url)),
 const app = express();
 
 app.use(express.json());
+// Temporary development access, pending authentication integration.
+app.use(
+"/api/students",
+(req, res, next) => {
+    if (process.env.NODE_ENV === "production") {
+    return res.status(403).json({
+        message:
+        "Student schedule routes require authentication before production use",
+    });
+    }
+
+    next();
+},
+studentScheduleRoutes
+);
 
 // Team routes
 //app.use("/api/terms", termRoutes);
