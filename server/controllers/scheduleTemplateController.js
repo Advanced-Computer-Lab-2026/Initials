@@ -1,11 +1,9 @@
-const mongoose = require("mongoose");
-const ScheduleTemplate = require("../models/ScheduleTemplate");
-const AcademicTerm = require("../models/AcademicTerm");
-const Slot = require("../models/Slot");
-require("../models/Course");
-
-// Register the model used by populate().
-require("../models/CourseOffering");
+import mongoose from "mongoose";
+import ScheduleTemplate from "../models/ScheduleTemplate.js";
+import AcademicTerm from "../models/AcademicTerm.js";
+import Slot from "../models/Slot.js";
+import "../models/Course.js";
+import "../models/CourseOffering.js";
 
 function validId(value) {
   return (
@@ -18,13 +16,9 @@ function toMinutes(time) {
   return hours * 60 + minutes;
 }
 
-// Shared validation for create + update.
-// Returns { error: { status, body } } on failure,
-// or { data: { academicTerm, major, semester, studyGroup, slotIds } } on success.
 async function validateTemplatePayload(body) {
   const { term, major, semester, studyGroup, slots } = body || {};
 
-  // 1. Validate request fields
   if (
     !validId(term) ||
     !["CS", "DMET"].includes(major) ||
@@ -58,7 +52,6 @@ async function validateTemplatePayload(body) {
     };
   }
 
-  // 2. Term exists
   const academicTerm = await AcademicTerm.findById(term);
   if (!academicTerm) {
     return {
@@ -69,7 +62,6 @@ async function validateTemplatePayload(body) {
     };
   }
 
-  // 3. Retrieve slots with their offering details
   const selectedSlots = await Slot.find({
     _id: { $in: slotIds },
   }).populate("courseOffering");
@@ -92,7 +84,9 @@ async function validateTemplatePayload(body) {
       return {
         error: {
           status: 400,
-          body: { message: "A selected slot has no valid course offering" },
+          body: {
+            message: "A selected slot has no valid course offering",
+          },
         },
       };
     }
@@ -101,7 +95,9 @@ async function validateTemplatePayload(body) {
       return {
         error: {
           status: 400,
-          body: { message: "All slots must belong to the selected term" },
+          body: {
+            message: "All slots must belong to the selected term",
+          },
         },
       };
     }
@@ -110,7 +106,9 @@ async function validateTemplatePayload(body) {
       return {
         error: {
           status: 400,
-          body: { message: "Only published course offerings can be selected" },
+          body: {
+            message: "Only published course offerings can be selected",
+          },
         },
       };
     }
@@ -144,7 +142,6 @@ async function validateTemplatePayload(body) {
     counts[slot.type.toLowerCase()] += 1;
   }
 
-  // 4. Session counts
   for (const counts of offeringCounts.values()) {
     for (const type of ["lecture", "tutorial", "lab"]) {
       const required = counts.offering.requiredSessions[type];
@@ -164,7 +161,6 @@ async function validateTemplatePayload(body) {
     }
   }
 
-  // 5. Reject overlapping sessions
   for (let i = 0; i < selectedSlots.length; i++) {
     for (let j = i + 1; j < selectedSlots.length; j++) {
       const first = selectedSlots[i];
@@ -203,7 +199,7 @@ async function validateTemplatePayload(body) {
   };
 }
 
-async function createScheduleTemplate(req, res) {
+export async function createScheduleTemplate(req, res) {
   try {
     const { error, data } = await validateTemplatePayload(req.body);
     if (error) return res.status(error.status).json(error.body);
@@ -244,7 +240,7 @@ async function createScheduleTemplate(req, res) {
   }
 }
 
-async function updateScheduleTemplate(req, res) {
+export async function updateScheduleTemplate(req, res) {
   try {
     const { id } = req.params;
 
@@ -261,7 +257,6 @@ async function updateScheduleTemplate(req, res) {
       });
     }
 
-    // Per requirement: draft templates only.
     if (existing.isPublished) {
       return res.status(400).json({
         message:
@@ -272,14 +267,12 @@ async function updateScheduleTemplate(req, res) {
     const { error, data } = await validateTemplatePayload(req.body);
     if (error) return res.status(error.status).json(error.body);
 
-    // Mutate only after validation passed.
     existing.term = data.academicTerm._id;
     existing.major = data.major;
     existing.semester = data.semester;
     existing.studyGroup = data.studyGroup;
     existing.slots = data.slotIds;
 
-    // save() keeps the same _id.
     const updated = await existing.save();
 
     return res.status(200).json({
@@ -309,7 +302,91 @@ async function updateScheduleTemplate(req, res) {
   }
 }
 
-async function getScheduleTemplate(req, res) {
+// ============================================================
+// NEW: Publish a draft template so it can be assigned to students
+// ============================================================
+export async function publishScheduleTemplate(req, res) {
+  try {
+    const { id } = req.params;
+
+    if (!validId(id)) {
+      return res.status(400).json({
+        message: "Invalid schedule template ID",
+      });
+    }
+
+    const template = await ScheduleTemplate.findById(id);
+    if (!template) {
+      return res.status(404).json({
+        message: "Schedule template not found",
+      });
+    }
+
+    if (template.isPublished) {
+      return res.status(400).json({
+        message: "Template is already published",
+      });
+    }
+
+    template.isPublished = true;
+    const updated = await template.save();
+
+    return res.status(200).json({
+      message: "Schedule template published",
+      template: updated,
+    });
+  } catch (error) {
+    console.error("Publish template failed:", error.name);
+
+    return res.status(500).json({
+      message: "Could not publish the schedule template",
+    });
+  }
+}
+
+// ============================================================
+// NEW: Unpublish a template so it can be edited again
+// ============================================================
+export async function unpublishScheduleTemplate(req, res) {
+  try {
+    const { id } = req.params;
+
+    if (!validId(id)) {
+      return res.status(400).json({
+        message: "Invalid schedule template ID",
+      });
+    }
+
+    const template = await ScheduleTemplate.findById(id);
+    if (!template) {
+      return res.status(404).json({
+        message: "Schedule template not found",
+      });
+    }
+
+    if (!template.isPublished) {
+      return res.status(400).json({
+        message: "Template is not published",
+      });
+    }
+
+    template.isPublished = false;
+    const updated = await template.save();
+
+    return res.status(200).json({
+      message: "Schedule template unpublished",
+      template: updated,
+    });
+  } catch (error) {
+    console.error("Unpublish template failed:", error.name);
+
+    return res.status(500).json({
+      message: "Could not unpublish the schedule template",
+    });
+  }
+}
+
+export async function getScheduleTemplate(req, res) {
   try {
     const { id } = req.params;
 
@@ -349,9 +426,3 @@ async function getScheduleTemplate(req, res) {
     });
   }
 }
-
-module.exports = {
-  createScheduleTemplate,
-  updateScheduleTemplate,
-  getScheduleTemplate,
-};

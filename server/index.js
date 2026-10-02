@@ -1,38 +1,38 @@
-const express = require("express");
-const mongoose = require("mongoose");
-const path = require("path");
-const dns = require("node:dns");
+import express from "express";
+import mongoose from "mongoose";
+import dotenv from "dotenv";
+import { fileURLToPath } from "node:url";
 
-// Force public DNS to fix MongoDB Atlas SRV resolution issues (EBADRESP).
-// If you are on a VPN or restricted network and get connection timeouts, 
-// comment out the line below.
-dns.setServers(['1.1.1.1', '8.8.8.8']);
+import dns from "node:dns";
+dns.setServers(["1.1.1.1", "8.8.8.8"]);
 
-const ScheduleTemplate = require("./models/ScheduleTemplate");
-const scheduleTemplateRoutes = require("./routes/scheduleTemplateRoutes");
+//import termRoutes from "./routes/termRoutes.js";
+//import courseRoutes from "./routes/courseRoutes.js";
+import scheduleTemplateRoutes from "./routes/scheduleTemplateRoutes.js";
+import ScheduleTemplate from "./models/ScheduleTemplate.js";
 
-
-require("dotenv").config({
-path: path.join(__dirname, ".env"),
+// Load server/.env.
+dotenv.config({
+path: fileURLToPath(new URL("./.env", import.meta.url)),
 });
 
 const app = express();
 
 app.use(express.json());
-// Temporary development-only route.
-// Replace this guard with real coordinator authentication
-// before enabling the feature against the shared database.
+
+// Team routes
+//app.use("/api/terms", termRoutes);
+//app.use("/api/courses", courseRoutes);
+
+// Temporary development access.
+// Add coordinator authentication before production use.
 app.use(
 "/api/schedule-templates",
 (req, res, next) => {
-    const developmentMode =
-    process.env.NODE_ENV !== "production" &&
-    process.env.MONGO_DB_NAME === "initials_schedule_dev_jana";
-
-    if (!developmentMode) {
+    if (process.env.NODE_ENV === "production") {
     return res.status(403).json({
         message:
-        "This endpoint is currently enabled only for development",
+        "Schedule routes require coordinator authentication before production use",
     });
     }
 
@@ -41,11 +41,11 @@ app.use(
 scheduleTemplateRoutes
 );
 
-// A simple endpoint to check that the backend is running.
+// Health check
 app.get("/api/health", (req, res) => {
 const connected = mongoose.connection.readyState === 1;
 
-res.status(connected ? 200 : 503).json({
+return res.status(connected ? 200 : 503).json({
     message: "University Scheduling API is running",
     database: connected ? "connected" : "disconnected",
 });
@@ -60,15 +60,20 @@ if (!process.env.MONGO_URI) {
 }
 
 try {
-    await mongoose.connect(process.env.MONGO_URI, {dbName: process.env.MONGO_DB_NAME,} );
+    // Use the database selected by the URI.
+    // If none is specified, the default is "test".
+    await mongoose.connect(process.env.MONGO_URI);
+
     await ScheduleTemplate.init();
 
     console.log("MongoDB connected");
+    console.log("Database:", mongoose.connection.name);
 
-    app.listen(PORT, "127.0.0.1", () => {console.log(`Server running on http://localhost:${PORT}`);
+    app.listen(PORT, "127.0.0.1", () => {
+    console.log(`Server running on http://localhost:${PORT}`);
     });
 } catch (error) {
-    console.error("Database connection failed:", error.message);
+    console.error("Server startup failed:", error.name);
     process.exit(1);
 }
 }

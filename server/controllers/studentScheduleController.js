@@ -1,0 +1,189 @@
+import mongoose from "mongoose";
+import Student from "../models/Student.js";
+import ScheduleTemplate from "../models/ScheduleTemplate.js";
+import StudentSchedule from "../models/StudentSchedule.js";
+import "../models/Course.js";
+import "../models/CourseOffering.js";
+
+function validId(value) {
+  return (
+    typeof value === "string" && mongoose.isObjectIdOrHexString(value)
+  );
+}
+
+// Group template slots by their parent course offering.
+// Each offering gets its own entry with lecture/tutorial/lab arrays.
+function groupSlotsByOffering(slots) {
+  const byOffering = new Map();
+
+  for (const slot of slots) {
+    const offering = slot.courseOffering;
+    if (!offering) continue;
+
+    const offId = offering._id.toString();
+
+    if (!byOffering.has(offId)) {
+      byOffering.set(offId, {
+        offering,
+        lectures: [],
+        tutorials: [],
+        labs: [],
+      });
+    }
+
+    const entry = byOffering.get(offId);
+    const type = slot.type.toLowerCase();
+
+    if (type === "lecture") entry.lectures.push(slot._id);
+    else if (type === "tutorial") entry.tutorials.push(slot._id);
+    else if (type === "lab") entry.labs.push(slot._id);
+  }
+
+  return byOffering;
+}
+
+// ============================================================
+// Req 30: Assign or reassign a Normal student to a standard
+// schedule group. Creates (or replaces) their processed schedule
+// from the group's published template.
+// ============================================================
+export async function assignStudentToGroup(req, res) {
+  try {
+    const { studentId } = req.params;
+    const { term, studyGroup } = req.body || {};
+
+    // 1. Validate the request fields.
+    if (!validId(studentId)) {
+      return res.status(400).json({ message: "Invalid student ID" });
+    }
+    if (!validId(term)) {
+      return res.status(400).json({ message: "Invalid term ID" });
+    }
+    if (typeof studyGroup !== "string" || !studyGroup.trim()) {
+      return res.status(400).json({
+        message: "studyGroup is required and must be a non-empty string",
+      });
+    }
+
+    const cleanGroup = studyGroup.trim();
+
+    // 2. Load the student.
+    const student = await Student.findById(studentId);
+    if (!student) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+    if (student.studentType !== "Normal") {
+      return res.status(400).json({
+        message:
+          "Only Normal students can be assigned to standard schedule groups",
+      });
+    }
+    if (student.accountStatus !== "active") {
+      return res.status(400).json({
+        message: "Cannot assign a schedule to an inactive student",
+      });
+    }
+
+    // 3. Find the matching PUBLISHED template.
+    const template = await ScheduleTemplate.findOne({
+      term,
+      major: student.major,
+      semester: student.currentSemester,
+      studyGroup: cleanGroup,
+      isPublished: true,
+    }).populate({
+      path: "slots",
+      populate: {
+        path: "courseOffering",
+        populate: { path: "course" },
+      },
+    });
+
+    if (!template) {
+      return res.status(404).json({
+        message:
+          "No published template found for this student's major, semester and study group in the selected term",
+      });
+    }
+
+    // 4. Group template slots by offering.
+    const byOffering = groupSlotsByOffering(template.slots);
+
+    // 5. Build the course assignment list with credit hours.
+    const courses = [];
+    let totalCreditHours = 0;
+
+    for (const entry of byOffering.values()) {
+      const creditHours = entry.offering.course?.creditHours || 0;
+      totalCreditHours += creditHours;
+
+      courses.push({
+        courseOffering: entry.offering._id,
+        lectureSlots: entry.lectures,
+        tutorialSlots: entry.tutorials,
+        labSlots: entry.labs,
+        creditHours,
+      });
+    }
+
+    if (courses.length === 0) {
+      return res.status(400).json({
+        message: "The selected template has no valid course offerings",
+      });
+    }
+
+    // 6. Create or replace the student's schedule for this term.
+    const existing = await StudentSchedule.findOne({
+      student: student._id,
+      term,
+    });
+
+    let schedule;
+    let message;
+    let status;
+
+    if (existing) {
+      existing.template = template._id;
+      existing.studyGroup = cleanGroup;
+      existing.courses = courses;
+      existing.totalCreditHours = totalCreditHours;
+      existing.processedAt = new Date();
+      schedule = await existing.save();
+      message = "Student schedule reassigned";
+      status = 200;
+    } else {
+      schedule = await StudentSchedule.create({
+        student: student._id,
+        term,
+        template: template._id,
+        studyGroup: cleanGroup,
+        status: "Processed",
+        courses,
+        totalCreditHours,
+        processedAt: new Date(),
+      });
+      message = "Student assigned to schedule group";
+      status = 201;
+    }
+
+    // 7. Return the schedule with populated references.
+    const populated = await StudentSchedule.findById(schedule._id)
+      .populate("student", "studentId fullName email major currentSemester")
+      .populate("term", "name")
+      .populate({
+        path: "courses.courseOffering",
+        populate: { path: "course" },
+      })
+      .populate("courses.lectureSlots")
+      .populate("courses.tutorialSlots")
+      .populate("courses.labSlots");
+
+    return res.status(status).json({ message, schedule: populated });
+  } catch (error) {
+    console.error("Assign student to group failed:", error.name, error.message);
+
+    return res.status(500).json({
+      message: "Could not assign the student to a schedule group",
+    });
+  }
+}
