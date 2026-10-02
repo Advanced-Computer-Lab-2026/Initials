@@ -4,7 +4,7 @@ import { createTerm, updateTerm, getAllTerms} from '../controllers/termControlle
 const router = express.Router();
 
 router.post('/', createTerm);      
-router.put('/:termName', updateTerm);
+router.put('/:id', updateTerm);
 router.get('/', getAllTerms);
 
 export default router;

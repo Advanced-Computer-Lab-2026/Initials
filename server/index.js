@@ -17,3 +17,12 @@ mongoose.connect(process.env.MONGODB_URI)
         app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
     })
     .catch((err) => console.error(err));
+
+    mongoose.connect(process.env.MONGODB_URI)
+    .then(async () => {
+        // Drop the stale index left over from previous schemas
+        await mongoose.connection.collection('terms').dropIndex("termName_1").catch(() => {});
+        
+        app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
+    })
+    .catch((err) => console.error(err));
