@@ -18,6 +18,8 @@ Reference for everything added on the `feature/student-workflow-status` branch.
 
 ### `Student` (`server/models/Student.js`)
 
+Saved in its own collection, **`workflow_students`**, in the team database. It doesn't use the team's `students` collection because another branch's `Student` model stores different fields there (for example `email` instead of `gucEmail`) and has its own unique `email` index.
+
 | Attribute | Type | Rules |
 |---|---|---|
 | `fullName` | String | required, trimmed |
@@ -130,14 +132,40 @@ The workflow status is **not stored**. It is worked out from the student's lates
 
 **Errors:** `500 { message: 'Failed to load students' }`
 
-### Controller variables
+### `GET /api/students/search?q=<term>`
 
-| Variable | Meaning |
+- **Route:** `server/routes/studentRoutes.js`
+- **Controller:** `searchStudents` (`server/controllers/studentController.js`)
+- **Allowed roles:** `coordinator`, `admin` (same `x-user-role` header as above)
+
+**Query parameter**
+
+| Parameter | Meaning |
 |---|---|
-| `students` | All students, sorted by name |
-| `latestActions` | Aggregation result: the latest `action` and `completedAt` for each student |
-| `latestByStudent` | `Map` from student id → latest action |
-| `rows` | The response array |
+| `q` | Student ID, full name or GUC email. Partial match, not case-sensitive. Special characters such as `.*` are treated as plain text |
+
+**Response:** same row fields as `/workflow-status`, sorted by `fullName`, at most `SEARCH_LIMIT` (50) rows.
+
+**Errors**
+
+| Status | Body |
+|---|---|
+| `400` | `{ message: 'Enter a student ID, full name or GUC email' }` when `q` is missing or empty |
+| `403` | `{ message: 'Access denied' }` when the role isn't allowed |
+| `500` | `{ message: 'Failed to search students' }` |
+
+### Controller constants, helpers and variables
+
+| Name | Meaning |
+|---|---|
+| `SEARCH_LIMIT` | `50`, the most rows the search returns |
+| `getLatestActions(studentIds?)` | Returns a `Map` from student id → `{ action, completedAt }` of their latest action. Pass `studentIds` to only look up those students |
+| `toStudentRow(student, latest)` | Builds one response row (fields listed above), using `getWorkflowState` |
+| `escapeRegex(text)` | Escapes regex special characters so the search term is matched as plain text |
+| `students` | Students found (all of them for the list, the matches for the search) |
+| `latestByStudent` | Result of `getLatestActions` |
+| `q` | The trimmed search term |
+| `pattern` | Case-insensitive `RegExp` built from `q`, matched against `studentId`, `fullName` and `gucEmail` |
 
 ### Server variables (`server/index.js`)
 
@@ -151,7 +179,7 @@ The workflow status is **not stored**. It is worked out from the student's lates
 
 ## 5. Seed data (`server/seed/studentWorkflowSeed.js`)
 
-Run with `node seed/studentWorkflowSeed.js` from `server/`. It only touches the sample students below (matched by `studentId`) and replaces their actions.
+Run with `node seed/studentWorkflowSeed.js` from `server/`. It writes to the `workflow_students` and `workflowactions` collections and only touches the sample students below (matched by `studentId`) and replaces their actions.
 
 | Variable | Meaning |
 |---|---|
@@ -170,7 +198,7 @@ Run with `node seed/studentWorkflowSeed.js` from `server/`. It only touches the 
 
 ---
 
-## 6. Client
+## 6. Client — Workflow status list
 
 Entry page: `client/student-workflow.html` → `src/features/student-workflow/main.jsx` → `<StudentWorkflowList />`
 
@@ -190,7 +218,7 @@ Entry page: `client/student-workflow.html` → `src/features/student-workflow/ma
 | `students` | `[]` | Rows loaded from the API |
 | `loading` | `true` | Shows "Loading students…" |
 | `error` | `''` | Error message to show |
-| `search` | `''` | Search text (matches name, email or ID) |
+| `search` | `''` | Search text. Matches name, email or ID only, not type or status (use the dropdowns for those) |
 | `type` | `'All'` | Student type filter: `All` / `Normal` / `Advising` |
 | `status` | `'All'` | Workflow status filter |
 
@@ -223,3 +251,50 @@ A `null` `workflowStatus` is shown as **"No schedule yet"**. A missing advisor, 
 Error text uses `#b91c1c`.
 
 **Class names:** `sw-page`, `sw-header`, `sw-filters`, `sw-count`, `sw-message`, `sw-error`, `sw-table-wrap`, `sw-table`, `sw-status`, `sw-empty`
+
+---
+
+## 7. Client — Student search
+
+Entry page: `client/student-search.html` → `src/features/student-search/main.jsx` → `<StudentSearch />`
+
+Open it at `http://localhost:5173/student-search.html` while `npm run dev` is running.
+
+### `studentSearchApi.js`
+
+| Name | Meaning |
+|---|---|
+| `API_URL` | `import.meta.env.VITE_API_URL \|\| 'http://localhost:5000'` |
+| `searchStudents(query, role = 'coordinator')` | Calls `GET /api/students/search?q=<query>` with the `x-user-role` header. Throws using the server's `message` if the request fails |
+
+### `StudentSearch.jsx`
+
+**State**
+
+| State | Initial | Meaning |
+|---|---|---|
+| `query` | `''` | Text in the search box |
+| `results` | `null` | Students returned. `null` means no search has run yet, so no table is shown |
+| `searchedFor` | `''` | The term of the last successful search, shown in "N students found for “…”" |
+| `loading` | `false` | `true` while searching. The button shows "Searching…" and is disabled |
+| `error` | `''` | Error message to show (for example when the box is empty) |
+
+**Other variables**
+
+| Name | Meaning |
+|---|---|
+| `dateFormat` | `Intl.DateTimeFormat('en-GB')`, medium date + short time |
+| `handleSubmit` | Runs the search when the form is submitted (Search button or Enter) |
+| `term` | The trimmed `query`. An empty term shows the error instead of searching |
+
+The results table has the same 10 columns and the same "No schedule yet" / "—" rules as the workflow list. With no matches it shows **"No students match this search."**
+
+### Styling
+
+The page imports `../student-workflow/studentWorkflow.css`, so it uses the same colour variables and the `sw-*` classes (`sw-page`, `sw-header`, `sw-filters`, `sw-count`, `sw-message`, `sw-error`, `sw-table-wrap`, `sw-table`, `sw-status`, `sw-empty`).
+
+`studentSearch.css` adds one class:
+
+| Class | Look |
+|---|---|
+| `ss-button` | Search button: `--green-800` background with `--green-100` text. `--green-700` on hover. `--green-300` when disabled |

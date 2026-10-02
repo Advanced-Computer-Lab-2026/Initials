@@ -25,4 +25,6 @@ const studentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-module.exports = mongoose.model('Student', studentSchema);
+// Own collection so this model doesn't share the team's `students` collection,
+// which another branch's Student model uses with different fields and indexes.
+module.exports = mongoose.model('Student', studentSchema, 'workflow_students');
