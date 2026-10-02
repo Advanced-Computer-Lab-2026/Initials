@@ -52,7 +52,7 @@ try {
     }
 
     // 2. Check that the academic term exists.
-    const academicTerm = await AcademicTerm.findById(term);
+    const academicTerm = await Term.findById(term);
 
     if (!academicTerm) {
     return res.status(404).json({
