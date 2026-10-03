@@ -1,43 +1,55 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { searchStudents } from './studentSearchApi.js'
+import StudentTable from '../student-workflow/StudentTable.jsx'
 import '../student-workflow/studentWorkflow.css'
 import './studentSearch.css'
 
-const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+// The search term is kept in the URL (?q=) so going back from a student's details shows the same results.
+const initialQuery = new URLSearchParams(window.location.search).get('q') ?? ''
 
 function StudentSearch() {
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialQuery)
   const [results, setResults] = useState(null)
   const [searchedFor, setSearchedFor] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(Boolean(initialQuery.trim()))
   const [error, setError] = useState('')
 
-  async function handleSubmit(e) {
+  function loadResults(term) {
+    return searchStudents(term)
+      .then((data) => {
+        setResults(data)
+        setSearchedFor(term)
+        window.history.replaceState(null, '', `?${new URLSearchParams({ q: term })}`)
+      })
+      .catch((err) => {
+        setError(err.message)
+        setResults(null)
+      })
+      .finally(() => setLoading(false))
+  }
+
+  useEffect(() => {
+    const term = initialQuery.trim()
+    if (term) loadResults(term)
+  }, [])
+
+  function handleSubmit(e) {
     e.preventDefault()
     const term = query.trim()
     if (!term) {
       setError('Enter a student ID, full name or GUC email')
       return
     }
-
     setLoading(true)
     setError('')
-    try {
-      setResults(await searchStudents(term))
-      setSearchedFor(term)
-    } catch (err) {
-      setError(err.message)
-      setResults(null)
-    } finally {
-      setLoading(false)
-    }
+    loadResults(term)
   }
 
   return (
     <main className="sw-page">
       <header className="sw-header">
         <h1>Search GUC Students</h1>
-        <p>Find a student by student ID, full name or GUC email.</p>
+        <p>Find a student by student ID, full name or GUC email. Select a student to open their details.</p>
       </header>
 
       <form className="sw-filters" onSubmit={handleSubmit} role="search">
@@ -61,47 +73,7 @@ function StudentSearch() {
           <p className="sw-count">
             {results.length} {results.length === 1 ? 'student' : 'students'} found for “{searchedFor}”
           </p>
-          <div className="sw-table-wrap">
-            <table className="sw-table">
-              <thead>
-                <tr>
-                  <th>Full name</th>
-                  <th>GUC email</th>
-                  <th>Student ID</th>
-                  <th>Type</th>
-                  <th>Major</th>
-                  <th>Semester</th>
-                  <th>Advisor</th>
-                  <th>Workflow status</th>
-                  <th>Blocking step</th>
-                  <th>Last update</th>
-                </tr>
-              </thead>
-              <tbody>
-                {results.map((s) => (
-                  <tr key={s.id}>
-                    <td>{s.fullName}</td>
-                    <td>{s.gucEmail}</td>
-                    <td>{s.studentId}</td>
-                    <td>{s.studentType}</td>
-                    <td>{s.major}</td>
-                    <td>{s.currentSemester}</td>
-                    <td>{s.advisor?.name ?? '—'}</td>
-                    <td>
-                      <span className="sw-status">{s.workflowStatus ?? 'No schedule yet'}</span>
-                    </td>
-                    <td>{s.blockingStep ?? '—'}</td>
-                    <td>{s.lastUpdatedAt ? dateFormat.format(new Date(s.lastUpdatedAt)) : '—'}</td>
-                  </tr>
-                ))}
-                {results.length === 0 && (
-                  <tr>
-                    <td colSpan={10} className="sw-empty">No students match this search.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          <StudentTable students={results} emptyMessage="No students match this search." />
         </>
       )}
     </main>

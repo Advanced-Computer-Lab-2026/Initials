@@ -1,16 +1,43 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fetchStudentWorkflowStatuses } from './studentWorkflowApi.js'
+import StudentTable from './StudentTable.jsx'
 import './studentWorkflow.css'
 
-const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+const ALL = 'All'
+
+// `key` is also the URL parameter name, so filtered results survive opening a student and going back.
+const FILTERS = [
+  { key: 'type', label: 'Student type', all: 'All types', value: (s) => s.studentType },
+  { key: 'advisor', label: 'Assigned Advisor', all: 'All advisors', value: (s) => s.advisor?.name ?? 'No advisor' },
+  { key: 'major', label: 'Major', all: 'All majors', value: (s) => s.major },
+  { key: 'semester', label: 'Current semester', all: 'All semesters', value: (s) => String(s.currentSemester), numeric: true },
+  { key: 'standing', label: 'Academic standing', all: 'All standings', value: (s) => s.academicStanding ?? 'Not set' },
+  { key: 'status', label: 'Workflow status', all: 'All statuses', value: (s) => s.workflowStatus ?? 'No schedule yet' },
+  { key: 'blocking', label: 'Blocking step', all: 'All blocking steps', value: (s) => s.blockingStep ?? 'None' },
+  { key: 'account', label: 'Account status', all: 'All account statuses', value: (s) => s.accountStatus ?? 'Not set' },
+]
+
+const NO_FILTERS = Object.fromEntries(FILTERS.map((f) => [f.key, ALL]))
+
+function readUrlState() {
+  const params = new URLSearchParams(window.location.search)
+  return {
+    search: params.get('q') ?? '',
+    filters: Object.fromEntries(FILTERS.map((f) => [f.key, params.get(f.key) ?? ALL])),
+  }
+}
+
+function matchesSearch(student, term) {
+  if (!term) return true
+  return [student.fullName, student.gucEmail, student.studentId].some((v) => v.toLowerCase().includes(term))
+}
 
 function StudentWorkflowList() {
   const [students, setStudents] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [search, setSearch] = useState('')
-  const [type, setType] = useState('All')
-  const [status, setStatus] = useState('All')
+  const [search, setSearch] = useState(() => readUrlState().search)
+  const [filters, setFilters] = useState(() => readUrlState().filters)
 
   useEffect(() => {
     fetchStudentWorkflowStatuses()
@@ -19,31 +46,48 @@ function StudentWorkflowList() {
       .finally(() => setLoading(false))
   }, [])
 
-  const statusOptions = useMemo(() => {
-    const rows = type === 'All' ? students : students.filter((s) => s.studentType === type)
-    return [...new Set(rows.map((s) => s.workflowStatus ?? 'No schedule yet'))].sort()
-  }, [students, type])
+  useEffect(() => {
+    const params = new URLSearchParams()
+    if (search) params.set('q', search)
+    for (const f of FILTERS) {
+      if (filters[f.key] !== ALL) params.set(f.key, filters[f.key])
+    }
+    const query = params.toString()
+    window.history.replaceState(null, '', query ? `?${query}` : window.location.pathname)
+  }, [search, filters])
 
-  const visible = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    return students.filter((s) => {
-      if (type !== 'All' && s.studentType !== type) return false
-      if (status !== 'All' && (s.workflowStatus ?? 'No schedule yet') !== status) return false
-      if (!term) return true
-      return [s.fullName, s.gucEmail, s.studentId].some((v) => v.toLowerCase().includes(term))
-    })
-  }, [students, search, type, status])
+  // Each dropdown only offers values that still have students under the other filters.
+  const { visible, options } = useMemo(() => {
+    const searched = students.filter((s) => matchesSearch(s, search.trim().toLowerCase()))
+    const passes = (s, skipKey) =>
+      FILTERS.every((f) => f.key === skipKey || filters[f.key] === ALL || f.value(s) === filters[f.key])
 
-  function handleTypeChange(e) {
-    setType(e.target.value)
-    setStatus('All')
+    const options = {}
+    for (const f of FILTERS) {
+      const values = new Set(searched.filter((s) => passes(s, f.key)).map(f.value))
+      if (filters[f.key] !== ALL) values.add(filters[f.key])
+      options[f.key] = [...values].sort(f.numeric ? (a, b) => a - b : undefined)
+    }
+
+    return { visible: searched.filter((s) => passes(s)), options }
+  }, [students, search, filters])
+
+  const hasActiveFilters = search !== '' || FILTERS.some((f) => filters[f.key] !== ALL)
+
+  function setFilter(key, value) {
+    setFilters((prev) => ({ ...prev, [key]: value }))
+  }
+
+  function clearFilters() {
+    setSearch('')
+    setFilters(NO_FILTERS)
   }
 
   return (
     <main className="sw-page">
       <header className="sw-header">
         <h1>Student Scheduling Workflow</h1>
-        <p>All GUC students and where each one is in the scheduling workflow.</p>
+        <p>All GUC students and where each one is in the scheduling workflow. Select a student to open their details.</p>
       </header>
 
       <div className="sw-filters">
@@ -54,17 +98,23 @@ function StudentWorkflowList() {
           onChange={(e) => setSearch(e.target.value)}
           aria-label="Search students"
         />
-        <select value={type} onChange={handleTypeChange} aria-label="Student type">
-          <option value="All">All types</option>
-          <option value="Normal">Normal</option>
-          <option value="Advising">Advising</option>
-        </select>
-        <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Workflow status">
-          <option value="All">All statuses</option>
-          {statusOptions.map((s) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
-        </select>
+        <button type="button" className="sw-button-secondary" onClick={clearFilters} disabled={!hasActiveFilters}>
+          Clear filters
+        </button>
+      </div>
+
+      <div className="sw-filter-grid">
+        {FILTERS.map((f) => (
+          <label key={f.key}>
+            <span>{f.label}</span>
+            <select value={filters[f.key]} onChange={(e) => setFilter(f.key, e.target.value)}>
+              <option value={ALL}>{f.all}</option>
+              {options[f.key].map((v) => (
+                <option key={v} value={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+        ))}
       </div>
 
       {loading && <p className="sw-message">Loading students…</p>}
@@ -75,47 +125,7 @@ function StudentWorkflowList() {
           <p className="sw-count">
             Showing {visible.length} of {students.length} students
           </p>
-          <div className="sw-table-wrap">
-            <table className="sw-table">
-              <thead>
-                <tr>
-                  <th>Full name</th>
-                  <th>GUC email</th>
-                  <th>Student ID</th>
-                  <th>Type</th>
-                  <th>Major</th>
-                  <th>Semester</th>
-                  <th>Advisor</th>
-                  <th>Workflow status</th>
-                  <th>Blocking step</th>
-                  <th>Last update</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((s) => (
-                  <tr key={s.id}>
-                    <td>{s.fullName}</td>
-                    <td>{s.gucEmail}</td>
-                    <td>{s.studentId}</td>
-                    <td>{s.studentType}</td>
-                    <td>{s.major}</td>
-                    <td>{s.currentSemester}</td>
-                    <td>{s.advisor?.name ?? '—'}</td>
-                    <td>
-                      <span className="sw-status">{s.workflowStatus ?? 'No schedule yet'}</span>
-                    </td>
-                    <td>{s.blockingStep ?? '—'}</td>
-                    <td>{s.lastUpdatedAt ? dateFormat.format(new Date(s.lastUpdatedAt)) : '—'}</td>
-                  </tr>
-                ))}
-                {visible.length === 0 && (
-                  <tr>
-                    <td colSpan={10} className="sw-empty">No students match these filters.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          <StudentTable students={visible} emptyMessage="No students match these filters." />
         </>
       )}
     </main>

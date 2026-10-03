@@ -46,7 +46,8 @@ body {
 }
 
 .sw-filters input,
-.sw-filters select {
+.sw-filters select,
+.sw-filter-grid select {
   padding: 8px 10px;
   border: 1px solid var(--green-300);
   border-radius: 6px;
@@ -56,7 +57,8 @@ body {
 }
 
 .sw-filters input:focus,
-.sw-filters select:focus {
+.sw-filters select:focus,
+.sw-filter-grid select:focus {
   outline: 2px solid var(--green-700);
   outline-offset: 1px;
   border-color: var(--green-700);
@@ -64,6 +66,51 @@ body {
 
 .sw-filters input {
   flex: 1 1 240px;
+}
+
+.sw-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.sw-filter-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sw-filter-grid label span {
+  color: var(--green-800);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.sw-button-secondary {
+  padding: 8px 14px;
+  border: 1px solid var(--green-700);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--green-800);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sw-button-secondary:hover:not(:disabled) {
+  background: var(--green-100);
+}
+
+.sw-button-secondary:focus-visible {
+  outline: 2px solid var(--green-700);
+  outline-offset: 2px;
+}
+
+.sw-button-secondary:disabled {
+  border-color: var(--green-300);
+  color: var(--green-300);
+  cursor: default;
 }
 
 .sw-count,
@@ -105,6 +152,21 @@ body {
 
 .sw-table tbody tr:hover {
   background: var(--green-100);
+}
+
+.sw-row-link {
+  cursor: pointer;
+}
+
+.sw-row-link a {
+  color: var(--green-800);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sw-row-link a:hover,
+.sw-row-link a:focus-visible {
+  text-decoration: underline;
 }
 
 .sw-status {

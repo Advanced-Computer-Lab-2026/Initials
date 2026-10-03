@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Student = require('../models/Student');
 const WorkflowAction = require('../models/WorkflowAction');
 const { getWorkflowState } = require('../services/workflowStatus');
@@ -37,6 +38,8 @@ function toStudentRow(student, latest) {
     studentType: student.studentType,
     major: student.major,
     currentSemester: student.currentSemester,
+    academicStanding: student.academicStanding,
+    accountStatus: student.accountStatus,
     advisor: student.advisor?.name ? student.advisor : null,
     workflowStatus: status,
     blockingStep,
@@ -87,4 +90,37 @@ async function searchStudents(req, res) {
   }
 }
 
-module.exports = { listStudentWorkflowStatuses, searchStudents };
+// GET /api/students/:id
+async function getStudentDetails(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(404).json({ message: 'Student not found' });
+  }
+
+  try {
+    const student = await Student.findById(req.params.id).lean();
+    if (!student) {
+      return res.status(404).json({ message: 'Student not found' });
+    }
+
+    const actions = await WorkflowAction.find({ student: student._id })
+      .sort({ completedAt: 1, _id: 1 })
+      .lean();
+    const latest = actions[actions.length - 1];
+
+    res.json({
+      ...toStudentRow(student, latest),
+      history: actions.map((a) => ({
+        id: a._id,
+        action: a.action,
+        status: getWorkflowState(student.studentType, a.action).status,
+        completedAt: a.completedAt,
+        performedBy: a.performedBy?.name ? a.performedBy : null,
+      })),
+    });
+  } catch (err) {
+    console.error('Failed to load student details:', err);
+    res.status(500).json({ message: 'Failed to load student' });
+  }
+}
+
+module.exports = { listStudentWorkflowStatuses, searchStudents, getStudentDetails };

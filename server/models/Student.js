@@ -1,6 +1,9 @@
 const mongoose = require('mongoose');
 const { STUDENT_TYPES } = require('../services/workflowStatus');
 
+const ACADEMIC_STANDINGS = ['Good Academic Standing', 'Probation'];
+const ACCOUNT_STATUSES = ['active', 'inactive'];
+
 const studentSchema = new mongoose.Schema(
   {
     fullName: { type: String, required: true, trim: true },
@@ -16,6 +19,13 @@ const studentSchema = new mongoose.Schema(
     studentType: { type: String, required: true, enum: STUDENT_TYPES },
     major: { type: String, required: true, trim: true },
     currentSemester: { type: Number, required: true, min: 1 },
+    // Same values as the team's other Student model, so the two stay compatible.
+    academicStanding: {
+      type: String,
+      enum: ACADEMIC_STANDINGS,
+      default: 'Good Academic Standing',
+    },
+    accountStatus: { type: String, enum: ACCOUNT_STATUSES, default: 'active' },
     // Only Advising Students have an assigned Advisor.
     advisor: {
       name: { type: String, trim: true },
