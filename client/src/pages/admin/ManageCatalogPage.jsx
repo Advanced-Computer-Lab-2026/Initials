@@ -262,6 +262,11 @@ export default function ManageCatalogPage() {
       setImp(null); load();
     } catch (err) {
       const s = err.response?.status;
+      const serverErrors = err.response?.data?.errors;
+      if (s === 400 && Array.isArray(serverErrors)) {
+        // The server found problems the browser check missed: show them in the same table
+        setImp((prev) => ({ ...prev, errors: serverErrors.map((e) => ({ line: e.row, code: e.courseCode, message: e.message })) }));
+      }
       setImpError(s === 404 || s === 405
         ? 'The import endpoint is not available on the server yet. Your file is valid and ready once it is.'
         : err.response?.data?.message || 'Import failed. No courses were changed.');

@@ -6,7 +6,7 @@ import courseRoutes from './routes/courseRoutes.js'; // Dev A only imports Cours
 
 dotenv.config();
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 
 app.use('/api/terms', termRoutes); // Dev B only mounts Term
 app.use('/api/courses', courseRoutes); 
