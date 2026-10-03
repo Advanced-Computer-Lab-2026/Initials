@@ -174,7 +174,7 @@ try {
         for (const slot of slots) {
         if (
             !slot ||
-            slot.type !== expectedType ||
+            String(slot.type).toLowerCase() !== expectedType.toLowerCase() ||
             !DAYS.includes(slot.day) ||
             String(slot.courseOffering) !== String(offering._id)
         ) {

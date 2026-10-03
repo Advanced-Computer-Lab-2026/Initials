@@ -21,6 +21,23 @@ const app = express();
 
 app.use(express.json());
 // Temporary development access, pending authentication integration.
+// ============================================================
+// ⚠️  TEMPORARY DEV MOCK — REMOVE BEFORE MERGING TO MAIN  ⚠️
+// Fakes req.user so we can test Reqs 30-32 before Auth team is ready.
+// ============================================================
+/*app.use("/api/students", (req, res, next) => {
+  const segments = req.path.split("/").filter(Boolean);   // ← line A
+  const urlStudentId = segments[0] || null;                // ← line B
+
+  console.log("Mock path:", req.path, "segments:", segments);  // ← line C
+
+  req.user = {
+    role: req.headers["x-test-role"] || "Student",
+    studentId: req.headers["x-test-student-id"] || urlStudentId,
+  };
+  next();
+});*/
+
 app.use(
 "/api/students",
 (req, res, next) => {
@@ -42,20 +59,19 @@ studentScheduleRoutes
 
 // Temporary development access.
 // Add coordinator authentication before production use.
-app.use(
-"/api/schedule-templates",
-(req, res, next) => {
-    if (process.env.NODE_ENV === "production") {
-    return res.status(403).json({
-        message:
-        "Schedule routes require coordinator authentication before production use",
-    });
-    }
+// TEMPORARY DEV MOCK — REMOVE BEFORE MERGING TO MAIN
+app.use("/api/students", (req, res, next) => {
+  // req.params isn't available at this stage — extract from the path.
+  // At this mount point, req.path is relative: /<studentId>/schedule etc.
+  const segments = req.path.split("/").filter(Boolean);
+  const urlStudentId = segments[0] || null;
 
-    next();
-},
-scheduleTemplateRoutes
-);
+  req.user = {
+    role: req.headers["x-test-role"] || "Student",
+    studentId: req.headers["x-test-student-id"] || urlStudentId,
+  };
+  next();
+});
 
 // Health check
 app.get("/api/health", (req, res) => {
