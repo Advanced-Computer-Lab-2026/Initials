@@ -38,6 +38,9 @@ app.use(express.json());
   next();
 });*/
 
+// Temporary local identity for testing Requirement 33.
+
+
 app.use(
 "/api/students",
 (req, res, next) => {
@@ -60,18 +63,18 @@ studentScheduleRoutes
 // Temporary development access.
 // Add coordinator authentication before production use.
 // TEMPORARY DEV MOCK — REMOVE BEFORE MERGING TO MAIN
-app.use("/api/students", (req, res, next) => {
+//app.use("/api/students", (req, res, next) => {
   // req.params isn't available at this stage — extract from the path.
   // At this mount point, req.path is relative: /<studentId>/schedule etc.
-  const segments = req.path.split("/").filter(Boolean);
-  const urlStudentId = segments[0] || null;
+//const segments = req.path.split("/").filter(Boolean);
+//const urlStudentId = segments[0] || null;
 
-  req.user = {
-    role: req.headers["x-test-role"] || "Student",
-    studentId: req.headers["x-test-student-id"] || urlStudentId,
-  };
-  next();
-});
+//req.user = {
+    //role: req.headers["x-test-role"] || "Student",
+    //studentId: req.headers["x-test-student-id"] || urlStudentId,
+//};
+//next();
+//});
 
 // Health check
 app.get("/api/health", (req, res) => {

@@ -2,6 +2,7 @@ import express from "express";
 import { assignStudentToGroup } from "../controllers/studentScheduleController.js";
 import { getProcessedWeeklySchedule } from "../controllers/weeklyScheduleController.js";
 import { getRegisteredCourses } from "../controllers/registeredCoursesController.js";
+import { getRegisteredCourseDetails } from "../controllers/registeredCourseDetailsController.js";
 
 const router = express.Router();
 
@@ -13,5 +14,9 @@ router.get("/:studentId/schedule", getProcessedWeeklySchedule);
 
 // Req 32: View a student's registered courses and credit hours.
 router.get("/:studentId/registered-courses", getRegisteredCourses);
+
+// Requirement 33
+router.get(
+"/:studentId/registered-courses/:courseOfferingId",getRegisteredCourseDetails);
 
 export default router;
