@@ -1,0 +1,25 @@
+/* Palette: raw colours. Components should use the semantic variables below. */
+:root {
+  --green-950: #051F20;
+  --green-900: #0B2B26;
+  --green-800: #163832;
+  --green-700: #235347;
+  --green-300: #8EB69B;
+  --green-100: #DAF1DE;
+
+  /* Semantic variables */
+  --bg-page: var(--green-950);
+  --bg-surface: var(--green-900);
+  --bg-input: var(--green-800);
+  --border: var(--green-700);
+  --text: var(--green-100);
+  --text-muted: var(--green-300);
+  --accent: var(--green-300);
+  --accent-text: var(--green-950);
+  --danger: #E57373;
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--text);
+}
