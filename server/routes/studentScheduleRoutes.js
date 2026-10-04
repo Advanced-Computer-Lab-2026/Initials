@@ -3,6 +3,7 @@ import { assignStudentToGroup } from "../controllers/studentScheduleController.j
 import { getProcessedWeeklySchedule } from "../controllers/weeklyScheduleController.js";
 import { getRegisteredCourses } from "../controllers/registeredCoursesController.js";
 import { getRegisteredCourseDetails } from "../controllers/registeredCourseDetailsController.js";
+import { getSwapEligibleGroups } from "../controllers/swapEligibleGroupsController.js";
 
 const router = express.Router();
 
@@ -15,8 +16,13 @@ router.get("/:studentId/schedule", getProcessedWeeklySchedule);
 // Req 32: View a student's registered courses and credit hours.
 router.get("/:studentId/registered-courses", getRegisteredCourses);
 
-// Requirement 33
+// Req 33: View a registered course's assigned lecture/tutorial/lab details.
 router.get(
-"/:studentId/registered-courses/:courseOfferingId",getRegisteredCourseDetails);
+  "/:studentId/registered-courses/:courseOfferingId",
+  getRegisteredCourseDetails
+);
+
+// Req 34: View eligible destination group numbers and their weekly schedules.
+router.get("/:studentId/swap-eligible-groups", getSwapEligibleGroups);
 
 export default router;
