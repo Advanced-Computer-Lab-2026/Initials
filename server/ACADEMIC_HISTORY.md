@@ -1,21 +1,21 @@
-# Academic history and transcripts (54–55)
+# Academic history, transcripts, and mandatory candidates (54–56, 61)
 
 For the complete file inventory, variable/field dictionary, and conflict-resolution notes, see the [root README](../README.md). This file is the shorter integration reference.
 
-This feature is developed independently for later integration with the shared backend. It adds no duplicate Mongoose models, login, finances, scheduling, or PDF export.
+This feature is developed independently for later integration with the shared backend. It adds no duplicate Mongoose models, login, finances, schedule creation, or removal-request workflow.
 
 ## Integration status
 
-This checkout has no shared authentication, models, seed files, or Express entry point. The configured MongoDB was inspected read-only and contained empty `courses` and `terms` collections.
+This checkout has no connected shared authentication or Mongoose models. The academic router is a factory and must be mounted by the shared application.
 **The fields below are a proposed integration contract, not verified database fields.** Tests use synthetic fixtures. Live integration remains pending. Reconcile service queries with the shared models at merge time; do not create competing collections just to match this document.
 
 ## Responsibilities
 
 - `routes/academicRoutes.js`: mounts authentication, validation, permissions, and endpoints.
-- `middleware/academicAccess.js`: checks verified identity, ownership, target student type, parameters, and safe errors.
+- `middleware/academicAccess.js`: checks verified identity, staff role, student ownership, target type, parameters, and safe errors.
 - `controllers/academicController.js`: reads validated context, calls services, returns JSON.
-- `services/academicService.js`: all queries, course grouping, curriculum completion, attended years, and transcript construction. Its pure `buildTranscript` function can be reused by the later PDF feature.
-- `tests/academic.test.js`: service and real Express HTTP tests with model fakes and test-only identities.
+- `services/academicService.js`: academic history, transcripts, and mandatory-course candidate derivation.
+- `tests/academic.test.js`: service and Express HTTP tests with model fakes and test-only identities.
 - `../client/src/features/academic/`: reusable React page, API helper, request hook, and scoped CSS.
 
 The entry screen uses separate `CourseProgressCard` and `YearlyTranscriptCard` components in `AcademicRecordsHome.jsx`. They open `CourseProgressPage.jsx` (54) and `YearlyTranscriptPage.jsx` (55), respectively. Those pages use `AcademicHistory.jsx` and `AcademicTranscript.jsx`; `AcademicShared.jsx` supplies reusable tables/status messages. Styles use the project's dark-green, sage, and mint palette; see the root README for color tokens and component props.
@@ -29,8 +29,12 @@ const { createAcademicRouter } = require('./routes/academicRoutes')
 app.use('/api/academic', createAcademicRouter({
   models: { Student, User, Course, Term, CourseResult, Registration, Curriculum },
   authenticate,
+  // Adapt the team's mandatory-course-removal records; return only approved course IDs.
+  getApprovedMandatoryCourseIds,
 }))
 ```
+
+`getApprovedMandatoryCourseIds(student, candidateCourseIds)` is an integration adapter, not a new model. It must query the shared mandatory-course removal workflow and return approved course IDs from the supplied candidates. The candidates endpoint returns a safe incomplete-data error if this adapter is not connected.
 
 There is no fallback identity or development authentication bypass. Authentication must verify the session/token, check current account activation, and set:
 
@@ -71,6 +75,7 @@ All GET paths are relative to `/api/academic` and require verified authenticatio
 - `/students/:studentId/history`: summary, completed courses with all attempts, current courses, remaining requirements, and other past attempts.
 - `/students/:studentId/academic-years`: unique attended years, newest first.
 - `/students/:studentId/transcripts/:academicYear`: selected year's Winter/Spring/Summer results, including all makeup and repeat attempts.
+- `/students/:studentId/mandatory-courses`: staff-only failed and unattended candidates, with approved removals excluded. Unattended means a singleton required curriculum course from an earlier semester with no attempts or current registration. Elective choice pools are not treated as unattended candidates.
 
 `:studentId` is a Student ObjectId or `me` resolved from verified identity. A URL target is never proof of permission. Attended years come from result records and current registrations. If the shared project has attendance without either, connect that separate attendance source before release. An attended year without results has empty `terms`; an unattested year returns 404. Transcripts do not recalculate GPA.
 

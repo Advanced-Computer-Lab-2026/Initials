@@ -29,7 +29,7 @@ function buildTranscript(academicYear, attempts) {
   }
 }
 
-function createAcademicService(models) {
+function createAcademicService(models, { getApprovedMandatoryCourseIds } = {}) {
   for (const name of ['Student', 'User', 'Course', 'Term', 'CourseResult', 'Registration', 'Curriculum']) {
     if (!models?.[name]?.find || !models[name].findOne) throw new TypeError(`Academic feature requires the shared ${name} model`)
   }
@@ -60,7 +60,7 @@ function createAcademicService(models) {
 
   async function readCourses(courseIds) {
     const uniqueIds = [...new Set(courseIds.map(id))]
-    const courses = await Course.find({ _id: { $in: uniqueIds } }).select('_id code name creditHours prerequisites offeringSeasons').lean()
+    const courses = await Course.find({ _id: { $in: uniqueIds } }).select('_id code name creditHours prerequisites offeringSeasons recommendedSemester').lean()
     requireData(courses.length === uniqueIds.length)
     for (const course of courses) {
       requireData(typeof course.code === 'string' && typeof course.name === 'string' &&
@@ -169,7 +169,71 @@ function createAcademicService(models) {
     }
   }
 
-  return { findStudent, history, academicYears, transcript }
+  async function mandatoryCourses(student) {
+    requireData(typeof getApprovedMandatoryCourseIds === 'function')
+    requireData(student.curriculum && Number.isInteger(student.currentSemester) && student.currentSemester > 0)
+    const [records, curriculum] = await Promise.all([
+      readRecords(student),
+      Curriculum.findOne({ _id: student.curriculum }).select('_id requirements').lean(),
+    ])
+    requireData(curriculum && Array.isArray(curriculum.requirements))
+    const requiredIds = []
+    const unattendedIds = new Set()
+    const keys = new Set()
+    for (const requirement of curriculum.requirements) {
+      requireData(typeof requirement.key === 'string' && !keys.has(requirement.key) &&
+        Array.isArray(requirement.courseIds) && Number.isInteger(requirement.requiredCount) && requirement.requiredCount > 0 &&
+        requirement.requiredCount <= requirement.courseIds.length)
+      keys.add(requirement.key)
+      const courseIds = requirement.courseIds.map(id)
+      requiredIds.push(...courseIds)
+      // Only a single-course curriculum requirement is unambiguously unattended.
+      if (requirement.requiredCount === 1 && courseIds.length === 1) unattendedIds.add(courseIds[0])
+    }
+    requireData(new Set(requiredIds).size === requiredIds.length)
+    const { results, registrations } = records
+    const allCourseIds = [...new Set([...requiredIds, ...results.map(row => id(row.course)), ...registrations.map(row => id(row.course))])]
+    const courseMap = await readCourses(allCourseIds)
+    const attempts = mapAttempts(results, records.termMap, courseMap)
+    const attemptsByCourse = new Map()
+    for (const attempt of attempts) {
+      const courseId = attempt.course.id
+      if (!attemptsByCourse.has(courseId)) attemptsByCourse.set(courseId, [])
+      attemptsByCourse.get(courseId).push(attempt)
+    }
+    const completedIds = new Set(attempts.filter(attempt => attempt.countsTowardCompletion).map(attempt => attempt.course.id))
+    const currentIds = new Set(registrations.map(registration => id(registration.course)))
+    const candidateReasons = new Map()
+    const addReason = (courseId, reason) => {
+      if (!candidateReasons.has(courseId)) candidateReasons.set(courseId, new Set())
+      candidateReasons.get(courseId).add(reason)
+    }
+
+    for (const [courseId, attempts] of attemptsByCourse) {
+      if (!completedIds.has(courseId) && !currentIds.has(courseId) && attempts.some(attempt => attempt.outcome === 'failed')) {
+        addReason(courseId, 'failed')
+      }
+    }
+    for (const courseId of unattendedIds) {
+      const course = courseMap.get(courseId)
+      requireData(course && Number.isInteger(course.recommendedSemester) && course.recommendedSemester > 0)
+      if (course.recommendedSemester < student.currentSemester && !attemptsByCourse.has(courseId) &&
+        !completedIds.has(courseId) && !currentIds.has(courseId)) addReason(courseId, 'unattended')
+    }
+
+    const candidateIds = [...candidateReasons.keys()]
+    const approvedIds = await getApprovedMandatoryCourseIds(student, candidateIds)
+    requireData(Array.isArray(approvedIds) || approvedIds instanceof Set)
+    const approvedSet = new Set([...approvedIds].map(id))
+    requireData([...approvedSet].every(courseId => candidateReasons.has(courseId)))
+    const candidates = candidateIds.filter(courseId => !approvedSet.has(courseId)).map(courseId => ({
+      ...courseSummary(courseMap.get(courseId)),
+      reasons: [...candidateReasons.get(courseId)].sort(),
+    })).sort((a, b) => a.code.localeCompare(b.code))
+    return { student: { id: id(student._id), studentId: student.studentId, fullName: student.fullName }, candidates }
+  }
+
+  return { findStudent, history, academicYears, transcript, mandatoryCourses }
 }
 
 module.exports = { createAcademicService, buildTranscript, academicError, validYear }

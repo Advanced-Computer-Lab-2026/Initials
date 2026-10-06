@@ -15,14 +15,16 @@ function fixture() {
     { _id: otherStudentId, studentId: '64-54321', fullName: 'Other Student', studentType: 'advising',
       major: 'CS', currentSemester: 5, advisor: null, gpa: null, completedHours: 0, curriculum: oid(4) }],
     User: [{ _id: oid(3), fullName: 'Test Advisor', email: 'advisor@example.invalid', passwordHash: 'must-not-be-returned' }],
-    Course: [10, 11, 12, 13, 14].map(number => ({ _id: oid(number), code: `TEST ${number}`, name: `Test course ${number}`,
-      creditHours: 6, prerequisites: number === 12 ? [oid(10)] : [], offeringSeasons: ['Winter'] })),
+    Course: [10, 11, 12, 13, 14, 15].map(number => ({ _id: oid(number), code: `TEST ${number}`, name: `Test course ${number}`,
+      creditHours: 6, recommendedSemester: ({ 10: 1, 11: 4, 12: 2, 13: 5, 14: 5, 15: 3 })[number],
+      courseType: 'core', prerequisites: number === 12 ? [oid(10)] : [], offeringSeasons: ['Winter'] })),
     Term: [{ _id: oid(20), academicYear: '2024-2025', season: 'Winter' },
       { _id: oid(21), academicYear: '2024-2025', season: 'Spring' },
       { _id: oid(22), academicYear: '2024-2025', season: 'Summer' },
       { _id: oid(23), academicYear: '2025-2026', season: 'Winter' }],
     Curriculum: [{ _id: oid(4), requirements: [
       ...[10, 11, 12].map(number => ({ key: `core-${number}`, label: `Core ${number}`, requiredCount: 1, courseIds: [oid(number)] })),
+      { key: 'core-15', label: 'Core 15', requiredCount: 1, courseIds: [oid(15)] },
       { key: 'elective', label: 'Elective choice', requiredCount: 1, courseIds: [oid(13), oid(14)] },
     ] }],
     Registration: [{ _id: oid(30), student: studentId, course: oid(11), term: oid(23), status: 'current' },
@@ -50,13 +52,16 @@ function fixture() {
     }
     return [name, { find: filter => query(filter, false), findOne: filter => query(filter, true) }]
   }))
-  return { rows, models, queries }
+  return { rows, models, queries, approvedMandatoryCourseIds: [] }
 }
 
 async function startApi(t, data, user = { role: 'advising-student', active: true, studentId }) {
   const app = express()
   // Test-only identity. Production router always requires real authentication supplied at mount time.
-  app.use('/api/academic', createAcademicRouter({ models: data.models, authenticate(req, res, next) { req.user = user; next() } }))
+  app.use('/api/academic', createAcademicRouter({ models: data.models,
+    getApprovedMandatoryCourseIds: async (_student, candidateIds) =>
+      data.approvedMandatoryCourseIds.filter(courseId => candidateIds.includes(courseId)),
+    authenticate(req, res, next) { req.user = user; next() } }))
   const server = app.listen(0, '127.0.0.1')
   await new Promise(resolve => server.once('listening', resolve))
   t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections() }))
@@ -75,10 +80,10 @@ test('history uses stored totals, preserves makeup attempts, and separates curre
   assert.equal(history.completedCourses.length, 1)
   assert.deepEqual(history.completedCourses[0].attempts.map(row => row.finalGrade), ['F', 'F', 'D'])
   assert.deepEqual(history.currentCourses.map(row => row.id), [oid(11)])
-  assert.deepEqual(history.remainingRequirements.map(row => row.key), ['core-12', 'elective'])
+  assert.deepEqual(history.remainingRequirements.map(row => row.key), ['core-12', 'core-15', 'elective'])
   assert.equal(history.remainingRequirements[0].courses[0].prerequisites[0].code, 'TEST 10')
-  assert.equal(history.remainingRequirements[1].remainingCount, 1)
-  assert.equal(history.remainingRequirements[1].courses.length, 2)
+  assert.equal(history.remainingRequirements[2].remainingCount, 1)
+  assert.equal(history.remainingRequirements[2].courses.length, 2)
   assert.deepEqual(history.otherAttempts.map(row => row.attemptNumber), [1, 2])
   assert.equal(JSON.stringify(history).includes('must-not-be-returned'), false)
 })
@@ -102,7 +107,39 @@ test('attended years are unique, newest first, and include a current year withou
   assert.equal((await get('me/transcripts/2023-2024')).status, 404)
 })
 
-test('all three endpoints reject another student before querying records', async t => {
+test('mandatory candidates include failed and earlier unattended required courses only', async t => {
+  const data = fixture()
+  const get = await startApi(t, data, { role: 'advisor', active: true })
+  const response = await get(`${studentId}/mandatory-courses`)
+  assert.equal(response.status, 200)
+  assert.deepEqual(response.body.data.candidates.map(course => [course.id, course.reasons]), [
+    [oid(12), ['failed']], [oid(15), ['unattended']],
+  ])
+  data.approvedMandatoryCourseIds = [oid(12)]
+  const afterRemoval = await get(`${studentId}/mandatory-courses`)
+  assert.deepEqual(afterRemoval.body.data.candidates.map(course => course.id), [oid(15)])
+  data.approvedMandatoryCourseIds = [oid(12), oid(15)]
+  const allRemoved = await get(`${studentId}/mandatory-courses`)
+  assert.deepEqual(allRemoved.body.data.candidates, [])
+})
+
+test('mandatory candidates require staff access and fail safely when required data is missing', async t => {
+  const studentGet = await startApi(t, fixture(), { role: 'advising-student', active: true, studentId })
+  assert.equal((await studentGet(`${studentId}/mandatory-courses`)).status, 403)
+
+  const data = fixture()
+  delete data.rows.Course[5].recommendedSemester
+  const get = await startApi(t, data, { role: 'coordinator', active: true })
+  const response = await get(`${studentId}/mandatory-courses`)
+  assert.equal(response.status, 409)
+  assert.equal(response.body.error.code, 'ACADEMIC_DATA_INCOMPLETE')
+
+  const withoutRemovalSource = createAcademicService(data.models)
+  await assert.rejects(withoutRemovalSource.mandatoryCourses(await withoutRemovalSource.findStudent(studentId)),
+    error => error.status === 409 && error.code === 'ACADEMIC_DATA_INCOMPLETE')
+})
+
+test('student academic endpoints reject another student before querying records', async t => {
   const data = fixture()
   const get = await startApi(t, data)
   for (const suffix of ['history', 'academic-years', 'transcripts/2024-2025']) {
@@ -124,7 +161,7 @@ test('missing identity, inactive accounts and unrelated roles cannot access reco
 test('advisors and coordinators can access any advising student, including unassigned students', async t => {
   for (const role of ['advisor', 'coordinator']) {
     const get = await startApi(t, fixture(), { role, active: true })
-    for (const suffix of ['history', 'academic-years', 'transcripts/2024-2025']) {
+    for (const suffix of ['history', 'academic-years', 'transcripts/2024-2025', 'mandatory-courses']) {
       assert.equal((await get(`${otherStudentId}/${suffix}`)).status, 200)
     }
   }
@@ -170,7 +207,7 @@ test('new student has empty history/transcript years; outstanding curriculum rem
   const history = (await get('me/history')).body.data
   assert.deepEqual(history.completedCourses, [])
   assert.deepEqual(history.currentCourses, [])
-  assert.equal(history.remainingRequirements.length, 4)
+  assert.equal(history.remainingRequirements.length, 5)
   assert.equal(history.student.gpa, null)
   assert.deepEqual((await get('me/academic-years')).body.data.academicYears, [])
 })

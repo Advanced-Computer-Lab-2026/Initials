@@ -1,4 +1,4 @@
-// Shared presentation helpers used by requirements 54 and 55.
+// Shared presentation helpers used by requirements 54, 55, and 61.
 const examLabels = { regular: 'Regular', 'first-makeup': 'First makeup', 'second-makeup': 'Second makeup' }
 
 export function ResourceStatus({ resource, label }) {
@@ -23,4 +23,3 @@ export function AttemptTable({ attempts, showTerm = true, caption }) {
     </tr>)}</tbody>
   </table></div>
 }
-

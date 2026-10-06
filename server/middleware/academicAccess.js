@@ -10,6 +10,13 @@ function requireAcademicUser(req, res, next) {
   next()
 }
 
+function requireAcademicStaff(req, res, next) {
+  if (!['advisor', 'coordinator'].includes(req.user?.role)) {
+    return next(academicError(403, 'FORBIDDEN', 'Only Advisors and Coordinators may view mandatory-course candidates.'))
+  }
+  next()
+}
+
 function validateAcademicRequest(req, res, next) {
   const studentId = req.params.studentId === 'me' ? String(req.user.studentId || '') : req.params.studentId
   if (!objectIdPattern.test(studentId)) return next(academicError(400, 'INVALID_STUDENT_ID', 'A valid student record ID is required.'))
@@ -41,4 +48,4 @@ function academicErrorHandler(error, req, res, next) {
   res.status(500).json({ error: { code: 'ACADEMIC_REQUEST_FAILED', message: 'Academic records could not be loaded. Please try again.' } })
 }
 
-module.exports = { requireAcademicUser, validateAcademicRequest, authorizeAcademicStudent, academicErrorHandler }
+module.exports = { requireAcademicUser, requireAcademicStaff, validateAcademicRequest, authorizeAcademicStudent, academicErrorHandler }

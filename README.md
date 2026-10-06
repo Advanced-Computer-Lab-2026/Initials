@@ -1,6 +1,6 @@
 # University Advising System: Academic History and Transcripts
 
-This README documents the work implemented for requirements **54 and 55**, including file responsibilities, API contracts, variable names, tests, and integration decisions. It is a handoff guide for teammates merging this feature into the shared MERN application.
+This README documents the work implemented for requirements **54–56 and 61**, including file responsibilities, API contracts, variable names, tests, and integration decisions. It is a handoff guide for teammates merging this feature into the shared MERN application.
 
 **Status:** the feature has backend and React implementations tested independently. It is not connected to the team's real authentication or Mongoose models yet. The field names below are a **proposed integration contract**, not confirmed names in the team's database. Reconcile them during integration instead of creating duplicate models.
 
@@ -24,13 +24,15 @@ This README documents the work implemented for requirements **54 and 55**, inclu
 
 Requirement 54 displays the student's name/number, advisor, major, stored GPA, completed hours, and current semester. Courses are organized into completed courses with their recorded grades and attempts, current courses, and remaining curriculum requirements. Remaining course entries include credit hours, prerequisites, and offering seasons. Other past attempts remain visible even when they have not satisfied a course requirement.
 
-Requirement 55 lists attended academic years and displays the selected year's transcript. Results are grouped into Winter, Spring, and Summer; regular, first-makeup, second-makeup, and repeated attempts remain separate rows. Later results do not replace earlier years' transcript entries. `buildTranscript` can be reused for a later PDF feature.
+Requirement 55 lists attended academic years and displays the selected year's transcript. Results are grouped into Winter, Spring, and Summer; regular, first-makeup, second-makeup, and repeated attempts remain separate rows. Later results do not replace earlier years' transcript entries. Requirement 56 provides a print-to-PDF flow for the selected transcript.
+
+Requirement 61 adds a staff-only mandatory-course candidate endpoint and view. It identifies failed courses and earlier singleton curriculum requirements with no attempts or current registration, then excludes courses returned by the shared approved-removal adapter.
 
 Backend access checks restrict students to their own records and allow Advisors and Coordinators to access any advising student's records. The React page includes loading, empty, permission/error, retry, missing-grade, unassigned-advisor, and explicit Back-navigation states. Obsolete requests are cancelled and late responses ignored.
 
 GPA and completed hours are read from stored records. This feature does not invent GPA weights, passing thresholds, makeup-grade conversions, or repeated-course policies. Completion is supplied explicitly by the academic data source.
 
-Finance/wallet functionality, PDF export (56), login, scheduling, catalogue management, and student search are outside this implementation. No shared model schemas, database seed data, or additional architectural layers were created.
+Finance/wallet functionality, schedule creation/selection, removal-request decisions, login, catalogue management, and student search are outside this implementation. No shared model schemas or database seed data were created.
 
 ## Files and architecture
 
@@ -38,17 +40,19 @@ Backend code uses JavaScript with CommonJS (`require` / `module.exports`). Front
 
 | File | What was implemented or changed |
 | --- | --- |
-| [server/routes/academicRoutes.js](server/routes/academicRoutes.js) | Router factory; three GET endpoints; authentication, validation, authorization, and error-handler registration. |
-| [server/middleware/academicAccess.js](server/middleware/academicAccess.js) | Active-user/role checks, ID/year validation, student ownership and target-type checks, safe error responses. |
+| [server/routes/academicRoutes.js](server/routes/academicRoutes.js) | Router factory; academic-history, transcript, and mandatory-candidate GET endpoints. |
+| [server/middleware/academicAccess.js](server/middleware/academicAccess.js) | Active-user/role checks, staff-only access, ID/year validation, student ownership and target-type checks, safe errors. |
 | [server/controllers/academicController.js](server/controllers/academicController.js) | Thin HTTP handlers calling the service and returning JSON. |
-| [server/services/academicService.js](server/services/academicService.js) | Model queries, academic-data checks, course/requirement grouping, attended-year discovery, reusable transcript construction. |
-| [server/tests/academic.test.js](server/tests/academic.test.js) | 12 service and Express HTTP tests with synthetic model fixtures. |
-| [server/package.json](server/package.json) | Replaced the placeholder test command with `node --test`. |
+| [server/services/academicService.js](server/services/academicService.js) | Academic queries and grouping, attended-year discovery, transcript construction, and mandatory-candidate derivation. |
+| [server/tests/academic.test.js](server/tests/academic.test.js) | 14 service and Express HTTP tests with synthetic model fixtures. |
+| [server/index.js](server/index.js) | Minimal Express host and health endpoint; academic API stays unavailable until shared dependencies are mounted. |
+| [server/package.json](server/package.json) | `start` runs the Express host; `test` uses `node --test`. |
 | [server/ACADEMIC_HISTORY.md](server/ACADEMIC_HISTORY.md) | Short feature integration guide; this README adds the detailed identifier dictionary. |
 | [client/src/features/academic/CourseProgressPage.jsx](client/src/features/academic/CourseProgressPage.jsx) | Requirement 54 page: course progress, navigation, and a link to the separate yearly transcript page. |
 | [client/src/features/academic/YearlyTranscriptPage.jsx](client/src/features/academic/YearlyTranscriptPage.jsx) | Requirement 55 page: yearly transcript and navigation back to records or course progress. |
 | [client/src/features/academic/AcademicRecordsHome.jsx](client/src/features/academic/AcademicRecordsHome.jsx) | Entry screen with separate Course Progress and Yearly Transcript cards and brief descriptions. |
 | [client/src/features/academic/AcademicHistory.jsx](client/src/features/academic/AcademicHistory.jsx) | Requirement 54: loads academic history and displays the summary, completed/current/remaining courses, and past attempts. |
+| [client/src/features/academic/MandatoryCourseCandidates.jsx](client/src/features/academic/MandatoryCourseCandidates.jsx) | Requirement 61: staff view of failed and unattended course candidates. |
 | [client/src/features/academic/AcademicTranscript.jsx](client/src/features/academic/AcademicTranscript.jsx) | Requirement 55: loads attended years and the selected year's transcript, including makeup/repeated results. |
 | [client/src/features/academic/AcademicShared.jsx](client/src/features/academic/AcademicShared.jsx) | Shared `ResourceStatus` and `AttemptTable` presentation helpers used by both requirements. |
 | [client/src/features/academic/academicApi.js](client/src/features/academic/academicApi.js) | Cookie-authenticated fetch helper with response/error handling. |
@@ -100,9 +104,9 @@ npm.cmd run dev
 
 Use `npm` instead of `npm.cmd` in shells where appropriate. `npm.cmd` avoids PowerShell's disabled-script error for `npm.ps1`. Installation commands are setup instructions, not additional installation steps performed for this documentation change.
 
-There is currently no backend start script or implemented server entry point in this checkout. The `main: "index.js"` package field is starter metadata, not a working entry point. Mount the router in the shared Express app as described below. Until that happens, frontend data requests will report an error; no fake records or authentication bypass are used to hide the missing backend.
+`server/index.js` starts a minimal Express host with `/api/health`; its `/api/academic` handler returns 503 until the shared authentication, Mongoose models, and approved-removal adapter are connected. Run it with `npm start` from `server`. This host does not yet serve academic data. Mount `createAcademicRouter` in the shared Express app as described below; no fake records or authentication bypass are used to hide the missing integration.
 
-Verified after implementation: **12 backend tests, 4 frontend API tests, clean frontend lint, and a successful production build**. Backend tests cover ownership, active accounts, roles, staff access, ID/year validation, result grouping, multiple attempts, historical-year isolation, elective counts, empty states, missing data, and sanitized failures. Frontend tests cover the fetch helper, not interactive component behavior. Mongoose schemas, real authentication, live MongoDB endpoints, and interactive browser flows remain unverified.
+Verified after implementation: **14 backend tests, 4 frontend API tests, clean frontend lint, and a successful production build**. Backend tests cover ownership, active accounts, roles, staff access, ID/year validation, result grouping, multiple attempts, historical-year isolation, elective counts, mandatory-candidate classification and removals, empty states, missing data, and sanitized failures. Frontend tests cover the fetch helper, not interactive component behavior. Mongoose schemas, real authentication, live MongoDB endpoints, and interactive browser flows remain unverified.
 
 ## Integration and conflict resolution
 
@@ -115,8 +119,11 @@ const { createAcademicRouter } = require('./routes/academicRoutes')
 app.use('/api/academic', createAcademicRouter({
   models: { Student, User, Course, Term, CourseResult, Registration, Curriculum },
   authenticate,
+  getApprovedMandatoryCourseIds,
 }))
 ```
+
+`getApprovedMandatoryCourseIds(student, candidateCourseIds)` is an adapter over the shared removal workflow. It returns only IDs approved for removal; no removal schema is created here.
 
 The router factory intentionally does not import or create competing schemas. If the team calls an existing model `Enrollment` instead of `Registration`, it can be supplied as `Registration: Enrollment` **only if its fields have the required meanings**. Changing the model alias does not translate query field names; update the service's filters, selections, and mapping where necessary.
 
@@ -161,11 +168,11 @@ Keep these meanings aligned when teammates use names such as `studentNumber`, `u
 
 The optional stable `request(path, { signal })` prop can supply the team's existing authenticated API client. It must return the unwrapped `data` value and reject on failure. Use it if authentication uses bearer tokens instead of the default same-origin cookies. Keep this function reference stable between renders to avoid repeated fetching.
 
-### Two requirement components
+### Academic record and candidate components
 
-`AcademicHistory` owns requirement 54 and its history request: student summary, completed courses with grades, current registrations, remaining requirements, and past attempts. `AcademicTranscript` owns requirement 55 and its year/transcript requests: selecting an attended year and displaying Winter/Spring/Summer results with makeup and repeat rows. Each accepts `studentId` (default `me`) and optional `request` props and handles loading, empty, and error states independently.
+`AcademicHistory` owns requirement 54 and its history request: student summary, completed courses with grades, current registrations, remaining requirements, and past attempts. For explicit staff target IDs, it also mounts `MandatoryCourseCandidates` (61), which loads the staff-only candidates endpoint. `AcademicTranscript` owns requirement 55 and its year/transcript requests: selecting an attended year and displaying Winter/Spring/Summer results with makeup and repeat rows. Each resource handles loading, empty, and error states independently.
 
-`AcademicRecordsHome` presents two independent entry cards: `CourseProgressCard` opens `/course-progress`, and `YearlyTranscriptCard` opens `/transcript`. `CourseProgressPage` renders only requirement 54, while `YearlyTranscriptPage` renders only requirement 55. Both pages provide Back navigation and links to each other, preserving the selected student ID. `/academic-history` remains a compatibility alias for course progress. `AcademicShared.jsx` avoids duplicating result tables and status messages. The transcript's keyed `StudentTranscript` child resets year selection when the target student changes.
+`AcademicRecordsHome` presents two independent entry cards: `CourseProgressCard` opens `/course-progress`, and `YearlyTranscriptCard` opens `/transcript`. `CourseProgressPage` renders requirement 54 and the candidate view for explicit staff targets, while `YearlyTranscriptPage` renders requirement 55. Both pages provide Back navigation and links to each other, preserving the selected student ID. `/academic-history` remains a compatibility alias for course progress. `AcademicShared.jsx` avoids duplicating result tables and status messages. The transcript's keyed `StudentTranscript` child resets year selection when the target student changes.
 
 To embed either requirement separately, import its component and `academic.css`, then place it inside an `.academic-page` container. Provide an appropriate host-page heading and Back navigation.
 
@@ -196,8 +203,9 @@ All endpoints below are GET requests under `/api/academic`:
 | `/students/:studentId/history` | Academic summary and course sections. |
 | `/students/:studentId/academic-years` | Unique attended years, newest first. |
 | `/students/:studentId/transcripts/:academicYear` | Selected year's transcript. |
+| `/students/:studentId/mandatory-courses` | Staff-only failed and unattended candidates, excluding approved removals. |
 
-`studentId` accepts `me` or a 24-character hexadecimal Student ObjectId. `academicYear` must be consecutive years such as `2025-2026`. Advisors/Coordinators should pass a target identifier; `me` only works when the authenticated identity has a Student reference.
+`studentId` accepts `me` or a 24-character hexadecimal Student ObjectId. `academicYear` must be consecutive years such as `2025-2026`. Advisors/Coordinators should pass a target identifier; `me` only works when the authenticated identity has a Student reference. The mandatory-candidates endpoint allows only Advisors and Coordinators.
 
 | Identity | Access |
 | --- | --- |
@@ -217,7 +225,7 @@ Success responses use `{ data: ... }`. Errors use `{ error: { code, message } }`
 | 403 | `FORBIDDEN` | Unauthorized role, another student's record, or non-advising target. |
 | 404 | `STUDENT_NOT_FOUND` | No target Student document. |
 | 404 | `YEAR_NOT_ATTENDED` | No result/current-registration evidence for the selected year. |
-| 409 | `ACADEMIC_DATA_INCOMPLETE` | Required academic fields or supported curriculum structure are missing/inconsistent. |
+| 409 | `ACADEMIC_DATA_INCOMPLETE` | Required academic fields, curriculum structure, or approved-removal integration are missing/inconsistent. |
 | 500 | `ACADEMIC_REQUEST_FAILED` | Unexpected failure; raw database errors and stacks are not returned. |
 
 ## Shared model field dictionary
@@ -249,6 +257,7 @@ These are fields **read** by the service, not schemas created by this feature. R
 | `code` | Human-readable course code. Distinct from an error `code`. |
 | `name` | Course title. Distinct from a model-name loop variable. |
 | `creditHours` | Confirmed nonnegative course credit value; not inferred from contact hours. |
+| `recommendedSemester` | Positive integer semester used to identify an unattended required course from a prior semester. |
 | `prerequisites` | Array of Course references in storage; array of course summaries in remaining-course responses. |
 | `offeringSeasons` | Nonempty array containing `Winter`, `Spring`, and/or `Summer`. |
 | `academicYear` | Consecutive year string, e.g. `2025-2026`. |
@@ -289,6 +298,9 @@ A core group has one candidate and `requiredCount: 1`. An elective group can hav
 | `data` | Successful response envelope. `fetchAcademic` returns its value. |
 | `error`, `code`, `message` | Failure envelope, machine-readable error name, and user-facing description. |
 | `student` | History summary or transcript identity. History includes advisor, major, semester, GPA, and completed hours; transcript includes `id`, `studentId`, and `fullName`. |
+| `candidates` | Mandatory-candidate response list; sorted by course code and empty when no candidates remain. |
+| `reasons` | Per-candidate reason codes: `failed`, `unattended`, or both. |
+| `getApprovedMandatoryCourseIds` | Integration adapter required for this endpoint; absent adapter or inconsistent output returns a safe 409 response. |
 | `id` | Serialized document `_id` on a student, advisor, course, or attempt; distinct from the `id()` helper. |
 | `completedCourses` | One summary per distinct completed course, including its full `attempts` array. |
 | `currentCourses` | Distinct currently registered courses not already in `completedCourses`, each with a `terms` array. |
@@ -313,14 +325,14 @@ Empty arrays are valid. An attended year with registrations but no results retur
 | Identifier | File/scope and meaning |
 | --- | --- |
 | `express` | Imported Express library used to create the router; also used by the HTTP test harness. |
-| `createAcademicRouter({ models, authenticate })` | Exported router factory. Requires shared models and a real authentication function. |
+| `createAcademicRouter({ models, authenticate, getApprovedMandatoryCourseIds })` | Exported router factory. The removal adapter returns IDs of approved course removals for the supplied candidate IDs. |
 | `models` | Object containing the seven supplied Mongoose model dependencies. |
 | `authenticate` | Shared verified authentication middleware, executed before feature permission checks. |
 | `service` | Object returned by `createAcademicService`; used by middleware/controllers. |
 | `controller` | Object returned by `createAcademicController` with endpoint handlers. |
 | `router` | Express Router instance to mount in the shared app. |
 | `access` | Middleware array containing parameter validation and student authorization. |
-| `createAcademicController(service)` | Creates the thin `history`, `academicYears`, and `transcript` response handlers. |
+| `createAcademicController(service)` | Creates the thin history, transcript, and mandatory-candidate response handlers. |
 | `req` | Express request; middleware attaches verified/validated context here. |
 | `res` | Express response used for headers, status, and JSON. |
 | `next` | Express continuation/error callback. |
@@ -336,6 +348,8 @@ Empty arrays are valid. An attended year with registrations but no results retur
 | `studentId`, `academicYear` | Local validated target ID and optional transcript year. |
 | `authorizeAcademicStudent(service)` | Produces middleware that rejects another student's target before querying Student and attaches the permitted record. |
 | `academicErrorHandler` | Serializes known academic errors and replaces unexpected details with a safe 500 message. |
+| `requireAcademicStaff` | Restricts mandatory-course candidates to active Advisors and Coordinators. |
+| `getApprovedMandatoryCourseIds` | Required integration adapter returning approved removal course IDs from the candidate IDs. |
 | `error` | Caught/thrown Error; known errors carry the `academicError` flag. |
 | `res.headersSent` | Express flag used to avoid writing a second response. |
 
@@ -354,16 +368,18 @@ Empty arrays are valid. An attended year with registrations but no results retur
 | `condition` | Boolean/expression representing a required data check. |
 | `validYear(value)` | Checks the `YYYY-YYYY` format and consecutive years. |
 | `buildTranscript(academicYear, attempts)` | Pure exported grouping function for normalized attempts; reusable for future PDF rendering. |
-| `createAcademicService(models)` | Checks model dependencies and returns the public service operations. |
+| `createAcademicService(models, { getApprovedMandatoryCourseIds })` | Checks model dependencies and returns the public service operations; removal records are supplied through the adapter. |
 | `name` | Model-name string during dependency validation. |
 | `findStudent(studentId)` | Fetches selected Student fields; rejects missing/non-advising targets. |
 | `readRecords(student)` | Internal loader for results, current registrations, and their referenced terms. |
-| `readCourses(courseIds)` | Internal course loader; deduplicates IDs and checks required course metadata. |
+| `readCourses(courseIds)` | Internal course loader; deduplicates IDs and selects course display data plus `recommendedSemester`. |
 | `courseSummary(course)` | Creates `{ id, code, name, creditHours }`. |
 | `mapAttempts(results, termMap, courseMap)` | Validates and normalizes raw results, then sorts them deterministically. |
 | `academicYears(student)` | Public operation returning distinct years from results/current registrations, newest first. |
 | `transcript(student, academicYear)` | Checks attendance evidence and builds the selected year's transcript. |
 | `history(student)` | Loads summary dependencies and constructs the three course sections plus other attempts. |
+| `mandatoryCourses(student)` | Finds failed courses and unattended prior-semester singleton requirements, then excludes approved removals. |
+| `getApprovedMandatoryCourseIds(student, candidateCourseIds)` | Injected adapter; queries the shared removal workflow and returns only approved course IDs from the candidate list. |
 
 ### Service local variables and callback parameters
 
@@ -385,9 +401,20 @@ Empty arrays are valid. An attended year with registrations but no results retur
 | `courseMap` | Course lookup Map passed to `mapAttempts`. |
 | `course` | Single Course record/summary in helpers and iteration. |
 | `courseId` | String Course ID used to look up or group course records. |
+| `allCourseIds` | Deduplicated union of curriculum, result, and current-registration course IDs loaded for candidate derivation. |
 | `result` | One raw result being checked or filtered. |
 | `attempts` | Array of normalized result objects. |
 | `attempt` | One normalized result in transcript/history callbacks. |
+| `attemptsByCourse` | Map from Course ID to all normalized attempts for that course. |
+| `unattendedIds` | Set of singleton curriculum requirements eligible to be marked unattended when their recommended semester is earlier than the student's current semester and no record exists. |
+| `candidateReasons` | Map from candidate Course ID to a Set containing `failed`, `unattended`, or both. |
+| `addReason(courseId, reason)` | Local helper that adds a reason to the candidate's Set without duplicates. |
+| `reason` | Candidate classification string added by `addReason`. |
+| `candidateIds` | Candidate Course IDs passed to the removal adapter. |
+| `approvedIds`, `approvedSet` | Approved-removal IDs returned by the adapter and normalized Set used to filter candidates. |
+| `recommendedSemester` | Course catalogue semester used with `student.currentSemester` to identify unattended prior-semester courses. |
+| `getApprovedMandatoryCourseIds` | Injected removal-data function; missing or invalid adapter output produces `ACADEMIC_DATA_INCOMPLETE`. |
+| `candidates` | Sorted API response array; each item contains a course summary and its `reasons`. |
 | `selected` | In `buildTranscript`: normalized attempts for the year. In `transcript`: raw results for that year. |
 | `season` | Season string currently being validated, filtered, or grouped. |
 | `a`, `b` | Comparator operands; results are sorted by year where relevant, season, code, attempt number, exam type, and ID. |
@@ -421,6 +448,12 @@ Empty arrays are valid. An attended year with registrations but no results retur
 | `URLSearchParams` | Browser API used to read the optional target `studentId`. |
 | `CourseProgressPage` | Exported reusable feature component; defaults to `studentId='me'`, `backHref='/'`, and `backLabel='Back to records'`. |
 | `AcademicHistory` | Requirement 54 component; owns the history request and renders status/content. Keyed by student ID in the page shell. |
+| `MandatoryCourseCandidates` | Requirement 61 read-only candidate table; shown for an explicit target student ID and reports load/error/empty states. |
+| `reasonLabels` | Maps API reason codes `failed` and `unattended` to visible labels. |
+| `path` | Encoded API suffix ending in `/mandatory-courses` for the selected target. |
+| `resource` | Hook state for candidate loading, errors, retries, and returned data. |
+| `course` | Candidate row with course ID, code, name, credit hours, and reasons. |
+| `reason` | Candidate reason code rendered through `reasonLabels`. |
 | `AcademicTranscript` | Requirement 55 component; mounts a keyed `StudentTranscript` child to reset selection when students change. |
 | `studentId` | Requested Student document ID or `me`. |
 | `backHref`, `backLabel` | Explicit Back-link destination and visible text supplied by the host page. |
@@ -511,6 +544,9 @@ These identifiers are test-only and must not become a production authentication 
 | `response`, `body`, `status`, `cache` | Fetch result or helper wrapper, parsed JSON, HTTP code, and Cache-Control header. |
 | `service`, `student`, `history`, `results` | Service under test, selected fixture student, derived history, and flattened transcript rows. |
 | `role` | Advisor/Coordinator role iterated in the staff-access test. |
+| `approvedMandatoryCourseIds` | Fake adapter result used to simulate approved removals without creating a removal model. |
+| `candidateIds` | IDs supplied to the fake removal adapter; results are intersected with this list. |
+| `afterRemoval`, `allRemoved` | Endpoint responses after one or all test candidates receive approved removals. |
 | `mutations`, `mutate` | Array of deliberate missing-data changes and the currently applied mutation. |
 | `group` | Remaining-requirement callback value in a result assertion. |
 | `oldTranscript`, `newTranscript` | Earlier/later year outputs compared to verify repeat preservation and year isolation. |
@@ -536,9 +572,9 @@ These six green palette colors follow the supplied project reference image. A li
 
 The entry screen visibly uses all six palette colors: ink background, forest Course Progress card, mint Yearly Transcript card, deep-green transcript button, sage icon/button fills, and green accents. Its layout selectors are `records-home`, `records-hero`, `records-grid`, `records-card`, `records-progress`, `records-transcript`, `records-card-icon`, `records-card-category`, and `records-card-link`. `progress-card-title` and `transcript-card-title` label the two entry sections. Cards sit side by side on larger screens and stack on mobile.
 
-The feature uses `.academic-page` as its scope. Its selectors are `academic-header`, `academic-eyebrow`, `academic-link-button`, `academic-summary`, `academic-section`, `academic-help`, `academic-section-heading`, `academic-course`, `academic-table-scroll`, `academic-outcome`, `academic-empty`, `academic-notice`, `academic-error`, `academic-year-picker`, `academic-requirement`, and `academic-transcript-term`. These style the corresponding page elements; they are not model/API fields. `academic-back` marks the Back link and currently inherits the scoped link styles.
+The feature uses `.academic-page` as its scope. Its selectors are `academic-header`, `academic-eyebrow`, `academic-link-button`, `academic-summary`, `academic-section`, `academic-help`, `academic-section-heading`, `academic-course`, `academic-table-scroll`, `academic-outcome`, `academic-empty`, `academic-notice`, `academic-error`, `academic-year-picker`, `academic-requirement`, `academic-transcript-term`, and `academic-mandatory-candidates`. These style the corresponding page elements; they are not model/API fields. `academic-back` marks the Back link and currently inherits the scoped link styles.
 
-The DOM IDs `academic-student-heading`, `completed-heading`, `current-heading`, `remaining-heading`, `past-heading`, and `transcript-heading` associate sections with accessible headings. `academic-year` associates the select and its label; `transcript` is the in-page navigation anchor. If rendering multiple feature instances simultaneously, make these IDs unique. The current page renders one instance.
+The DOM IDs `academic-student-heading`, `completed-heading`, `current-heading`, `remaining-heading`, `past-heading`, `mandatory-candidates-heading`, and `transcript-heading` associate sections with accessible headings. `academic-year` associates the select and its label; `transcript` is the in-page navigation anchor. If rendering multiple feature instances simultaneously, make these IDs unique. The current page renders one instance.
 
 ## Known limitations and remaining work
 

@@ -50,6 +50,7 @@
 .academic-year-picker select { background: var(--academic-surface); color: var(--academic-ink); border: 1px solid var(--academic-accent); border-radius: 6px; padding: 12px; width: 100%; }
 .academic-requirement h3 span { font-weight: 400; color: var(--academic-muted); }
 .academic-transcript-term { margin-top: 24px; }
+.academic-mandatory-candidates { margin-top: 22px; }
 .academic-transcript-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .academic-transcript-heading h3 { margin: 22px 0 12px; }
 .academic-transcript-download { white-space: nowrap; }

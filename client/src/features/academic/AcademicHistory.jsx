@@ -1,7 +1,8 @@
 import { useAcademicResource } from './useAcademicResource'
 import { ResourceStatus, AttemptTable } from './AcademicShared'
+import MandatoryCourseCandidates from './MandatoryCourseCandidates'
 
-function History({ history }) {
+function History({ history, studentId, request }) {
   const { student, completedCourses, currentCourses, remainingRequirements, otherAttempts } = history
   return <>
     <section className="academic-summary" aria-labelledby="academic-student-heading">
@@ -54,6 +55,7 @@ function History({ history }) {
       <h2 id="past-heading">Other past attempts</h2><p className="academic-help">Recorded attempts for courses not yet counted as completed.</p>
       <AttemptTable attempts={otherAttempts} caption="Other past attempts, including failed and repeated courses" />
     </section>}
+    {studentId !== 'me' && <MandatoryCourseCandidates studentId={studentId} request={request} />}
   </>
 }
 
@@ -63,6 +65,6 @@ export default function AcademicHistory({ studentId = 'me', request }) {
   const history = useAcademicResource(`${basePath}/history`, request)
   return <>
     <ResourceStatus resource={history} label="academic history" />
-    {history.data && <History history={history.data} />}
+    {history.data && <History history={history.data} studentId={studentId} request={request} />}
   </>
 }
