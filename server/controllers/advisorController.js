@@ -2,6 +2,49 @@ const User = require('../models/User');
 const Advisor = require('../models/Advisor');
 const AdvisingStudent = require('../models/AdvisingStudent');
 const AdvisorAssignment = require('../models/AdvisorAssignment');
+const { sendEmail } = require('../utils/sendEmail');
+
+
+
+
+const findAdvisorByEmail = async (req, res) => {
+  try {
+    const { email } = req.query;
+
+    if (!email) {
+      return res.status(400).json({
+        message: 'Advisor email is required',
+      });
+    }
+
+    const user = await User.findOne({
+      email: email.toLowerCase(),
+      role: 'advisor',
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        message: 'Advisor not found',
+      });
+    }
+
+    return res.status(200).json({
+      advisor: {
+        fullName: user.fullName,
+        email: user.email,
+      },
+    });
+  } catch (error) {
+    console.error(`Find advisor error: ${error.message}`);
+
+    return res.status(500).json({
+      message: 'Server error',
+    });
+  }
+};
+
+
+
 
 const addAdvisor = async (req, res) => {
   try {
@@ -34,9 +77,23 @@ const addAdvisor = async (req, res) => {
       });
     }
 
+  
     if (existingAdvisor) {
       existingAdvisor.isActive = true;
       await existingAdvisor.save();
+
+      try {
+        await sendEmail({
+          to: user.email,
+          subject: 'Added to the advising system',
+          text: `Hello ${user.fullName}, you have been added to the advising system.`,
+          html: `<p>Hello ${user.fullName},</p><p>You have been added to the advising system.</p>`,
+        });
+      } catch (emailError) {
+        console.error(
+          `Advisor notification email failed: ${emailError.message}`
+        );
+      }
 
       return res.status(200).json({
         message: 'Advisor added successfully',
@@ -51,6 +108,19 @@ const addAdvisor = async (req, res) => {
       user: user._id,
     });
 
+    try {
+      await sendEmail({
+        to: user.email,
+        subject: 'Added to the advising system',
+        text: `Hello ${user.fullName}, you have been added to the advising system.`,
+        html: `<p>Hello ${user.fullName},</p><p>You have been added to the advising system.</p>`,
+      });
+    } catch (emailError) {
+      console.error(
+        `Advisor notification email failed: ${emailError.message}`
+      );
+    }
+
     return res.status(201).json({
       message: 'Advisor added successfully',
       advisor: {
@@ -59,6 +129,8 @@ const addAdvisor = async (req, res) => {
       },
     });
   } catch (error) {
+    console.error(`Add advisor error: ${error.message}`);
+
     return res.status(500).json({
       message: 'Server error',
     });
@@ -66,39 +138,8 @@ const addAdvisor = async (req, res) => {
 };
 
 
-const findAdvisorByEmail = async (req, res) => {
-  try {
-    const { email } = req.query;
 
-    if (!email) {
-      return res.status(400).json({
-        message: 'Advisor email is required',
-      });
-    }
 
-    const user = await User.findOne({
-      email: email.toLowerCase(),
-      role: 'advisor',
-    });
-
-    if (!user) {
-      return res.status(404).json({
-        message: 'Advisor not found',
-      });
-    }
-
-    return res.status(200).json({
-      advisor: {
-        fullName: user.fullName,
-        email: user.email,
-      },
-    });
-  } catch (error) {
-    return res.status(500).json({
-      message: 'Server error',
-    });
-  }
-};
 const removeAdvisor = async (req, res) => {
   try {
     const { email } = req.body;
@@ -130,18 +171,38 @@ const removeAdvisor = async (req, res) => {
       });
     }
 
+  
     advisor.isActive = false;
     await advisor.save();
+
+
+    try {
+      await sendEmail({
+        to: user.email,
+        subject: 'Removed from the advising system',
+        text: `Hello ${user.fullName}, you have been removed from the advising system.`,
+        html: `<p>Hello ${user.fullName},</p><p>You have been removed from the advising system.</p>`,
+      });
+    } catch (emailError) {
+      console.error(
+        `Advisor notification email failed: ${emailError.message}`
+      );
+    }
 
     return res.status(200).json({
       message: 'Advisor removed successfully',
     });
   } catch (error) {
+    console.error(`Remove advisor error: ${error.message}`);
+
     return res.status(500).json({
       message: 'Server error',
     });
   }
 };
+
+
+
 
 const assignAdvisor = async (req, res) => {
   try {
@@ -153,6 +214,7 @@ const assignAdvisor = async (req, res) => {
       });
     }
 
+   
     const student = await AdvisingStudent.findOne({
       studentId,
     });
@@ -163,6 +225,7 @@ const assignAdvisor = async (req, res) => {
       });
     }
 
+    
     const user = await User.findOne({
       email: advisorEmail.toLowerCase(),
       role: 'advisor',
@@ -174,6 +237,7 @@ const assignAdvisor = async (req, res) => {
       });
     }
 
+    
     const advisor = await Advisor.findOne({
       user: user._id,
       isActive: true,
@@ -185,11 +249,13 @@ const assignAdvisor = async (req, res) => {
       });
     }
 
+
     const currentAssignment = await AdvisorAssignment.findOne({
       student: student._id,
       isCurrent: true,
     });
 
+  
     if (currentAssignment) {
       currentAssignment.isCurrent = false;
       currentAssignment.unassignedAt = new Date();
@@ -197,6 +263,7 @@ const assignAdvisor = async (req, res) => {
       await currentAssignment.save();
     }
 
+  
     await AdvisorAssignment.create({
       student: student._id,
       advisor: user._id,
@@ -220,11 +287,16 @@ const assignAdvisor = async (req, res) => {
       },
     });
   } catch (error) {
+    console.error(`Assign advisor error: ${error.message}`);
+
     return res.status(500).json({
       message: 'Server error',
     });
   }
 };
+
+
+
 
 const getAssignedAdvisor = async (req, res) => {
   try {
@@ -247,14 +319,22 @@ const getAssignedAdvisor = async (req, res) => {
     }
 
     return res.status(200).json({
-      advisor: student.assignedAdvisor,
+      advisor: {
+        fullName: student.assignedAdvisor.fullName,
+        email: student.assignedAdvisor.email,
+      },
     });
   } catch (error) {
+    console.error(`Get assigned advisor error: ${error.message}`);
+
     return res.status(500).json({
       message: 'Server error',
     });
   }
 };
+
+
+
 
 module.exports = {
   addAdvisor,
