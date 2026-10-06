@@ -50,6 +50,24 @@
 .academic-year-picker select { background: var(--academic-surface); color: var(--academic-ink); border: 1px solid var(--academic-accent); border-radius: 6px; padding: 12px; width: 100%; }
 .academic-requirement h3 span { font-weight: 400; color: var(--academic-muted); }
 .academic-transcript-term { margin-top: 24px; }
+.academic-transcript-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.academic-transcript-heading h3 { margin: 22px 0 12px; }
+.academic-transcript-download { white-space: nowrap; }
+@media print {
+  @page { margin: 16mm; }
+  body { background: #fff !important; }
+  .academic-page--print-transcript { padding: 0 !important; background: #fff !important; color: #000 !important; }
+  .academic-page--print-transcript > :not(#transcript) { display: none !important; }
+  .academic-page--print-transcript #transcript { display: block; margin: 0; padding: 0; border: 0; background: #fff; color: #000; }
+  #transcript .academic-eyebrow, #transcript .academic-help, #transcript .academic-year-picker,
+  #transcript .academic-transcript-download { display: none !important; }
+  #transcript h2, #transcript h3, #transcript th, #transcript td, #transcript caption { color: #000 !important; }
+  #transcript .academic-table-scroll { overflow: visible; }
+  #transcript table { break-inside: auto; font-size: 10pt; }
+  #transcript tr, #transcript th, #transcript td { break-inside: avoid; }
+  #transcript th { background: #eee !important; }
+  #transcript .academic-transcript-term { break-inside: avoid-page; }
+}
 @media (max-width: 700px) {
   .academic-page { padding: 20px 12px; }
   .academic-header { flex-direction: column; align-items: flex-start; }

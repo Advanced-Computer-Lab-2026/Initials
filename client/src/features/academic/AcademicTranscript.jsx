@@ -21,7 +21,12 @@ function StudentTranscript({ studentId, request }) {
       </div>)}
     <ResourceStatus resource={transcript} label="transcript" />
     {transcript.data && <div aria-live="polite">
-      <h3>{transcript.data.student.fullName} · {transcript.data.academicYear}</h3>
+      <div className="academic-transcript-heading">
+        <h3>{transcript.data.student.fullName} · {transcript.data.academicYear}</h3>
+        <button type="button" className="academic-transcript-download" onClick={() => window.print()}>
+          Download PDF
+        </button>
+      </div>
       {transcript.data.terms.length === 0 ? <p className="academic-empty">No results are available for this attended year yet.</p> :
         transcript.data.terms.map(term => <section className="academic-transcript-term" key={term.season} aria-label={`${term.season} results`}>
           <h3>{term.season}</h3><AttemptTable attempts={term.results} showTerm={false} caption={`${term.season} ${transcript.data.academicYear} results`} />
