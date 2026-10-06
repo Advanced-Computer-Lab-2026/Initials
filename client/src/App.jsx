@@ -2,9 +2,7 @@ import AdvisorManagement from './components/AdvisorManagement'
 import './App.css'
 
 function App() {
-  return (
-    <AdvisorManagement />
-  )
+  return <AdvisorManagement />
 }
 
 export default App

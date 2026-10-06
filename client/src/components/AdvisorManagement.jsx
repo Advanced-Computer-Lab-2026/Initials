@@ -4,11 +4,10 @@ function AdvisorManagement() {
   const [email, setEmail] = useState('');
   const [advisor, setAdvisor] = useState(null);
   const [message, setMessage] = useState('');
-
   const [studentId, setStudentId] = useState('');
   const [advisorEmail, setAdvisorEmail] = useState('');
 
-  // Requirement 11 - Search for advisor
+  // Requirement 11 - Search for an advisor
   const handleSearch = async () => {
     setMessage('');
     setAdvisor(null);
@@ -58,13 +57,7 @@ function AdvisorManagement() {
       );
 
       const data = await response.json();
-
-      if (!response.ok) {
-        setMessage(data.message);
-        return;
-      }
-
-      setMessage('Advisor added successfully');
+      setMessage(data.message);
     } catch (error) {
       setMessage('Unable to connect to the server');
     }
@@ -86,13 +79,12 @@ function AdvisorManagement() {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            email: email,
+            email,
           }),
         }
       );
 
       const data = await response.json();
-
       setMessage(data.message);
 
       if (response.ok) {
@@ -121,14 +113,13 @@ function AdvisorManagement() {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            studentId: studentId,
-            advisorEmail: advisorEmail,
+            studentId,
+            advisorEmail,
           }),
         }
       );
 
       const data = await response.json();
-
       setMessage(data.message);
     } catch (error) {
       setMessage('Unable to connect to the server');
@@ -136,89 +127,157 @@ function AdvisorManagement() {
   };
 
   return (
-    <div>
-      <h1>Advisor Management</h1>
+    <div className="advisor-page">
+      <header className="advisor-header">
+        <div>
+          <p className="header-label">Coordinator Portal</p>
 
-      {/* Requirements 11 & 12 */}
-      <div>
-        <h2>Add / Remove Advisor</h2>
+          <h1>Advisor Management</h1>
 
-        <label htmlFor="advisorEmail">
-          Advisor GUC Email
-        </label>
+          <p>
+            Manage advisors and student-advisor assignments.
+          </p>
+        </div>
+      </header>
 
-        <input
-          id="advisorEmail"
-          type="email"
-          placeholder="Enter advisor GUC email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
+      <main className="advisor-content">
 
-        <button onClick={handleSearch}>
-          Search
-        </button>
+        {/* Requirement 11 + Requirement 12 */}
+        <section className="advisor-card">
+          <div className="card-heading">
+            <div className="number">01</div>
 
-        {advisor && (
-          <div>
-            <p>
-              <strong>Name:</strong> {advisor.fullName}
-            </p>
+            <div>
+              <h2>Manage Advisor</h2>
+              <p>
+                Search for an advisor using their GUC email.
+              </p>
+            </div>
+          </div>
 
-            <p>
-              <strong>Email:</strong> {advisor.email}
-            </p>
+          <div className="form-group">
+            <label htmlFor="advisorEmail">
+              Advisor GUC Email
+            </label>
 
-            <button onClick={handleAddAdvisor}>
-              Add Advisor
-            </button>
+            <div className="search-row">
+              <input
+                id="advisorEmail"
+                type="email"
+                placeholder="advisor@guc.edu.eg"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
 
-            <button onClick={handleRemoveAdvisor}>
-              Remove Advisor
-            </button>
+              <button
+                className="primary-button"
+                onClick={handleSearch}
+              >
+                Search
+              </button>
+            </div>
+          </div>
+
+          {advisor && (
+            <div className="advisor-result">
+
+              <div className="advisor-avatar">
+                {advisor.fullName?.charAt(0).toUpperCase()}
+              </div>
+
+              <div className="advisor-info">
+                <span>Advisor Found</span>
+
+                <h3>{advisor.fullName}</h3>
+
+                <p>{advisor.email}</p>
+              </div>
+
+              <div className="advisor-actions">
+                <button
+                  className="primary-button"
+                  onClick={handleAddAdvisor}
+                >
+                  Add Advisor
+                </button>
+
+                <button
+                  className="secondary-button"
+                  onClick={handleRemoveAdvisor}
+                >
+                  Remove
+                </button>
+              </div>
+
+            </div>
+          )}
+        </section>
+
+        {/* Requirement 14 */}
+        <section className="advisor-card">
+          <div className="card-heading">
+            <div className="number">02</div>
+
+            <div>
+              <h2>Assign Advisor</h2>
+
+              <p>
+                Assign or reassign an advisor to an advising student.
+              </p>
+            </div>
+          </div>
+
+          <div className="assignment-grid">
+
+            <div className="form-group">
+              <label htmlFor="studentId">
+                Student ID
+              </label>
+
+              <input
+                id="studentId"
+                type="text"
+                placeholder="22-12345"
+                value={studentId}
+                onChange={(event) =>
+                  setStudentId(event.target.value)
+                }
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="assignAdvisorEmail">
+                Advisor GUC Email
+              </label>
+
+              <input
+                id="assignAdvisorEmail"
+                type="email"
+                placeholder="advisor@guc.edu.eg"
+                value={advisorEmail}
+                onChange={(event) =>
+                  setAdvisorEmail(event.target.value)
+                }
+              />
+            </div>
+
+          </div>
+
+          <button
+            className="primary-button assign-button"
+            onClick={handleAssignAdvisor}
+          >
+            Assign / Reassign Advisor
+          </button>
+        </section>
+
+        {message && (
+          <div className="status-message">
+            {message}
           </div>
         )}
-      </div>
 
-      <hr />
-
-      {/* Requirement 14 */}
-      <div>
-        <h2>Assign Advisor to Student</h2>
-
-        <label htmlFor="studentId">
-          Student ID
-        </label>
-
-        <input
-          id="studentId"
-          type="text"
-          placeholder="Example: 22-12345"
-          value={studentId}
-          onChange={(event) => setStudentId(event.target.value)}
-        />
-
-        <label htmlFor="assignAdvisorEmail">
-          Advisor GUC Email
-        </label>
-
-        <input
-          id="assignAdvisorEmail"
-          type="email"
-          placeholder="Enter advisor GUC email"
-          value={advisorEmail}
-          onChange={(event) => setAdvisorEmail(event.target.value)}
-        />
-
-        <button onClick={handleAssignAdvisor}>
-          Assign / Reassign Advisor
-        </button>
-      </div>
-
-      {/* Success/error messages */}
-      {message && (
-        <p>{message}</p>
-      )}
+      </main>
     </div>
   );
 }
