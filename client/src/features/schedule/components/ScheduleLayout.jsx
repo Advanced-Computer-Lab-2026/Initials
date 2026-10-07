@@ -14,8 +14,8 @@ const NAV = [
   {
     heading: 'Coordinator',
     links: [
-      { to: '/coordinator/templates', label: 'Schedule templates' },
-      { to: '/coordinator/assign', label: 'Assign groups' },
+      { to: '/coordinator/groups', label: 'Groups and tutorials' },
+      { to: '/coordinator/assign', label: 'Assign tutorials' },
     ],
   },
 ];

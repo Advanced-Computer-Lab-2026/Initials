@@ -13,6 +13,7 @@ import {
   buttonSecondary,
 } from '../components/ui'
 import { downloadSchedulePdf } from '../utils/downloadSchedulePdf'
+import { placementLabel } from '../utils/groups'
 
 // Req 31: view my current weekly schedule.
 // Req 49: download or print my processed schedule.
@@ -66,7 +67,7 @@ export default function MySchedulePage() {
     <div className="print-fit">
       <PageHeader
         title="Weekly schedule"
-        description={`${schedule.student.fullName} (${schedule.student.studentId}), ${schedule.term.name}, group ${schedule.studyGroup}`}
+        description={`${schedule.student.fullName} (${schedule.student.studentId}), ${schedule.term.name}, ${placementLabel(schedule.studyGroup)}`}
         actions={
           canExport && (
             <div className="flex flex-wrap gap-2 print:hidden">

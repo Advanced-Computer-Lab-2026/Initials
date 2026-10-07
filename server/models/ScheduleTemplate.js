@@ -1,5 +1,10 @@
 import mongoose from "mongoose";
 
+// One TUTORIAL's standard schedule (e.g. tutorial 3 of group 1).
+//   studyGroup   -> the tutorial number, as a string ("3")
+//   lectureGroup -> the group it belongs to (shared lectures + days off)
+//   slots        -> the FULL schedule: the group's lecture slots plus this
+//                   tutorial's tutorial and lab slots
 const scheduleTemplateSchema = new mongoose.Schema(
   {
     term: {
@@ -16,6 +21,10 @@ const scheduleTemplateSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: 1,
+    },
+    lectureGroup: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "LectureGroup",
     },
     studyGroup: {
       type: String,

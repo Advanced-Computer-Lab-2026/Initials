@@ -1,4 +1,5 @@
 import { SESSION_TYPES, TYPE_LABEL, WEEK_DAYS, sortSessions, timeRange, toMinutes, typeKey } from '../utils/time'
+import { sessionGroupLabel, sessionGroupName } from '../utils/groups'
 
 // Reusable weekly schedule: days are rows, time runs left to right,
 // matching the layout of printed GUC schedules.
@@ -87,7 +88,7 @@ function SessionBlock({ session, style, conflict, onClick }) {
     (conflict ? 'ring-2 ring-danger ring-offset-1' : '') +
     (onClick ? ' cursor-pointer hover:brightness-95' : '');
 
-  const label = `${session.courseCode} ${session.courseName ?? ''} ${TYPE_LABEL[type] ?? session.type}, group ${session.groupNumber}, ${session.day} ${timeRange(session)}, room ${session.room}`;
+  const label = `${session.courseCode} ${session.courseName ?? ''} ${TYPE_LABEL[type] ?? session.type}, ${sessionGroupName(session)}, ${session.day} ${timeRange(session)}, room ${session.room}`;
 
   const content = (
     <>
@@ -101,7 +102,7 @@ function SessionBlock({ session, style, conflict, onClick }) {
         {session.startTime}–{session.endTime}
       </span>
       <span className="block truncate text-xs text-ink/70">
-        {TYPE_LABEL[type] ?? session.type} G{session.groupNumber}, {session.room}
+        {TYPE_LABEL[type] ?? session.type} {sessionGroupLabel(session)}, {session.room}
       </span>
     </>
   );
@@ -121,7 +122,9 @@ function SessionBlock({ session, style, conflict, onClick }) {
   );
 }
 
-export function WeeklyGrid({ sessions, conflictIds, onSessionClick }) {
+// offDays: when given, those days are hatched as days off (used for group
+// previews, where a study day can have no lectures yet).
+export function WeeklyGrid({ sessions, conflictIds, onSessionClick, offDays }) {
   const days = visibleDays(sessions);
   const { start, end } = computeRange(sessions);
   const span = end - start;
@@ -149,7 +152,7 @@ export function WeeklyGrid({ sessions, conflictIds, onSessionClick }) {
 
         {days.map((day) => {
           const daySessions = sessions.filter((session) => session.day === day);
-          const isOff = daySessions.length === 0;
+          const isOff = offDays ? offDays.includes(day) : daySessions.length === 0;
           const { lanes, count } = assignLanes(daySessions);
           const height = count * LANE_HEIGHT + 8;
 
@@ -200,8 +203,9 @@ export function WeeklyGrid({ sessions, conflictIds, onSessionClick }) {
 }
 
 // Compact day-by-day list for narrow screens.
-export function ScheduleAgenda({ sessions, conflictIds }) {
+export function ScheduleAgenda({ sessions, conflictIds, offDays }) {
   const days = visibleDays(sessions);
+  const isOff = (day, daySessions) => (offDays ? offDays.includes(day) : daySessions.length === 0);
 
   return (
     <ol className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-white">
@@ -209,10 +213,10 @@ export function ScheduleAgenda({ sessions, conflictIds }) {
         const daySessions = sortSessions(sessions.filter((session) => session.day === day));
 
         return (
-          <li key={day} className={`px-4 py-3 ${daySessions.length === 0 ? 'day-off' : ''}`}>
+          <li key={day} className={`px-4 py-3 ${isOff(day, daySessions) ? 'day-off' : ''}`}>
             <p className="text-sm font-semibold text-ink">{day}</p>
             {daySessions.length === 0 ? (
-              <p className="text-sm text-muted">Day off</p>
+              <p className="text-sm text-muted">{isOff(day, daySessions) ? 'Day off' : 'Nothing scheduled'}</p>
             ) : (
               <ul className="mt-2 space-y-2">
                 {daySessions.map((session) => {
@@ -232,7 +236,7 @@ export function ScheduleAgenda({ sessions, conflictIds }) {
                         <p className="text-xs font-medium text-ink/80">{session.courseName}</p>
                       )}
                       <p className="text-xs text-ink/80">
-                        {TYPE_LABEL[type] ?? session.type} G{session.groupNumber}, room {session.room}
+                        {TYPE_LABEL[type] ?? session.type} {sessionGroupLabel(session)}, room {session.room}
                       </p>
                     </li>
                   );
@@ -247,15 +251,15 @@ export function ScheduleAgenda({ sessions, conflictIds }) {
 }
 
 // Grid on medium screens and up, agenda list on phones.
-export default function WeeklySchedule({ sessions, conflictIds, onSessionClick, showLegend = true }) {
+export default function WeeklySchedule({ sessions, conflictIds, onSessionClick, offDays, showLegend = true }) {
   return (
     <div className="space-y-3">
       {showLegend && <ScheduleLegend />}
       <div className="hidden md:block print:block">
-        <WeeklyGrid sessions={sessions} conflictIds={conflictIds} onSessionClick={onSessionClick} />
+        <WeeklyGrid sessions={sessions} conflictIds={conflictIds} onSessionClick={onSessionClick} offDays={offDays} />
       </div>
       <div className="md:hidden print:hidden">
-        <ScheduleAgenda sessions={sessions} conflictIds={conflictIds} />
+        <ScheduleAgenda sessions={sessions} conflictIds={conflictIds} offDays={offDays} />
       </div>
     </div>
   );

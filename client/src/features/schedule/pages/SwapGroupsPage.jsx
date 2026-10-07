@@ -3,6 +3,7 @@ import { useDevSession } from '../DevSessionContext'
 import { useApiQuery } from '../hooks/useApiQuery'
 import WeeklySchedule, { DaysOffSummary } from '../components/WeeklySchedule'
 import { EmptyState, ErrorNotice, LoadingBlock, NeedsStudent, PageHeader } from '../components/ui'
+import { groupForTutorial, placementLabel } from '../utils/groups'
 
 // Req 34: eligible destination groups for a whole-schedule swap.
 export default function SwapGroupsPage() {
@@ -53,17 +54,17 @@ export default function SwapGroupsPage() {
     <>
       <PageHeader
         title="Swap groups"
-        description={`Groups in ${result.term.name} with exactly your courses: ${result.courseCodes.join(', ')}. You're in group ${result.currentGroup}.`}
+        description={`Tutorials in ${result.term.name} with exactly your courses: ${result.courseCodes.join(', ')}. You're in ${placementLabel(result.currentGroup).toLowerCase()}.`}
       />
 
       {groups.length === 0 ? (
-        <EmptyState title="No group matches your courses">
-          No other group this term has the same set of courses as you, so a whole-schedule swap
+        <EmptyState title="No tutorial matches your courses">
+          No other tutorial this term has the same set of courses as you, so a whole-schedule swap
           isn't possible right now.
         </EmptyState>
       ) : (
         <div className="space-y-5">
-          <div role="tablist" aria-label="Eligible groups" className="flex flex-wrap gap-2">
+          <div role="tablist" aria-label="Eligible tutorials" className="flex flex-wrap gap-2">
             {groups.map((group) => {
               const active = group.studyGroup === selected.studyGroup;
               return (
@@ -79,17 +80,18 @@ export default function SwapGroupsPage() {
                       : 'border-line bg-white text-ink hover:border-brand'
                   }`}
                 >
-                  <span className="block text-sm font-bold">Group {group.studyGroup}</span>
+                  <span className="block text-sm font-bold">Tutorial {group.studyGroup}</span>
                   <span className={`block text-xs ${active ? 'text-white/80' : 'text-muted'}`}>
-                    {group.sessions.length} sessions
+                    Group {groupForTutorial(group.studyGroup)}
+                    {groupForTutorial(group.studyGroup) === groupForTutorial(result.currentGroup) ? ' (same lectures)' : ' (different lectures)'}
                   </span>
                 </button>
               );
             })}
           </div>
 
-          <section role="tabpanel" aria-label={`Group ${selected.studyGroup} schedule`} className="space-y-3">
-            <h2 className="text-lg font-bold">Group {selected.studyGroup} weekly schedule</h2>
+          <section role="tabpanel" aria-label={`Tutorial ${selected.studyGroup} schedule`} className="space-y-3">
+            <h2 className="text-lg font-bold">{placementLabel(selected.studyGroup)}: weekly schedule</h2>
             <DaysOffSummary daysOff={selected.daysOff} />
             <WeeklySchedule sessions={selected.sessions} />
           </section>
@@ -97,7 +99,7 @@ export default function SwapGroupsPage() {
           {current.data?.schedule && (
             <details className="group rounded-lg border border-line bg-white px-4 py-3">
               <summary className="cursor-pointer text-sm font-semibold text-brand">
-                Compare with your current schedule (group {result.currentGroup})
+                Compare with your current schedule (tutorial {result.currentGroup})
               </summary>
               <div className="mt-4 space-y-3">
                 <DaysOffSummary daysOff={current.data.schedule.daysOff} />

@@ -3,6 +3,7 @@ import { useDevSession } from '../DevSessionContext'
 import { useApiQuery } from '../hooks/useApiQuery'
 import { EmptyState, ErrorNotice, LoadingBlock, NeedsStudent, PageHeader } from '../components/ui'
 import { SESSION_TYPES, TYPE_LABEL } from '../utils/time'
+import { placementLabel } from '../utils/groups'
 
 const TYPE_ACCENT = {
   lecture: 'border-lecture text-lecture',
@@ -30,7 +31,7 @@ function CourseDetails({ offeringId }) {
           {details.courseName}
         </h2>
         <p className="mt-1 text-sm text-muted">
-          {details.creditHours} credit hours, group {details.studyGroup}
+          {details.creditHours} credit hours, {placementLabel(details.studyGroup).toLowerCase()}
         </p>
       </header>
 
@@ -55,7 +56,7 @@ function CourseDetails({ offeringId }) {
                       </dd>
                       <dt className="text-muted">Location</dt>
                       <dd className="font-medium">{session.room}</dd>
-                      <dt className="text-muted">Group</dt>
+                      <dt className="text-muted">{type === 'lecture' ? 'Group' : 'Tutorial'}</dt>
                       <dd className="font-medium">{session.groupNumber}</dd>
                     </div>
                   ))}
@@ -102,7 +103,7 @@ export default function RegisteredCoursesPage() {
     <>
       <PageHeader
         title="Registered courses"
-        description={`${registered.term.name}, group ${registered.studyGroup}. Select a course to see its sessions.`}
+        description={`${registered.term.name}, ${placementLabel(registered.studyGroup)}. Select a course to see its sessions.`}
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">

@@ -1,4 +1,5 @@
 import { useDevSession } from '../DevSessionContext'
+import { placementLabel } from '../utils/groups'
 
 // TEMPORARY: stands in for login. Delete once authentication exists.
 export default function DevBar() {
@@ -37,7 +38,7 @@ export default function DevBar() {
                 {students.map((student) => (
                   <option key={student.id} value={student.id}>
                     {student.fullName} ({student.studentType}
-                    {student.currentGroup ? `, group ${student.currentGroup}` : ', no schedule'})
+                    {student.currentGroup ? `, ${placementLabel(student.currentGroup).toLowerCase()}` : ', no schedule'})
                   </option>
                 ))}
               </select>
