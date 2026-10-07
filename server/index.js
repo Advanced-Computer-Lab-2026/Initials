@@ -2,7 +2,9 @@ import express from "express";
 import mongoose from "mongoose";
 import dotenv from "dotenv";
 import { fileURLToPath } from "node:url";
+import coordinatorReadRoutes from "./routes/coordinatorReadRoutes.js";
 //import dns from "node:dns";
+import cors from "cors";
 
 // Force public DNS to fix MongoDB Atlas SRV resolution (EBADRESP).
 // If teammates are on VPN or restricted networks, they may need to comment this out.
@@ -20,14 +22,19 @@ dotenv.config({
 });
 
 const app = express();
-
+app.use(
+  cors({
+    origin: "http://localhost:5173",
+    credentials: false,
+  })
+);
 app.use(express.json());
 
 // ============================================================
 // ⚠️  TEMPORARY DEV MOCK — REMOVE BEFORE MERGING TO MAIN  ⚠️
 // Fakes req.user so we can test Reqs 30-34 before Auth team is ready.
 // ============================================================
-/*app.use("/api/students", (req, res, next) => {
+app.use("/api/students", (req, res, next) => {
   const segments = req.path.split("/").filter(Boolean);
   const urlStudentId = segments[0] || null;
 
@@ -38,7 +45,7 @@ app.use(express.json());
     studentId: req.headers["x-test-student-id"] || urlStudentId,
   };
   next();
-});*/
+});
 
 // Temporary development access, pending authentication integration.
 app.use(
@@ -74,6 +81,9 @@ app.use(
   },
   scheduleTemplateRoutes
 );
+
+// ⚠️ TEMPORARY DEV READ ENDPOINTS — remove when official endpoints land.
+app.use("/api", coordinatorReadRoutes);
 
 // Health check
 app.get("/api/health", (req, res) => {
