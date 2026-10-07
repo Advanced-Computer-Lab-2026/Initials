@@ -20,6 +20,9 @@ const advisingStudentSchema = new mongoose.Schema(
     fullName: { type: String, required: true, trim: true },
     email: { type: String, required: true, trim: true, lowercase: true },
     major: { type: String, trim: true, default: '' },
+    advisingReason: { type: String, trim: true, default: '' },
+    scheduleStatus: { type: String, trim: true, default: '' },
+    pendingRequestType: { type: String, trim: true, default: '' },
     assignedAdvisor: { type: advisorSchema, default: null },
     workflowStatus: {
       type: String,
