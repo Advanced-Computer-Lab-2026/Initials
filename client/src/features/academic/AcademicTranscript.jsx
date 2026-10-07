@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAcademicResource } from './useAcademicResource'
 import { ResourceStatus, AttemptTable } from './AcademicShared'
+import TranscriptDownload from './TranscriptDownload'
 
 function StudentTranscript({ studentId, request }) {
   const basePath = `students/${encodeURIComponent(studentId)}`
@@ -23,9 +24,7 @@ function StudentTranscript({ studentId, request }) {
     {transcript.data && <div aria-live="polite">
       <div className="academic-transcript-heading">
         <h3>{transcript.data.student.fullName} · {transcript.data.academicYear}</h3>
-        <button type="button" className="academic-transcript-download" onClick={() => window.print()}>
-          Download PDF
-        </button>
+        <TranscriptDownload key={`${studentId}-${activeYear}`} basePath={basePath} academicYear={activeYear} request={request} />
       </div>
       {transcript.data.terms.length === 0 ? <p className="academic-empty">No results are available for this attended year yet.</p> :
         transcript.data.terms.map(term => <section className="academic-transcript-term" key={term.season} aria-label={`${term.season} results`}>

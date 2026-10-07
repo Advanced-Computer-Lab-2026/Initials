@@ -55,7 +55,7 @@ function History({ history, studentId, request }) {
       <h2 id="past-heading">Other past attempts</h2><p className="academic-help">Recorded attempts for courses not yet counted as completed.</p>
       <AttemptTable attempts={otherAttempts} caption="Other past attempts, including failed and repeated courses" />
     </section>}
-    {studentId !== 'me' && <MandatoryCourseCandidates studentId={studentId} request={request} />}
+    {history.permissions?.canViewMandatoryCourses === true && <MandatoryCourseCandidates studentId={studentId} request={request} />}
   </>
 }
 

@@ -14,6 +14,7 @@ function createAcademicRouter({ models, authenticate, getApprovedMandatoryCourse
   router.get('/students/:studentId/mandatory-courses', requireAcademicStaff, ...access, controller.mandatoryCourses)
   router.get('/students/:studentId/history', ...access, controller.history)
   router.get('/students/:studentId/academic-years', ...access, controller.academicYears)
+  router.get('/students/:studentId/transcripts/:academicYear/pdf', ...access, controller.transcriptPdf)
   router.get('/students/:studentId/transcripts/:academicYear', ...access, controller.transcript)
   router.use(academicErrorHandler)
   return router

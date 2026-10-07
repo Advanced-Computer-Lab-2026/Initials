@@ -1,6 +1,8 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const express = require('express')
+const { createApp } = require('../app')
+const { inflateSync } = require('node:zlib')
+const { buildTranscriptPdf } = require('../services/transcriptPdfService')
 const { createAcademicRouter } = require('../routes/academicRoutes')
 const { createAcademicService } = require('../services/academicService')
 
@@ -56,18 +58,20 @@ function fixture() {
 }
 
 async function startApi(t, data, user = { role: 'advising-student', active: true, studentId }) {
-  const app = express()
   // Test-only identity. Production router always requires real authentication supplied at mount time.
-  app.use('/api/academic', createAcademicRouter({ models: data.models,
+  const app = createApp({ academicDependencies: { models: data.models,
     getApprovedMandatoryCourseIds: async (_student, candidateIds) =>
       data.approvedMandatoryCourseIds.filter(courseId => candidateIds.includes(courseId)),
-    authenticate(req, res, next) { req.user = user; next() } }))
+    authenticate(req, res, next) { req.user = user; next() } } })
   const server = app.listen(0, '127.0.0.1')
   await new Promise(resolve => server.once('listening', resolve))
   t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections() }))
   return async path => {
     const response = await fetch(`http://127.0.0.1:${server.address().port}/api/academic/students/${path}`)
-    return { status: response.status, body: await response.json(), cache: response.headers.get('cache-control') }
+    const contentType = response.headers.get('content-type')
+    return { status: response.status,
+      body: contentType?.includes('application/pdf') ? Buffer.from(await response.arrayBuffer()) : await response.json(),
+      contentType, disposition: response.headers.get('content-disposition'), cache: response.headers.get('cache-control') }
   }
 }
 
@@ -142,7 +146,7 @@ test('mandatory candidates require staff access and fail safely when required da
 test('student academic endpoints reject another student before querying records', async t => {
   const data = fixture()
   const get = await startApi(t, data)
-  for (const suffix of ['history', 'academic-years', 'transcripts/2024-2025']) {
+  for (const suffix of ['history', 'academic-years', 'transcripts/2024-2025', 'transcripts/2024-2025/pdf']) {
     assert.equal((await get(`${otherStudentId}/${suffix}`)).status, 403)
   }
   assert.equal(data.queries.length, 0)
@@ -247,4 +251,100 @@ test('later repeat grades never replace the selected historical year or remove e
   const history = await service.history(student)
   assert.deepEqual(history.completedCourses.find(course => course.id === oid(12)).attempts.map(row => row.finalGrade), ['F', 'F', 'B'])
   assert.equal(history.remainingRequirements.some(group => group.key === 'core-12'), false)
+})
+
+test('a failed course remains mandatory when re-registered until an approved removal applies', async t => {
+  const data = fixture()
+  data.rows.Registration.push({ _id: oid(90), student: studentId, course: oid(12), term: oid(23), status: 'current' })
+  const get = await startApi(t, data, { role: 'advisor', active: true })
+  assert.ok((await get(`${studentId}/mandatory-courses`)).body.data.candidates.some(course => course.id === oid(12)))
+  data.approvedMandatoryCourseIds = [oid(12)]
+  assert.equal((await get(`${studentId}/mandatory-courses`)).body.data.candidates.some(course => course.id === oid(12)), false)
+})
+
+test('all courses in an all-required group can be unattended; optional choices remain excluded', async t => {
+  const data = fixture()
+  const elective = data.rows.Curriculum[0].requirements.find(group => group.key === 'elective')
+  for (const course of data.rows.Course) if ([oid(13), oid(14)].includes(course._id)) course.recommendedSemester = 2
+  const get = await startApi(t, data, { role: 'coordinator', active: true })
+  assert.equal((await get(`${studentId}/mandatory-courses`)).body.data.candidates.some(course => course.id === oid(13)), false)
+  elective.requiredCount = 2
+  const ids = (await get(`${studentId}/mandatory-courses`)).body.data.candidates.map(course => course.id)
+  assert.ok(ids.includes(oid(13)) && ids.includes(oid(14)))
+})
+
+test('history returns verified staff permission independently of URL alias', async t => {
+  const own = await startApi(t, fixture())
+  for (const target of ['me', studentId]) {
+    assert.equal((await own(`${target}/history`)).body.data.permissions.canViewMandatoryCourses, false)
+  }
+  for (const role of ['advisor', 'coordinator']) {
+    const staff = await startApi(t, fixture(), { role, active: true, studentId })
+    for (const target of ['me', studentId, otherStudentId]) {
+      assert.equal((await staff(`${target}/history`)).body.data.permissions.canViewMandatoryCourses, true)
+    }
+  }
+})
+
+// Decode PDFKit's standard-font text runs to check the actual PDF output, not input fixtures.
+function pdfText(buffer) {
+  const raw = buffer.toString('latin1')
+  let text = ''
+  for (const match of raw.matchAll(/stream\r?\n/g)) {
+    const end = raw.indexOf('endstream', match.index)
+    let stream
+    try { stream = inflateSync(buffer.subarray(match.index + match[0].length, end)).toString('latin1') } catch { continue }
+    for (const run of stream.matchAll(/<([0-9a-f]+)>/gi)) text += Buffer.from(run[1], 'hex').toString('latin1')
+  }
+  return text
+}
+
+test('PDF endpoint downloads the authorized year with every makeup/repeated result', async t => {
+  const get = await startApi(t, fixture())
+  const response = await get('me/transcripts/2024-2025/pdf')
+  assert.equal(response.status, 200)
+  assert.match(response.contentType, /application\/pdf/)
+  assert.match(response.disposition, /^attachment; filename="transcript-[a-f0-9]+-2024-2025\.pdf"$/)
+  assert.equal(response.cache, 'private, no-store')
+  assert.equal(response.body.subarray(0, 5).toString(), '%PDF-')
+  const text = pdfText(response.body)
+  for (const expected of ['64-12345', '2024-2025', 'Winter', 'Spring', 'Summer', 'First makeup', 'Second makeup', 'Attempt: 2']) assert.ok(text.includes(expected), expected)
+  assert.equal(text.includes('TEST 14'), false)
+  assert.equal(text.includes('2025-2026'), false)
+  assert.equal((await get('me/transcripts/2023-2024/pdf')).status, 404)
+  assert.equal((await get('me/transcripts/2025/pdf')).status, 400)
+  const empty = await get('me/transcripts/2025-2026/pdf')
+  assert.equal(empty.status, 200)
+  assert.ok(pdfText(empty.body).includes('No results are available'))
+})
+
+test('PDF endpoint enforces active identity and roles, including staff access', async t => {
+  for (const [user, status] of [[null, 401], [{ active: false, role: 'advisor' }, 401],
+    [{ active: true, role: 'normal-student', studentId }, 403],
+    [{ active: true, role: 'advisor' }, 200], [{ active: true, role: 'coordinator' }, 200]]) {
+    const get = await startApi(t, fixture(), user)
+    assert.equal((await get(`${studentId}/transcripts/2024-2025/pdf`)).status, status)
+  }
+})
+
+test('long transcripts paginate and preserve the final attempt', async () => {
+  const pdf = await buildTranscriptPdf({ student: { fullName: 'Long Transcript', studentId: '64-12345' }, academicYear: '2024-2025',
+    terms: [{ season: 'Winter', results: Array.from({ length: 100 }, (_, index) => ({
+      course: { code: `COURSE ${index}`, name: 'A course title that wraps '.repeat(6), creditHours: 6 },
+      attemptNumber: index + 1, examType: 'regular', finalGrade: 'B', outcome: 'passed',
+    })) }] })
+  assert.ok((pdf.toString('latin1').match(/\/Type \/Page\b/g) || []).length > 1)
+  assert.ok(pdfText(pdf).includes('COURSE 99'))
+  assert.ok(pdfText(pdf).includes('Attempt: 100'))
+})
+
+test('unconfigured app reports its state without pretending academic routes are ready', async t => {
+  const app = createApp()
+  const server = app.listen(0, '127.0.0.1')
+  await new Promise(resolve => server.once('listening', resolve))
+  t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections() }))
+  const base = `http://127.0.0.1:${server.address().port}`
+  assert.deepEqual(await (await fetch(`${base}/api/health`)).json(), { status: 'ok', academic: 'not-configured' })
+  assert.equal((await fetch(`${base}/api/academic/students/me/history`)).status, 503)
+  assert.throws(() => createApp({ academicDependencies: { models: fixture().models } }), /approved-removal/)
 })

@@ -187,8 +187,10 @@ function createAcademicService(models, { getApprovedMandatoryCourseIds } = {}) {
       keys.add(requirement.key)
       const courseIds = requirement.courseIds.map(id)
       requiredIds.push(...courseIds)
-      // Only a single-course curriculum requirement is unambiguously unattended.
-      if (requirement.requiredCount === 1 && courseIds.length === 1) unattendedIds.add(courseIds[0])
+      // If every candidate is required, none is an optional elective choice.
+      if (requirement.requiredCount === courseIds.length) {
+        for (const courseId of courseIds) unattendedIds.add(courseId)
+      }
     }
     requireData(new Set(requiredIds).size === requiredIds.length)
     const { results, registrations } = records
@@ -210,7 +212,8 @@ function createAcademicService(models, { getApprovedMandatoryCourseIds } = {}) {
     }
 
     for (const [courseId, attempts] of attemptsByCourse) {
-      if (!completedIds.has(courseId) && !currentIds.has(courseId) && attempts.some(attempt => attempt.outcome === 'failed')) {
+      // Re-registration does not remove the mandatory designation of a failed course.
+      if (!completedIds.has(courseId) && attempts.some(attempt => attempt.outcome === 'failed')) {
         addReason(courseId, 'failed')
       }
     }

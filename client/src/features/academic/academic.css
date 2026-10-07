@@ -53,7 +53,10 @@
 .academic-mandatory-candidates { margin-top: 22px; }
 .academic-transcript-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .academic-transcript-heading h3 { margin: 22px 0 12px; }
-.academic-transcript-download { white-space: nowrap; }
+.academic-transcript-download { max-width: 320px; }
+.academic-transcript-download button { white-space: nowrap; }
+.academic-transcript-download button:disabled { opacity: 0.7; cursor: wait; }
+.academic-transcript-download p { font-size: 13px; margin-top: 8px; }
 @media print {
   @page { margin: 16mm; }
   body { background: #fff !important; }

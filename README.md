@@ -4,11 +4,14 @@ This README documents the work implemented for requirements **54–56 and 61**, 
 
 **Status:** the feature has backend and React implementations tested independently. It is not connected to the team's real authentication or Mongoose models yet. The field names below are a **proposed integration contract**, not confirmed names in the team's database. Reconcile them during integration instead of creating duplicate models.
 
+**Optional local demo:** this working copy includes fictional data for testing all four features without MongoDB. The demo files are intentionally Git-ignored and will not be included in a normal commit or fresh clone. See [Local demo and Git exclusions](#local-demo-and-git-exclusions) for commands and limitations.
+
 ## Contents
 
 - [Implemented scope](#implemented-scope)
 - [Files and architecture](#files-and-architecture)
 - [Setup and verification](#setup-and-verification)
+- [Local demo and Git exclusions](#local-demo-and-git-exclusions)
 - [Integration and conflict resolution](#integration-and-conflict-resolution)
 - [API and permissions](#api-and-permissions)
 - [Shared model field dictionary](#shared-model-field-dictionary)
@@ -24,9 +27,9 @@ This README documents the work implemented for requirements **54–56 and 61**, 
 
 Requirement 54 displays the student's name/number, advisor, major, stored GPA, completed hours, and current semester. Courses are organized into completed courses with their recorded grades and attempts, current courses, and remaining curriculum requirements. Remaining course entries include credit hours, prerequisites, and offering seasons. Other past attempts remain visible even when they have not satisfied a course requirement.
 
-Requirement 55 lists attended academic years and displays the selected year's transcript. Results are grouped into Winter, Spring, and Summer; regular, first-makeup, second-makeup, and repeated attempts remain separate rows. Later results do not replace earlier years' transcript entries. Requirement 56 provides a print-to-PDF flow for the selected transcript.
+Requirement 55 lists attended academic years and displays the selected year's transcript. Results are grouped into Winter, Spring, and Summer; regular, first-makeup, second-makeup, and repeated attempts remain separate rows. Later results do not replace earlier years' transcript entries. Requirement 56 provides a protected direct PDF download for the selected transcript.
 
-Requirement 61 adds a staff-only mandatory-course candidate endpoint and view. It identifies failed courses and earlier singleton curriculum requirements with no attempts or current registration, then excludes courses returned by the shared approved-removal adapter.
+Requirement 61 adds a staff-only mandatory-course candidate endpoint and view. It identifies failed courses and earlier all-required curriculum groups with no attempts or current registration, then excludes courses returned by the shared approved-removal adapter.
 
 Backend access checks restrict students to their own records and allow Advisors and Coordinators to access any advising student's records. The React page includes loading, empty, permission/error, retry, missing-grade, unassigned-advisor, and explicit Back-navigation states. Obsolete requests are cancelled and late responses ignored.
 
@@ -36,7 +39,7 @@ Finance/wallet functionality, schedule creation/selection, removal-request decis
 
 ## Files and architecture
 
-Backend code uses JavaScript with CommonJS (`require` / `module.exports`). Frontend code uses JavaScript/JSX with ES modules (`import` / `export`). The feature follows the starter's naming style: PascalCase components/models, camelCase functions/variables, and uppercase constants. No new runtime dependencies were added for this feature.
+Backend code uses JavaScript with CommonJS (`require` / `module.exports`). Frontend code uses JavaScript/JSX with ES modules (`import` / `export`). The feature follows the starter's naming style: PascalCase components/models, camelCase functions/variables, and uppercase constants. PDFKit is a server dependency for direct PDF rendering; frontend dependencies are unchanged.
 
 | File | What was implemented or changed |
 | --- | --- |
@@ -44,9 +47,12 @@ Backend code uses JavaScript with CommonJS (`require` / `module.exports`). Front
 | [server/middleware/academicAccess.js](server/middleware/academicAccess.js) | Active-user/role checks, staff-only access, ID/year validation, student ownership and target-type checks, safe errors. |
 | [server/controllers/academicController.js](server/controllers/academicController.js) | Thin HTTP handlers calling the service and returning JSON. |
 | [server/services/academicService.js](server/services/academicService.js) | Academic queries and grouping, attended-year discovery, transcript construction, and mandatory-candidate derivation. |
-| [server/tests/academic.test.js](server/tests/academic.test.js) | 14 service and Express HTTP tests with synthetic model fixtures. |
-| [server/index.js](server/index.js) | Minimal Express host and health endpoint; academic API stays unavailable until shared dependencies are mounted. |
-| [server/package.json](server/package.json) | `start` runs the Express host; `test` uses `node --test`. |
+| [server/tests/academic.test.js](server/tests/academic.test.js) | 21 service, PDF, and Express HTTP tests with synthetic model fixtures. |
+| [server/tests/startup.test.js](server/tests/startup.test.js) | Two bootstrap tests for initialized shared dependencies and invalid/failed integration. |
+| [server/index.js](server/index.js) | Loads server environment configuration, awaits optional shared integration, validates the port, and starts the app. |
+| [server/app.js](server/app.js) | Testable Express app factory; mounts the initialized academic router or a safe 503 fallback and reports integration status in health. |
+| [server/services/transcriptPdfService.js](server/services/transcriptPdfService.js) | In-memory PDFKit rendering of authorized transcript data, with wrapping, pagination, and page numbers. |
+| [server/package.json](server/package.json) | `start` runs the Express host; `test` uses `node --test`; `demo` runs optional local files excluded from Git. |
 | [server/ACADEMIC_HISTORY.md](server/ACADEMIC_HISTORY.md) | Short feature integration guide; this README adds the detailed identifier dictionary. |
 | [client/src/features/academic/CourseProgressPage.jsx](client/src/features/academic/CourseProgressPage.jsx) | Requirement 54 page: course progress, navigation, and a link to the separate yearly transcript page. |
 | [client/src/features/academic/YearlyTranscriptPage.jsx](client/src/features/academic/YearlyTranscriptPage.jsx) | Requirement 55 page: yearly transcript and navigation back to records or course progress. |
@@ -59,9 +65,10 @@ Backend code uses JavaScript with CommonJS (`require` / `module.exports`). Front
 | [client/src/features/academic/useAcademicResource.js](client/src/features/academic/useAcademicResource.js) | Request lifecycle, retry state, cancellation, and protection against stale results. |
 | [client/src/features/academic/academic.css](client/src/features/academic/academic.css) | Scoped academic-page layout, tables, colors, responsive behavior, focus indicators, and notices. |
 | [client/src/App.jsx](client/src/App.jsx) | Replaced the Vite example screen with an academic-records entry page and feature page selection. |
-| [client/vite.config.js](client/vite.config.js) | Added development `/api` proxy to `http://localhost:5000`. |
+| [client/vite.config.js](client/vite.config.js) | Added development `/api` proxy to `http://127.0.0.1:5000`. |
 | [client/package.json](client/package.json) | Added `node --test tests/*.test.js`; existing development, lint, and build scripts remain. |
-| [client/tests/academicApi.test.js](client/tests/academicApi.test.js) | Four API-helper tests covering cookies/cancellation, permission failures, non-API responses, and incomplete data. |
+| [client/tests/academicApi.test.js](client/tests/academicApi.test.js) | Six API-helper tests including authenticated PDF Blob responses and rejection of non-PDF/error responses. |
+| [client/src/features/academic/TranscriptDownload.jsx](client/src/features/academic/TranscriptDownload.jsx) | Direct PDF download with busy/error feedback, cancellation, and browser Blob URL cleanup. |
 | [README.md](README.md) | This implementation and merge handoff reference. |
 
 Existing `client/src/main.jsx` mounts React. `client/src/index.css` provides global typography/layout and now uses the project's green palette with a consistent light color scheme. `client/src/App.css` and starter assets remain but are not used by the new App. They were not removed as part of the requested `.gitkeep` cleanup. Existing `.gitignore` and lockfile changes were left intact.
@@ -104,9 +111,47 @@ npm.cmd run dev
 
 Use `npm` instead of `npm.cmd` in shells where appropriate. `npm.cmd` avoids PowerShell's disabled-script error for `npm.ps1`. Installation commands are setup instructions, not additional installation steps performed for this documentation change.
 
-`server/index.js` starts a minimal Express host with `/api/health`; its `/api/academic` handler returns 503 until the shared authentication, Mongoose models, and approved-removal adapter are connected. Run it with `npm start` from `server`. This host does not yet serve academic data. Mount `createAcademicRouter` in the shared Express app as described below; no fake records or authentication bypass are used to hide the missing integration.
+`server/index.js` starts the Express app and optionally loads `server/config/academicIntegration.js`, which must export an async initialization function returning `{ models, authenticate, getApprovedMandatoryCourseIds }`. That function must await the team's database connection and supply real shared dependencies. Startup waits for it before listening; invalid initialization fails startup. There is no such shared module in this checkout yet. Without it, health returns `{ status: 'ok', academic: 'not-configured' }` and academic requests return 503. With it, academic routes are mounted and health reports `academic: 'configured'` (configuration status, not a continuous database connectivity check). Run `npm start` from `server`. The `.env` path resolves relative to `server/index.js`, independent of the launch directory; port values are validated and startup failures are sanitized.
 
-Verified after implementation: **14 backend tests, 4 frontend API tests, clean frontend lint, and a successful production build**. Backend tests cover ownership, active accounts, roles, staff access, ID/year validation, result grouping, multiple attempts, historical-year isolation, elective counts, mandatory-candidate classification and removals, empty states, missing data, and sanitized failures. Frontend tests cover the fetch helper, not interactive component behavior. Mongoose schemas, real authentication, live MongoDB endpoints, and interactive browser flows remain unverified.
+Example shape for the team's future `server/config/academicIntegration.js` (replace the illustrative imports with actual shared code; this is not a mock-authentication setup):
+
+```js
+module.exports = async function initializeAcademicIntegration() {
+  // Import and await the team's real connection function here.
+  // Import the existing models, verified middleware, and approved-removal service.
+  await connectDatabase()
+  return { models: { Student, User, Course, Term, CourseResult, Registration, Curriculum },
+    authenticate, getApprovedMandatoryCourseIds }
+}
+```
+
+Alternatively, the shared application can call `createApp({ academicDependencies })` from `server/app.js` after initializing the dependencies, or mount the router directly as below. No duplicate schemas or login implementation are introduced.
+
+Verified after implementation: **23 shared backend tests plus 4 local-only demo tests (27 locally), 6 frontend API tests, clean frontend lint, and a successful production build**. A fresh clone includes the 23 shared backend tests; the four demo tests are Git-ignored along with their fixtures. Backend tests cover ownership, active accounts, roles, staff access, ID/year validation, result grouping, multiple attempts, historical-year isolation, elective counts, mandatory-candidate classification and removals, empty states, missing data, and sanitized failures. Frontend tests cover the fetch helper, not interactive component behavior. Mongoose schemas, real authentication, live MongoDB endpoints, and interactive browser flows remain unverified.
+
+## Local demo and Git exclusions
+
+The root `.gitignore` excludes `/server/demo/` (fictional fixtures, model substitutes, local runner, and its detailed guide) and `/server/tests/demo.test.js` (the four tests that import those files). These files remain on your computer. They were not tracked when the rules were added, so no untracking was required. Normal feature tests remain available to the team; their small synthetic fixtures are part of the regression tests, not the runnable demo dataset. Environment files and `node_modules/` remain ignored.
+
+With the optional local files present, stop any backend already using port 5000, then run from `server/`:
+
+```powershell
+npm.cmd run demo
+```
+
+In a second terminal, run `npm.cmd run dev` from `client/` and open http://localhost:5173 (or the address Vite prints). The default demo identity is an advisor viewing Maya. Course Progress covers completed/current/remaining courses and mandatory candidates; Yearly Transcript covers attended years, makeup/repeated attempts, and PDF download.
+
+To switch identity, stop the demo and run one command, then refresh the browser:
+
+```powershell
+npm.cmd run demo -- --role advising-student --student maya
+npm.cmd run demo -- --role coordinator --student omar
+npm.cmd run demo -- --role advising-student --student nour
+```
+
+`--role` accepts `advising-student`, `advisor`, or `coordinator`. `--student` accepts `maya`, `omar`, or `nour`; Nour exercises empty records. Identity is fixed at launch, so changing the URL cannot grant another role. The demo binds to `127.0.0.1`, rejects production mode, never loads `.env`, and never writes to MongoDB. Grades and GPA values are fictional examples, not university policy. The local file `server/demo/README.md` contains the detailed fixture dictionary and expected results.
+
+The `demo` npm script stays as a convenience, but **it cannot run in a fresh clone without the ignored local files**. `npm start` uses the normal backend entry point and never imports demo identities or data; it still requires the shared integration described above. Do not force-add the ignored files when preparing your merge.
 
 ## Integration and conflict resolution
 
@@ -166,13 +211,13 @@ Keep these meanings aligned when teammates use names such as `studentNumber`, `u
 
 `selectedStudent` is the Student document selected by the shared student-details screen. These `/students/...` page routes are example host-application routes, not routes implemented by this feature. The entry page is `/`; the separate feature pages are `/course-progress` and `/transcript`. Each accepts `?studentId=<Student ObjectId>` for staff targets, and `/academic-history` remains a compatibility alias.
 
-The optional stable `request(path, { signal })` prop can supply the team's existing authenticated API client. It must return the unwrapped `data` value and reject on failure. Use it if authentication uses bearer tokens instead of the default same-origin cookies. Keep this function reference stable between renders to avoid repeated fetching.
+The optional stable `request(path, { signal, responseType })` prop can supply the team's existing authenticated API client. It must return the unwrapped `data` value for JSON, return a PDF Blob when `responseType` is `blob`, and reject on failure. Use it if authentication uses bearer tokens instead of the default same-origin cookies. Keep this function reference stable between renders to avoid repeated fetching.
 
 ### Academic record and candidate components
 
-`AcademicHistory` owns requirement 54 and its history request: student summary, completed courses with grades, current registrations, remaining requirements, and past attempts. For explicit staff target IDs, it also mounts `MandatoryCourseCandidates` (61), which loads the staff-only candidates endpoint. `AcademicTranscript` owns requirement 55 and its year/transcript requests: selecting an attended year and displaying Winter/Spring/Summer results with makeup and repeat rows. Each resource handles loading, empty, and error states independently.
+`AcademicHistory` owns requirement 54 and its history request: student summary, completed courses with grades, current registrations, remaining requirements, and past attempts. When the backend permission flag allows staff access, it also mounts `MandatoryCourseCandidates` (61), which loads the staff-only candidates endpoint. `AcademicTranscript` owns requirement 55 and its year/transcript requests: selecting an attended year and displaying Winter/Spring/Summer results with makeup and repeat rows. Each resource handles loading, empty, and error states independently.
 
-`AcademicRecordsHome` presents two independent entry cards: `CourseProgressCard` opens `/course-progress`, and `YearlyTranscriptCard` opens `/transcript`. `CourseProgressPage` renders requirement 54 and the candidate view for explicit staff targets, while `YearlyTranscriptPage` renders requirement 55. Both pages provide Back navigation and links to each other, preserving the selected student ID. `/academic-history` remains a compatibility alias for course progress. `AcademicShared.jsx` avoids duplicating result tables and status messages. The transcript's keyed `StudentTranscript` child resets year selection when the target student changes.
+`AcademicRecordsHome` presents two independent entry cards: `CourseProgressCard` opens `/course-progress`, and `YearlyTranscriptCard` opens `/transcript`. `CourseProgressPage` renders requirement 54 and the candidate view for authorized staff, while `YearlyTranscriptPage` renders requirement 55. Both pages provide Back navigation and links to each other, preserving the selected student ID. `/academic-history` remains a compatibility alias for course progress. `AcademicShared.jsx` avoids duplicating result tables and status messages. The transcript's keyed `StudentTranscript` child resets year selection when the target student changes.
 
 To embed either requirement separately, import its component and `academic.css`, then place it inside an `.academic-page` container. Provide an appropriate host-page heading and Back navigation.
 
@@ -190,7 +235,7 @@ To embed either requirement separately, import its component and `academic.css`,
 | Response/error conventions | If the shared API envelope differs, update both controllers/error middleware and `academicApi.js`, with tests. |
 | API port/origin | Merge the Vite `/api` proxy with existing configuration; match the shared backend port. Production routing is separate from Vite's dev proxy. |
 | Styles | Keep academic selectors scoped; inspect shared global styles and mobile rendering after integration. |
-| Package scripts/lockfiles | Preserve existing scripts and dependencies. Combine test coverage with the team's runner instead of replacing unrelated tests. No new feature runtime packages need merging. |
+| Package scripts/lockfiles | Preserve existing scripts and dependencies. Combine test coverage with the team's runner instead of replacing unrelated tests. Merge the PDFKit server dependency and its lockfile entries. |
 
 After reconciling those points, run tests, lint, and build; then verify live requests with two different students, an Advisor, and a Coordinator. Test changing students and years quickly, incomplete records, empty records, and the Back link. Preserve historical attempts when adjusting data mappings.
 
@@ -204,6 +249,7 @@ All endpoints below are GET requests under `/api/academic`:
 | `/students/:studentId/academic-years` | Unique attended years, newest first. |
 | `/students/:studentId/transcripts/:academicYear` | Selected year's transcript. |
 | `/students/:studentId/mandatory-courses` | Staff-only failed and unattended candidates, excluding approved removals. |
+| `/students/:studentId/transcripts/:academicYear/pdf` | Authorized transcript as `application/pdf`, with an attachment filename and private/no-store caching. Uses the same transcript-building service as the JSON endpoint. |
 
 `studentId` accepts `me` or a 24-character hexadecimal Student ObjectId. `academicYear` must be consecutive years such as `2025-2026`. Advisors/Coordinators should pass a target identifier; `me` only works when the authenticated identity has a Student reference. The mandatory-candidates endpoint allows only Advisors and Coordinators.
 
@@ -378,7 +424,7 @@ Empty arrays are valid. An attended year with registrations but no results retur
 | `academicYears(student)` | Public operation returning distinct years from results/current registrations, newest first. |
 | `transcript(student, academicYear)` | Checks attendance evidence and builds the selected year's transcript. |
 | `history(student)` | Loads summary dependencies and constructs the three course sections plus other attempts. |
-| `mandatoryCourses(student)` | Finds failed courses and unattended prior-semester singleton requirements, then excludes approved removals. |
+| `mandatoryCourses(student)` | Finds failed courses and unattended prior-semester all-required groups, then excludes approved removals. |
 | `getApprovedMandatoryCourseIds(student, candidateCourseIds)` | Injected adapter; queries the shared removal workflow and returns only approved course IDs from the candidate list. |
 
 ### Service local variables and callback parameters
@@ -406,7 +452,7 @@ Empty arrays are valid. An attended year with registrations but no results retur
 | `attempts` | Array of normalized result objects. |
 | `attempt` | One normalized result in transcript/history callbacks. |
 | `attemptsByCourse` | Map from Course ID to all normalized attempts for that course. |
-| `unattendedIds` | Set of singleton curriculum requirements eligible to be marked unattended when their recommended semester is earlier than the student's current semester and no record exists. |
+| `unattendedIds` | Set of courses from all-required curriculum groups eligible to be marked unattended when their recommended semester is earlier than the student's current semester and no record exists. |
 | `candidateReasons` | Map from candidate Course ID to a Set containing `failed`, `unattended`, or both. |
 | `addReason(courseId, reason)` | Local helper that adds a reason to the candidate's Set without duplicates. |
 | `reason` | Candidate classification string added by `addReason`. |
@@ -448,7 +494,7 @@ Empty arrays are valid. An attended year with registrations but no results retur
 | `URLSearchParams` | Browser API used to read the optional target `studentId`. |
 | `CourseProgressPage` | Exported reusable feature component; defaults to `studentId='me'`, `backHref='/'`, and `backLabel='Back to records'`. |
 | `AcademicHistory` | Requirement 54 component; owns the history request and renders status/content. Keyed by student ID in the page shell. |
-| `MandatoryCourseCandidates` | Requirement 61 read-only candidate table; shown for an explicit target student ID and reports load/error/empty states. |
+| `MandatoryCourseCandidates` | Requirement 61 read-only candidate table; shown only when the backend returns `permissions.canViewMandatoryCourses: true` and reports load/error/empty states. |
 | `reasonLabels` | Maps API reason codes `failed` and `unattended` to visible labels. |
 | `path` | Encoded API suffix ending in `/mandatory-courses` for the selected target. |
 | `resource` | Hook state for candidate loading, errors, retries, and returned data. |
@@ -587,6 +633,31 @@ Curriculum groups currently support disjoint course-count requirements. Overlapp
 Public policy documents and teaching/contact-hour totals do not establish every required catalogue value. In particular, conflicting DMET 502 totals were not converted into an invented credit value. Use confirmed shared data for credit hours, offering seasons, and completion rules.
 
 Secrets remain server-side. Do not document actual `.env` values, commit `.env`, expose database connection strings to React, or return full User records. Authentication belongs to the shared backend, and URL-selected IDs do not establish authorization.
+
+## PDF and startup integration identifiers
+
+| Identifier | Meaning |
+| --- | --- |
+| `permissions.canViewMandatoryCourses` | Boolean appended to history by the controller from verified `req.user.role`. Controls staff-section visibility; the candidates endpoint independently enforces authorization. |
+| `transcriptPdf` | Thin controller action that fetches the authorized transcript, renders it, and responds with a PDF attachment. |
+| `buildTranscriptPdf(transcript, { fontPath })` | Returns a Promise of a PDF Buffer, without writing files. Accepts the existing transcript response data. |
+| `PDFDocument`, `doc`, `chunks` | PDFKit class, document stream, and collected output buffers. |
+| `fontPath`, `TRANSCRIPT_PDF_FONT_PATH` | Optional server-side path to a licensed font supporting the required scripts. Default Helvetica is suitable for Latin records; configure and verify a suitable font for names outside its glyph coverage. |
+| `width`, `height`, `header`, `text` | PDF content width, measured entry height, repeated page header, and a formatted result entry. |
+| `count`, `page` | Buffered PDF page count and zero-based page index used for page numbers. |
+| `filename`, `pdf` | Safe attachment filename derived from validated identifiers/year and the completed PDF Buffer. |
+| `TranscriptDownload`, `download` | React download component and its click handler. |
+| `busy`, `setBusy`, `error`, `setError` | Download progress/error state and setters. |
+| `pending`, `controller` | Ref storing the active download AbortController and its local reference. |
+| `responseType` | API request option: default `json` returns unwrapped data; `blob` requires an `application/pdf` response and returns a Blob. Custom request clients must support both. |
+| `blob`, `url`, `link`, `failure` | Downloaded binary data, temporary object URL, temporary anchor, and caught download error. |
+| `createApp`, `academicDependencies`, `clientOrigin` | Express factory, initialized shared dependency object, and allowed frontend origin. |
+| `startServer`, `integrationPath`, `initializeAcademicIntegration` | Startup function, optional shared initializer module path, and its async initialization function. |
+| `app`, `server`, `listener`, `port` | Express app, running HTTP server, server pending startup, and validated listening port. |
+| `loadStartup`, `initializer`, `localRequire`, `realRequire`, `indexPath` | Test-only bootstrap loader, injected initializer, controlled test require, normal require, and bootstrap source path. |
+| `pdfText`, `raw`, `stream`, `run` | Test-only PDF text extraction helper and intermediate encoded content, used to check generated output rather than just renderer input. |
+
+PDF rendering follows the [PDFKit documentation](https://pdfkit.org/docs/getting_started.html). Tests verify actual PDF signatures/text, authorization, year isolation, makeup/repeat rows, and multipage output. Interactive browser download behavior and visual PDF rendering still need checking against the integrated application and its real records.
 
 ## Gitkeep cleanup
 
