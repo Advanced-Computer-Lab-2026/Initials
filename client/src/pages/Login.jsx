@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { homePathForRole } from '../utils/roleHome';
 import './Login.css';
 
 export default function Login() {
@@ -16,8 +17,8 @@ export default function Login() {
     setError('');
     setSubmitting(true);
     try {
-      await login(email.trim(), password);
-      navigate('/dashboard', { replace: true });
+      const user = await login(email.trim(), password);
+      navigate(homePathForRole(user.role), { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || 'Something went wrong. Please try again.');
     } finally {

@@ -43,6 +43,11 @@ export default function Layout() {
         <Link to="/profile" style={{ color: 'var(--accent)' }}>
           Profile
         </Link>
+        {user.role === 'administrator' && (
+          <Link to="/admin" style={{ color: 'var(--accent)' }}>
+            Admin portal
+          </Link>
+        )}
         {user.role === 'advisor' && (
           <Link to="/advisor/students" style={{ color: 'var(--accent)' }}>
             Advising students

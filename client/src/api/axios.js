@@ -10,6 +10,15 @@ export function authHeader() {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+// The admin pages call the global axios with absolute /api paths, so they need the token too.
+axios.interceptors.request.use((config) => {
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
 const api = axios.create({
   baseURL: API_BASE_URL,
 });

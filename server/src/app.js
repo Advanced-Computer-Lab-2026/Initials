@@ -6,6 +6,10 @@ const authRoutes = require('../routes/authRoutes')
 const notificationRoutes = require('../routes/notificationRoutes')
 const advisorStudentRoutes = require('../routes/advisorStudents')
 const studentRoutes = require('../routes/studentRoutes')
+const { protect, authorizeRoles } = require('../middleware/authMiddleware')
+const termRoutes = require('../routes/termRoutes')
+const courseRoutes = require('../routes/courseRoutes')
+const offeringRoutes = require('../routes/offeringRoutes')
 
 const app = express()
 
@@ -16,6 +20,10 @@ app.use('/api/auth', authRoutes)
 app.use('/api/notifications', notificationRoutes)
 app.use('/api/advisor/students', advisorStudentRoutes)
 app.use('/api/students', studentRoutes)
+const adminOnly = [protect, authorizeRoles('administrator')]
+app.use('/api/terms', adminOnly, termRoutes)
+app.use('/api/courses', adminOnly, courseRoutes)
+app.use('/api/offerings', adminOnly, offeringRoutes)
 app.use((error, _req, res, _next) => {
   console.error(error)
   return res.status(500).json({ message: 'An unexpected server error occurred.' })

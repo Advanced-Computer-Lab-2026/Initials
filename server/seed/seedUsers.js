@@ -1,7 +1,6 @@
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
-const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const mongoose = require('mongoose');
 const connectDB = require('../config/db');
@@ -10,7 +9,9 @@ const Student = require('../models/Student');
 
 const SALT_ROUNDS = 10;
 
-// Passwords are generated at run time so no password is ever stored in code.
+// Development only: every seeded account uses this fixed password.
+const SEED_PASSWORD = '1234';
+
 // Students carry the extra fields the Student model requires.
 const seedUsers = [
   {
@@ -53,10 +54,6 @@ const seedUsers = [
   },
 ];
 
-function generatePassword() {
-  return crypto.randomBytes(9).toString('base64url');
-}
-
 async function seed() {
   await connectDB();
 
@@ -69,7 +66,7 @@ async function seed() {
       continue;
     }
 
-    const plainPassword = generatePassword();
+    const plainPassword = SEED_PASSWORD;
     const hashedPassword = await bcrypt.hash(plainPassword, SALT_ROUNDS);
 
     const Model = seedUser.role === 'student' ? Student : User;
@@ -78,7 +75,7 @@ async function seed() {
   }
 
   if (created.length > 0) {
-    console.log('\nCreated users (passwords are shown only this once):');
+    console.log(`\nCreated users (password for all: ${SEED_PASSWORD}):`);
     console.table(created);
   } else {
     console.log('\nNo new users created.');
