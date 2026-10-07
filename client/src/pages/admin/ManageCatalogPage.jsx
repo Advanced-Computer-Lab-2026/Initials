@@ -13,8 +13,14 @@ const TYPES = [
 const SEASONS = ['Winter', 'Spring', 'Summer'];
 const SEMESTERS = Array.from({ length: 10 }, (_, i) => i + 1);
 const EMPTY = {
-  courseCode: '', name: '', creditHours: '', courseType: 'core', facultyMajor: '',
-  recommendedSemester: '1', offeringSeason: 'Winter', prerequisites: [],
+  courseCode: '',
+  name: '',
+  creditHours: '',
+  courseType: 'core',
+  facultyMajor: [],
+  recommendedSemester: '1',
+  offeringSeason: [],
+  prerequisites: [],
 };
 const TYPE_STYLE = {
   core: 'bg-[#163B32] text-white',
@@ -26,7 +32,19 @@ const typeLabel = (v) => TYPES.find((t) => t.value === v)?.label || v;
 // GET populates prerequisites as { _id, courseCode, name }; tolerate plain ids too
 const normalize = (c) => ({
   ...c,
-  prerequisites: (c.prerequisites || []).map((p) => (typeof p === 'string' ? { _id: p } : p)),
+  facultyMajor: Array.isArray(c.facultyMajor)
+    ? c.facultyMajor
+    : c.facultyMajor
+      ? [c.facultyMajor]
+      : [],
+  offeringSeason: Array.isArray(c.offeringSeason)
+    ? c.offeringSeason
+    : c.offeringSeason
+      ? [c.offeringSeason]
+      : [],
+  prerequisites: (c.prerequisites || []).map((p) =>
+    typeof p === 'string' ? { _id: p } : p
+  ),
 });
 const cleanCode = (s) => String(s || '').trim().replace(/\s+/g, ' ');
 
@@ -80,7 +98,21 @@ function validateImport(text, existing) {
     const get = (k) => (idx[k] === -1 ? '' : (r[idx[k]] || '').trim());
     const code = cleanCode(get('courseCode'));
     const type = get('courseType').toLowerCase();
-    const season = SEASONS.find((s) => s.toLowerCase() === get('offeringSeason').toLowerCase());
+    const facultyMajors = [...new Set(
+      get('facultyMajor')
+        .split(/[;|]/)
+        .map((m) => m.trim())
+        .filter(Boolean)
+    )];
+    const rawSeasons = [...new Set(
+      get('offeringSeason')
+        .split(/[;|]/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    )];
+    const seasons = rawSeasons
+      .map((value) => SEASONS.find((s) => s.toLowerCase() === value.toLowerCase()))
+      .filter(Boolean);
     const credits = Number(get('creditHours'));
     const sem = Number(get('recommendedSemester'));
     const prereqs = get('prerequisites').split(/[;|]/).map(cleanCode).filter(Boolean);
@@ -91,17 +123,26 @@ function validateImport(text, existing) {
     if (!get('name')) errs.push('Name is required');
     if (!(credits > 0 && credits <= 12)) errs.push('Credit hours must be a number between 1 and 12');
     if (!TYPES.some((t) => t.value === type)) errs.push('Course type must be core, elective or huma');
-    if (!get('facultyMajor')) errs.push('Faculty/major is required');
+    if (!facultyMajors.length) errs.push('At least one faculty/major is required');
     if (!Number.isInteger(sem) || sem < 1 || sem > 10) errs.push('Recommended semester must be 1 to 10');
-    if (!season) errs.push('Offering season must be Winter, Spring or Summer');
+    if (!rawSeasons.length) errs.push('At least one offering season is required');
+    else if (seasons.length !== rawSeasons.length) errs.push('Offering seasons must be Winter, Spring or Summer');
     prereqs.forEach((p) => {
       if (p.toLowerCase() === code.toLowerCase()) errs.push('A course cannot be its own prerequisite');
       else if (!known.has(p.toLowerCase()) && !fileCodes.has(p.toLowerCase())) errs.push(`Unknown prerequisite "${p}"`);
     });
 
     if (errs.length) errs.forEach((m) => errors.push({ line, code, message: m }));
-    else courses.push({ courseCode: code, name: get('name'), creditHours: credits, courseType: type, facultyMajor: get('facultyMajor'),
-      recommendedSemester: sem, offeringSeason: season, prerequisites: prereqs });
+    else courses.push({
+      courseCode: code,
+      name: get('name'),
+      creditHours: credits,
+      courseType: type,
+      facultyMajor: facultyMajors,
+      recommendedSemester: sem,
+      offeringSeason: seasons,
+      prerequisites: prereqs,
+    });
   });
 
   const updates = courses.filter((c) => known.has(c.courseCode.toLowerCase())).length;
@@ -110,7 +151,7 @@ function validateImport(text, existing) {
 
 const TEMPLATE =
   'courseCode,name,creditHours,courseType,facultyMajor,recommendedSemester,offeringSeason,prerequisites\n' +
-  'CSEN 102,Introduction to Computer Science,6,core,MET,1,Winter,\n' +
+  'CSEN 102,Introduction to Computer Science,6,core,MET;CS,1,Winter;Spring,\n' +
   'CSEN 202,Introduction to Computer Programming,6,core,MET,2,Spring,CSEN 102\n';
 
 /* ---- UI bits ---- */
@@ -149,6 +190,7 @@ export default function ManageCatalogPage() {
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [prereqPick, setPrereqPick] = useState('');
+  const [majorInput, setMajorInput] = useState('');
   const [toDelete, setToDelete] = useState(null);
 
   const [imp, setImp] = useState(null);          // import dialog state
@@ -179,7 +221,10 @@ export default function ManageCatalogPage() {
       .sort((a, b) => a.recommendedSemester - b.recommendedSemester || a.courseCode.localeCompare(b.courseCode));
   }, [courses, search, typeFilter]);
 
-  const majors = useMemo(() => [...new Set(['MET', 'DMET', ...courses.map((c) => c.facultyMajor)])], [courses]);
+  const majors = useMemo(
+    () => [...new Set(['MET', 'DMET', ...courses.flatMap((c) => c.facultyMajor || [])])],
+    [courses]
+  );
 
   const byId = useMemo(() => new Map(courses.map((c) => [c._id, c])), [courses]);
   const codeOf = (p) => p.courseCode || byId.get(p._id)?.courseCode || String(p._id);
@@ -187,8 +232,30 @@ export default function ManageCatalogPage() {
   /* ---- create / update ---- */
   const openForm = (c) => {
     setEditingId(c?.courseCode || null);
-    setForm(c ? { ...c, creditHours: String(c.creditHours), recommendedSemester: String(c.recommendedSemester), offeringSeason: c.offeringSeason || 'Winter', prerequisites: c.prerequisites.map((p) => p._id) } : EMPTY);
-    setErrors({}); setFormError(''); setPrereqPick('');
+    setForm(
+      c
+        ? {
+            ...c,
+            creditHours: String(c.creditHours),
+            recommendedSemester: String(c.recommendedSemester),
+            facultyMajor: Array.isArray(c.facultyMajor)
+              ? [...c.facultyMajor]
+              : c.facultyMajor
+                ? [c.facultyMajor]
+                : [],
+            offeringSeason: Array.isArray(c.offeringSeason)
+              ? [...c.offeringSeason]
+              : c.offeringSeason
+                ? [c.offeringSeason]
+                : [],
+            prerequisites: c.prerequisites.map((p) => p._id),
+          }
+        : { ...EMPTY, facultyMajor: [], offeringSeason: [], prerequisites: [] }
+    );
+    setErrors({});
+    setFormError('');
+    setPrereqPick('');
+    setMajorInput('');
   };
   const closeForm = () => { setForm(null); setEditingId(null); };
 
@@ -199,7 +266,12 @@ export default function ManageCatalogPage() {
     if (!f.name.trim()) e.name = 'Name is required';
     const ch = Number(f.creditHours);
     if (!(ch > 0 && ch <= 12)) e.creditHours = 'Enter a number between 1 and 12';
-    if (!f.facultyMajor.trim()) e.facultyMajor = 'Faculty/major is required';
+    if (!Array.isArray(f.facultyMajor) || f.facultyMajor.length === 0) {
+      e.facultyMajor = 'Add at least one faculty/major';
+    }
+    if (!Array.isArray(f.offeringSeason) || f.offeringSeason.length === 0) {
+      e.offeringSeason = 'Select at least one offering season';
+    }
     return e;
   };
 
@@ -209,6 +281,31 @@ export default function ManageCatalogPage() {
     if (Object.keys(errors).length) setErrors(check(next));
   };
 
+  const addMajor = () => {
+    const major = majorInput.trim();
+    if (!major) return;
+
+    const exists = form.facultyMajor.some(
+      (m) => m.toLowerCase() === major.toLowerCase()
+    );
+
+    if (!exists) {
+      setField('facultyMajor', [...form.facultyMajor, major]);
+    }
+
+    setMajorInput('');
+  };
+
+  const toggleSeason = (season) => {
+    const selected = form.offeringSeason.includes(season);
+    setField(
+      'offeringSeason',
+      selected
+        ? form.offeringSeason.filter((s) => s !== season)
+        : [...form.offeringSeason, season]
+    );
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     const v = check(form);
@@ -216,9 +313,13 @@ export default function ManageCatalogPage() {
     if (Object.keys(v).length) return;
     setSaving(true);
     const payload = {
-      courseCode: cleanCode(form.courseCode), name: form.name.trim(), facultyMajor: form.facultyMajor.trim(),
-      creditHours: Number(form.creditHours), courseType: form.courseType,
-      recommendedSemester: Number(form.recommendedSemester), offeringSeason: form.offeringSeason,
+      courseCode: cleanCode(form.courseCode),
+      name: form.name.trim(),
+      facultyMajor: form.facultyMajor,
+      creditHours: Number(form.creditHours),
+      courseType: form.courseType,
+      recommendedSemester: Number(form.recommendedSemester),
+      offeringSeason: form.offeringSeason,
       prerequisites: form.prerequisites, // ObjectIds
     };
     try {
@@ -358,9 +459,13 @@ export default function ManageCatalogPage() {
                     <td className="px-4 py-3">{c.name}</td>
                     <td className="px-4 py-3"><span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${TYPE_STYLE[c.courseType]}`}>{typeLabel(c.courseType)}</span></td>
                     <td className="px-4 py-3">{c.creditHours}</td>
-                    <td className="px-4 py-3">{c.facultyMajor}</td>
+                    <td className="px-4 py-3">
+                      {c.facultyMajor?.length ? c.facultyMajor.join(', ') : '—'}
+                    </td>
                     <td className="px-4 py-3">{c.recommendedSemester}</td>
-                    <td className="px-4 py-3">{c.offeringSeason || '—'}</td>
+                    <td className="px-4 py-3">
+                      {c.offeringSeason?.length ? c.offeringSeason.join(', ') : '—'}
+                    </td>
                     <td className="px-4 py-3 whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>
                       <button onClick={() => openForm(c)} className="px-3 py-1 rounded-lg border border-[#236347] text-[#236347] font-semibold hover:bg-[#236347] hover:text-white transition mr-2">Edit</button>
                       <button onClick={() => setToDelete(c)} className="px-3 py-1 rounded-lg border border-red-700 text-red-700 font-semibold hover:bg-red-700 hover:text-white transition">Delete</button>
@@ -412,19 +517,83 @@ export default function ManageCatalogPage() {
                     {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                   </select>
                 </Field>
-                <Field label="Faculty / major" error={errors.facultyMajor}>
-                  <input list="cm-majors" value={form.facultyMajor} onChange={(e) => setField('facultyMajor', e.target.value)} className={inputCls(errors.facultyMajor)} />
-                  <datalist id="cm-majors">{majors.map((m) => <option key={m} value={m} />)}</datalist>
+                <Field label="Faculty / majors" error={errors.facultyMajor}>
+                  <div className="space-y-2">
+                    <div className="flex gap-2">
+                      <input
+                        list="cm-majors"
+                        value={majorInput}
+                        onChange={(e) => setMajorInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            addMajor();
+                          }
+                        }}
+                        placeholder="MET"
+                        className={inputCls(errors.facultyMajor)}
+                      />
+                      <datalist id="cm-majors">
+                        {majors.map((m) => <option key={m} value={m} />)}
+                      </datalist>
+                      <button
+                        type="button"
+                        onClick={addMajor}
+                        className="px-4 rounded-lg bg-[#236347] text-white font-semibold hover:bg-[#163B32] transition"
+                      >
+                        Add
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {form.facultyMajor.length === 0 && (
+                        <span className="text-sm text-[#163B32]/70">No majors selected</span>
+                      )}
+                      {form.facultyMajor.map((major) => (
+                        <span
+                          key={major}
+                          className="cm-pop inline-flex items-center gap-1.5 pl-3 pr-2 py-1 rounded-full bg-white border border-[#9EC898] text-sm text-[#163B32]"
+                        >
+                          {major}
+                          <button
+                            type="button"
+                            aria-label={`Remove ${major}`}
+                            onClick={() =>
+                              setField(
+                                'facultyMajor',
+                                form.facultyMajor.filter((m) => m !== major)
+                              )
+                            }
+                            className="text-[#163B32]/60 hover:text-red-700 text-lg leading-none"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
                 </Field>
+
                 <Field label="Recommended semester">
                   <select value={form.recommendedSemester} onChange={(e) => setField('recommendedSemester', e.target.value)} className={inputCls()}>
                     {SEMESTERS.map((s) => <option key={s} value={s}>Semester {s}</option>)}
                   </select>
                 </Field>
-                <Field label="Offering season">
-                  <select value={form.offeringSeason} onChange={(e) => setField('offeringSeason', e.target.value)} className={inputCls()}>
-                    {SEASONS.map((s) => <option key={s}>{s}</option>)}
-                  </select>
+
+                <Field label="Offering seasons" error={errors.offeringSeason}>
+                  <div className="rounded-lg border border-[#9EC898] bg-white px-3 py-2 space-y-2">
+                    {SEASONS.map((season) => (
+                      <label key={season} className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={form.offeringSeason.includes(season)}
+                          onChange={() => toggleSeason(season)}
+                          className="accent-[#236347]"
+                        />
+                        <span className="text-sm text-[#051F20]">{season}</span>
+                      </label>
+                    ))}
+                  </div>
                 </Field>
               </div>
 
@@ -495,7 +664,7 @@ export default function ManageCatalogPage() {
                 <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { onFile(e.target.files[0]); e.target.value = ''; }} />
                 <p className="font-semibold text-[#163B32]">{imp.fileName || 'Drop a CSV file here or click to browse'}</p>
                 <p className="text-sm text-[#163B32]/70 mt-1">Columns: courseCode, name, creditHours, courseType, facultyMajor, recommendedSemester, offeringSeason, prerequisites</p>
-                <p className="text-xs text-[#163B32]/70 mt-1">Separate several prerequisites with ; (for example CSEN 102;MATH 103)</p>
+                <p className="text-xs text-[#163B32]/70 mt-1">Use ; between multiple majors, seasons, or prerequisites. Example: MET;CS and Winter;Spring.</p>
               </label>
               <button onClick={downloadTemplate} className="text-sm font-semibold text-[#236347] underline hover:text-[#163B32]">Download a template</button>
 

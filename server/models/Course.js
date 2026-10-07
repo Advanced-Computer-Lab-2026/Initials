@@ -22,10 +22,19 @@ const courseSchema = new mongoose.Schema({
         required: true,
         enum: ['core', 'elective', 'huma'] 
     },
-    facultyMajor: {
-        type: String,
-        required: true
-    },
+   facultyMajor: {
+    type: [String],
+    required: true,
+    default: [],
+    validate: {
+        validator: (values) =>
+            Array.isArray(values) &&
+            values.length > 0,
+
+        message:
+            'At least one major/faculty is required.'
+    }
+},
     recommendedSemester: {
         type: Number,
         required: true,
@@ -37,10 +46,27 @@ const courseSchema = new mongoose.Schema({
         ref: 'Course' 
     }],
     offeringSeason: {
-    type: String,
-    enum: ['Winter', 'Spring', 'Summer'],
-    required: true
-},
+    type: [{
+        type: String,
+        enum: [
+            'Winter',
+            'Spring',
+            'Summer'
+        ]
+    }],
+
+    required: true,
+    default: [],
+
+    validate: {
+        validator: (values) =>
+            Array.isArray(values) &&
+            values.length > 0,
+
+        message:
+            'At least one offering season is required.'
+    }
+}
 }, { timestamps: true });
 
 const Course = mongoose.model('Course', courseSchema);

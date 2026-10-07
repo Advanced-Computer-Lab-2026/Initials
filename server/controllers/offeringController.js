@@ -1,0 +1,2667 @@
+import mongoose from 'mongoose';
+
+import Course from '../models/Course.js';
+import Term from '../models/Term.js';
+import CourseOffering from '../models/CourseOffering.js';
+import Slot, { DAYS, SLOT_TYPES } from '../models/Slot.js';
+
+// Add this after your teammate's User model is merged:
+// import User from '../models/User.js';
+
+
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+
+/* =========================================================
+   GENERAL HELPERS
+   ========================================================= */
+
+const clean = (value) => {
+    return String(value ?? '')
+        .trim()
+        .replace(/\s+/g, ' ');
+};
+
+
+const toMinutes = (time) => {
+    const [hours, minutes] = time
+        .split(':')
+        .map(Number);
+
+    return hours * 60 + minutes;
+};
+
+
+/* =========================================================
+   VALIDATE ELIGIBLE GROUPS
+   ========================================================= */
+
+const validateEligibleGroups = (groups) => {
+
+    if (
+        !Array.isArray(groups) ||
+        groups.length === 0
+    ) {
+        return {
+            valid: false,
+            message:
+                'At least one eligible major/semester group is required.'
+        };
+    }
+
+
+    const cleanedGroups = [];
+
+
+    for (const group of groups) {
+
+        const major =
+            clean(group?.major);
+
+        const semester =
+            Number(group?.semester);
+
+
+        if (!major) {
+            return {
+                valid: false,
+                message:
+                    'Each eligible group must have a major.'
+            };
+        }
+
+
+        if (
+            !Number.isInteger(semester) ||
+            semester < 1 ||
+            semester > 10
+        ) {
+            return {
+                valid: false,
+                message:
+                    'Semester must be between 1 and 10.'
+            };
+        }
+
+
+        const duplicate =
+            cleanedGroups.some(
+                (existing) =>
+                    existing.major.toLowerCase() ===
+                        major.toLowerCase() &&
+                    existing.semester ===
+                        semester
+            );
+
+
+        if (duplicate) {
+            return {
+                valid: false,
+                message:
+                    `${major} semester ${semester} was added more than once.`
+            };
+        }
+
+
+        cleanedGroups.push({
+            major,
+            semester
+        });
+    }
+
+
+    return {
+        valid: true,
+        groups: cleanedGroups
+    };
+};
+
+
+/* =========================================================
+   VALIDATE INSTRUCTOR IDS
+   ========================================================= */
+
+const validateInstructors = (instructors) => {
+
+    if (
+        !Array.isArray(instructors) ||
+        instructors.length === 0
+    ) {
+        return {
+            valid: false,
+            message:
+                'At least one instructor is required.'
+        };
+    }
+
+
+    const uniqueInstructors = [];
+
+
+    for (const instructorId of instructors) {
+
+        if (
+            !mongoose.isValidObjectId(
+                instructorId
+            )
+        ) {
+            return {
+                valid: false,
+                message:
+                    'One or more instructor ids are invalid.'
+            };
+        }
+
+
+        const id =
+            String(instructorId);
+
+
+        if (
+            !uniqueInstructors.includes(id)
+        ) {
+            uniqueInstructors.push(id);
+        }
+    }
+
+
+    return {
+        valid: true,
+        instructors:
+            uniqueInstructors
+    };
+};
+
+
+/* =========================================================
+   VALIDATE SLOT DATA
+   ========================================================= */
+
+const validateSlot = (body) => {
+
+    const type =
+        String(body.type ?? '')
+            .trim()
+            .toLowerCase();
+
+
+    const groupNumber =
+        Number(body.groupNumber);
+
+
+    const day =
+        DAYS.find(
+            (allowedDay) =>
+                allowedDay.toLowerCase() ===
+                String(body.day ?? '')
+                    .trim()
+                    .toLowerCase()
+        );
+
+
+    const startTime =
+        String(body.startTime ?? '')
+            .trim();
+
+
+    const endTime =
+        String(body.endTime ?? '')
+            .trim();
+
+
+    const room =
+        clean(body.room);
+
+
+    const capacity =
+        Number(body.capacity);
+
+
+    const instructor =
+        body.instructor || null;
+
+
+    /* -------------------------
+       Type
+       ------------------------- */
+
+    if (
+        !SLOT_TYPES.includes(type)
+    ) {
+        return {
+            valid: false,
+            message:
+                'Slot type must be lecture, tutorial or lab.'
+        };
+    }
+
+
+    /* -------------------------
+       Group number
+       ------------------------- */
+
+    if (
+        !Number.isInteger(groupNumber) ||
+        groupNumber < 1
+    ) {
+        return {
+            valid: false,
+            message:
+                'Group number must be a positive integer.'
+        };
+    }
+
+
+    /* -------------------------
+       Day
+       ------------------------- */
+
+    if (!day) {
+        return {
+            valid: false,
+            message:
+                `Day must be one of: ${DAYS.join(', ')}.`
+        };
+    }
+
+
+    /* -------------------------
+       Time format
+       ------------------------- */
+
+    if (
+        !TIME_RE.test(startTime) ||
+        !TIME_RE.test(endTime)
+    ) {
+        return {
+            valid: false,
+            message:
+                'Start and end time must use HH:MM format.'
+        };
+    }
+
+
+    /* -------------------------
+       End must be after start
+       ------------------------- */
+
+    if (
+        toMinutes(endTime) <=
+        toMinutes(startTime)
+    ) {
+        return {
+            valid: false,
+            message:
+                'End time must be after start time.'
+        };
+    }
+
+
+    /* -------------------------
+       Room
+       ------------------------- */
+
+    if (!room) {
+        return {
+            valid: false,
+            message:
+                'Room is required.'
+        };
+    }
+
+
+    /* -------------------------
+       Capacity
+       ------------------------- */
+
+    if (
+        !Number.isInteger(capacity) ||
+        capacity < 1
+    ) {
+        return {
+            valid: false,
+            message:
+                'Capacity must be a positive integer.'
+        };
+    }
+
+
+    /* -------------------------
+       Instructor
+       ------------------------- */
+
+    if (
+        instructor &&
+        !mongoose.isValidObjectId(
+            instructor
+        )
+    ) {
+        return {
+            valid: false,
+            message:
+                'Instructor id is invalid.'
+        };
+    }
+
+
+    return {
+        valid: true,
+
+        slot: {
+            type,
+            groupNumber,
+            day,
+            startTime,
+            endTime,
+            room,
+            capacity,
+            instructor
+        }
+    };
+};
+
+
+/* =========================================================
+   CHECK SLOT INSTRUCTOR BELONGS TO OFFERING
+   ========================================================= */
+
+const instructorBelongsToOffering = (
+    offering,
+    instructorId
+) => {
+
+    /*
+     Instructor inside a Slot is optional.
+    */
+
+    if (!instructorId) {
+        return true;
+    }
+
+
+    return offering.instructors.some(
+        (id) =>
+            String(id) ===
+            String(instructorId)
+    );
+};
+
+
+/* =========================================================
+   FIND ROOM OR INSTRUCTOR CONFLICT
+   ========================================================= */
+
+const findConflict = async (
+    offering,
+    slotData,
+    excludeSlotId = null
+) => {
+
+    /*
+     Only offerings in the SAME TERM
+     can conflict with each other.
+    */
+
+    const offeringsInTerm =
+        await CourseOffering
+            .find({
+                term:
+                    offering.term
+            })
+            .select('slots');
+
+
+    /*
+     Collect all slot IDs from all offerings
+     in this term.
+    */
+
+    const slotIds =
+        offeringsInTerm.flatMap(
+            (item) =>
+                item.slots
+        );
+
+
+    /*
+     Only slots on the same day
+     can overlap.
+    */
+
+    const existingSlots =
+        await Slot.find({
+            _id: {
+                $in:
+                    slotIds
+            },
+
+            day:
+                slotData.day
+        });
+
+
+    const newStart =
+        toMinutes(
+            slotData.startTime
+        );
+
+    const newEnd =
+        toMinutes(
+            slotData.endTime
+        );
+
+
+    for (
+        const existing
+        of existingSlots
+    ) {
+
+        /*
+         When updating a slot,
+         do not compare it with itself.
+        */
+
+        if (
+            excludeSlotId &&
+            String(existing._id) ===
+                String(excludeSlotId)
+        ) {
+            continue;
+        }
+
+
+        const existingStart =
+            toMinutes(
+                existing.startTime
+            );
+
+        const existingEnd =
+            toMinutes(
+                existing.endTime
+            );
+
+
+        /*
+         Check time overlap.
+        */
+
+        const overlaps =
+            newStart < existingEnd &&
+            existingStart < newEnd;
+
+
+        if (!overlaps) {
+            continue;
+        }
+
+
+        /* -------------------------
+           Room conflict
+           ------------------------- */
+
+        if (
+            existing.room.toLowerCase() ===
+            slotData.room.toLowerCase()
+        ) {
+            return (
+                `Room ${slotData.room} is already occupied ` +
+                'during this time.'
+            );
+        }
+
+
+        /* -------------------------
+           Instructor conflict
+           ------------------------- */
+
+        if (
+            slotData.instructor &&
+            existing.instructor &&
+            String(
+                slotData.instructor
+            ) ===
+            String(
+                existing.instructor
+            )
+        ) {
+            return (
+                'The instructor already has another ' +
+                'slot during this time.'
+            );
+        }
+    }
+
+
+    return null;
+};
+
+
+/* =========================================================
+   REQ 22
+   CREATE COURSE OFFERING
+   ========================================================= */
+
+export const createOffering = async (
+    req,
+    res
+) => {
+
+    try {
+
+        const {
+            course: courseId,
+            term: termId,
+            instructors,
+            eligibleGroups
+        } = req.body;
+
+
+        /* =====================================================
+           VALIDATE COURSE
+           ===================================================== */
+
+        if (
+            !mongoose.isValidObjectId(
+                courseId
+            )
+        ) {
+            return res.status(400).json({
+                message:
+                    'Invalid course id.'
+            });
+        }
+
+
+        const course =
+            await Course.findById(
+                courseId
+            );
+
+
+        if (!course) {
+            return res.status(404).json({
+                message:
+                    'Course not found.'
+            });
+        }
+
+
+        /* =====================================================
+           VALIDATE TERM
+           ===================================================== */
+
+        if (
+            !mongoose.isValidObjectId(
+                termId
+            )
+        ) {
+            return res.status(400).json({
+                message:
+                    'Invalid academic term id.'
+            });
+        }
+
+
+        const term =
+            await Term.findById(
+                termId
+            );
+
+
+        if (!term) {
+            return res.status(404).json({
+                message:
+                    'Academic term not found.'
+            });
+        }
+
+
+        /* =====================================================
+           VALIDATE OFFERING SEASON
+           ===================================================== */
+
+        if (course.offeringSeason) {
+
+            const seasonAllowed =
+                Array.isArray(
+                    course.offeringSeason
+                )
+                    ? course.offeringSeason.includes(
+                        term.season
+                    )
+                    : course.offeringSeason ===
+                        term.season;
+
+
+            if (!seasonAllowed) {
+                return res.status(400).json({
+                    message:
+                        `${course.courseCode} is not offered in ${term.season}.`
+                });
+            }
+        }
+
+
+        /* =====================================================
+           PREVENT DUPLICATE OFFERING
+           ===================================================== */
+
+        const existingOffering =
+            await CourseOffering.findOne({
+                course:
+                    courseId,
+
+                term:
+                    termId
+            });
+
+
+        if (existingOffering) {
+            return res.status(400).json({
+                message:
+                    'This course already has an offering in this academic term.'
+            });
+        }
+
+
+        /* =====================================================
+           VALIDATE INSTRUCTORS
+           ===================================================== */
+
+        const instructorValidation =
+            validateInstructors(
+                instructors
+            );
+
+
+        if (
+            !instructorValidation.valid
+        ) {
+            return res.status(400).json({
+                message:
+                    instructorValidation.message
+            });
+        }
+
+
+        /*
+         AFTER USER.JS IS MERGED:
+
+         const existingInstructors =
+             await User.find({
+                 _id: {
+                     $in:
+                         instructorValidation.instructors
+                 }
+             });
+
+         if (
+             existingInstructors.length !==
+             instructorValidation.instructors.length
+         ) {
+             return res.status(404).json({
+                 message:
+                     'One or more instructors do not exist.'
+             });
+         }
+
+         You can also check instructor role here.
+        */
+
+
+        /* =====================================================
+           VALIDATE ELIGIBLE GROUPS
+           ===================================================== */
+
+        const groupValidation =
+            validateEligibleGroups(
+                eligibleGroups
+            );
+
+
+        if (!groupValidation.valid) {
+            return res.status(400).json({
+                message:
+                    groupValidation.message
+            });
+        }
+
+
+        /* =====================================================
+           CREATE OFFERING
+           ===================================================== */
+
+        const offering =
+            await CourseOffering.create({
+
+                course:
+                    courseId,
+
+                term:
+                    termId,
+
+                instructors:
+                    instructorValidation.instructors,
+
+                eligibleGroups:
+                    groupValidation.groups,
+
+                slots:
+                    [],
+
+                /*
+                 Requirement 27:
+                 New offerings start unpublished.
+                */
+
+                isPublished:
+                    false
+            });
+
+
+        const result =
+            await CourseOffering
+                .findById(
+                    offering._id
+                )
+                .populate('course')
+                .populate('term')
+                .populate('instructors')
+                .populate('slots');
+
+
+        return res
+            .status(201)
+            .json(result);
+
+
+    } catch (error) {
+
+        console.error(error);
+
+
+        return res.status(500).json({
+            message:
+                'Server error while creating course offering.',
+
+            error:
+                error.message
+        });
+    }
+};
+
+
+/* =========================================================
+   REQ 22
+   CREATE SLOT
+   ========================================================= */
+
+export const createSlot = async (
+    req,
+    res
+) => {
+
+    try {
+
+        const { id } =
+            req.params;
+
+
+        /* =====================================================
+           VALIDATE OFFERING
+           ===================================================== */
+
+        if (
+            !mongoose.isValidObjectId(id)
+        ) {
+            return res.status(400).json({
+                message:
+                    'Invalid course offering id.'
+            });
+        }
+
+
+        const offering =
+            await CourseOffering.findById(
+                id
+            );
+
+
+        if (!offering) {
+            return res.status(404).json({
+                message:
+                    'Course offering not found.'
+            });
+        }
+
+
+        /* =====================================================
+           VALIDATE SLOT DATA
+           ===================================================== */
+
+        const validation =
+            validateSlot(
+                req.body
+            );
+
+
+        if (!validation.valid) {
+            return res.status(400).json({
+                message:
+                    validation.message
+            });
+        }
+
+
+        const slotData =
+            validation.slot;
+
+
+        /* =====================================================
+           VALIDATE SLOT INSTRUCTOR
+           ===================================================== */
+
+        if (
+            !instructorBelongsToOffering(
+                offering,
+                slotData.instructor
+            )
+        ) {
+            return res.status(400).json({
+                message:
+                    'The slot instructor must be one of the instructors assigned to this course offering.'
+            });
+        }
+
+
+        /*
+         AFTER USER.JS IS MERGED:
+
+         if (slotData.instructor) {
+
+             const instructor =
+                 await User.findById(
+                     slotData.instructor
+                 );
+
+             if (!instructor) {
+                 return res.status(404).json({
+                     message:
+                         'Instructor not found.'
+                 });
+             }
+         }
+        */
+
+
+        /* =====================================================
+           PREVENT DUPLICATE GROUP
+           ===================================================== */
+
+        const duplicate =
+            await Slot.findOne({
+
+                _id: {
+                    $in:
+                        offering.slots
+                },
+
+                type:
+                    slotData.type,
+
+                groupNumber:
+                    slotData.groupNumber
+            });
+
+
+        if (duplicate) {
+            return res.status(400).json({
+                message:
+                    `${slotData.type} group ${slotData.groupNumber} already exists in this offering.`
+            });
+        }
+
+
+        /* =====================================================
+           CHECK CONFLICT
+           ===================================================== */
+
+        const conflict =
+            await findConflict(
+                offering,
+                slotData
+            );
+
+
+        if (conflict) {
+            return res.status(400).json({
+                message:
+                    conflict
+            });
+        }
+
+
+        /* =====================================================
+           CREATE SLOT
+           ===================================================== */
+
+        const slot =
+            await Slot.create({
+
+                ...slotData,
+
+                assignedCount:
+                    0
+            });
+
+
+        /*
+         Add Slot reference into CourseOffering.
+        */
+
+        offering.slots.push(
+            slot._id
+        );
+
+
+        await offering.save();
+
+
+        const result =
+            await Slot
+                .findById(
+                    slot._id
+                )
+                .populate(
+                    'instructor'
+                );
+
+
+        return res
+            .status(201)
+            .json(result);
+
+
+    } catch (error) {
+
+        console.error(error);
+
+
+        return res.status(500).json({
+            message:
+                'Server error while creating slot.',
+
+            error:
+                error.message
+        });
+    }
+};
+
+
+/* =========================================================
+   REQ 23
+   VIEW OFFERINGS FOR A TERM
+   ========================================================= */
+
+export const listOfferings = async (
+    req,
+    res
+) => {
+
+    try {
+
+        const filter = {};
+
+
+        /*
+         Example:
+
+         GET /api/offerings?term=TERM_ID
+        */
+
+        if (req.query.term) {
+
+            if (
+                !mongoose.isValidObjectId(
+                    req.query.term
+                )
+            ) {
+                return res.status(400).json({
+                    message:
+                        'Invalid academic term id.'
+                });
+            }
+
+
+            const term =
+                await Term.findById(
+                    req.query.term
+                );
+
+
+            if (!term) {
+                return res.status(404).json({
+                    message:
+                        'Academic term not found.'
+                });
+            }
+
+
+            filter.term =
+                req.query.term;
+        }
+
+
+        const offerings =
+            await CourseOffering
+                .find(filter)
+
+                .populate(
+                    'course'
+                )
+
+                .populate(
+                    'term'
+                )
+
+                .populate(
+                    'instructors'
+                )
+
+                .populate({
+                    path:
+                        'slots',
+
+                    populate: {
+                        path:
+                            'instructor'
+                    }
+                })
+
+                .sort({
+                    createdAt:
+                        -1
+                });
+
+
+        return res
+            .status(200)
+            .json(
+                offerings
+            );
+
+
+    } catch (error) {
+
+        console.error(error);
+
+
+        return res.status(500).json({
+            message:
+                'Server error while retrieving course offerings.',
+
+            error:
+                error.message
+        });
+    }
+};
+
+
+/* =========================================================
+   REQ 23
+   VIEW ONE OFFERING
+   ========================================================= */
+
+export const getOffering = async (
+    req,
+    res
+) => {
+
+    try {
+
+        const { id } =
+            req.params;
+
+
+        /* =====================================================
+           VALIDATE OFFERING
+           ===================================================== */
+
+        if (
+            !mongoose.isValidObjectId(id)
+        ) {
+            return res.status(400).json({
+                message:
+                    'Invalid course offering id.'
+            });
+        }
+
+
+        const offering =
+            await CourseOffering
+                .findById(id)
+
+                .populate(
+                    'course'
+                )
+
+                .populate(
+                    'term'
+                )
+
+                .populate(
+                    'instructors'
+                )
+
+                .populate({
+                    path:
+                        'slots',
+
+                    populate: {
+                        path:
+                            'instructor'
+                    }
+                });
+
+
+        if (!offering) {
+            return res.status(404).json({
+                message:
+                    'Course offering not found.'
+            });
+        }
+
+
+        return res
+            .status(200)
+            .json(
+                offering
+            );
+
+
+    } catch (error) {
+
+        console.error(error);
+
+
+        return res.status(500).json({
+            message:
+                'Server error while retrieving course offering.',
+
+            error:
+                error.message
+        });
+    }
+};
+
+
+/* =========================================================
+   REQ 24
+   DUPLICATE OFFERINGS FROM PREVIOUS TERM
+   ========================================================= */
+
+export const duplicateOfferings = async (
+    req,
+    res
+) => {
+
+    try {
+
+        const {
+            sourceTermId,
+            targetTermId
+        } = req.body;
+
+
+        /* =====================================================
+           VALIDATE SOURCE TERM
+           ===================================================== */
+
+        if (
+            !mongoose.isValidObjectId(
+                sourceTermId
+            )
+        ) {
+            return res.status(400).json({
+                message:
+                    'Invalid source academic term id.'
+            });
+        }
+
+
+        const sourceTerm =
+            await Term.findById(
+                sourceTermId
+            );
+
+
+        if (!sourceTerm) {
+            return res.status(404).json({
+                message:
+                    'Source academic term not found.'
+            });
+        }
+
+
+        /* =====================================================
+           VALIDATE TARGET TERM
+           ===================================================== */
+
+        if (
+            !mongoose.isValidObjectId(
+                targetTermId
+            )
+        ) {
+            return res.status(400).json({
+                message:
+                    'Invalid target academic term id.'
+            });
+        }
+
+
+        const targetTerm =
+            await Term.findById(
+                targetTermId
+            );
+
+
+        if (!targetTerm) {
+            return res.status(404).json({
+                message:
+                    'Target academic term not found.'
+            });
+        }
+
+
+        /* =====================================================
+           SOURCE AND TARGET CANNOT BE SAME
+           ===================================================== */
+
+        if (
+            String(sourceTerm._id) ===
+            String(targetTerm._id)
+        ) {
+            return res.status(400).json({
+                message:
+                    'Source and target academic terms cannot be the same.'
+            });
+        }
+
+
+        /* =====================================================
+           WINTER / SPRING / SUMMER ONLY
+           ===================================================== */
+
+        const allowedSeasons = [
+            'Winter',
+            'Spring',
+            'Summer'
+        ];
+
+
+        if (
+            !allowedSeasons.includes(
+                sourceTerm.season
+            )
+        ) {
+            return res.status(400).json({
+                message:
+                    'The source term must be Winter, Spring or Summer.'
+            });
+        }
+
+
+        if (
+            !allowedSeasons.includes(
+                targetTerm.season
+            )
+        ) {
+            return res.status(400).json({
+                message:
+                    'The target term must be Winter, Spring or Summer.'
+            });
+        }
+
+
+        /* =====================================================
+           GET SOURCE OFFERINGS
+           ===================================================== */
+
+        const sourceOfferings =
+            await CourseOffering.find({
+                term:
+                    sourceTerm._id
+            });
+
+
+        if (
+            sourceOfferings.length === 0
+        ) {
+            return res.status(404).json({
+                message:
+                    'The source academic term has no course offerings.'
+            });
+        }
+
+
+        const copied = [];
+        const skipped = [];
+        const conflicts = [];
+
+
+        /* =====================================================
+           COPY EACH OFFERING
+           ===================================================== */
+
+        for (
+            const sourceOffering
+            of sourceOfferings
+        ) {
+
+            /* -------------------------------------------------
+               CHECK COURSE EXISTS
+               ------------------------------------------------- */
+
+            if (
+                !mongoose.isValidObjectId(
+                    sourceOffering.course
+                )
+            ) {
+
+                skipped.push({
+                    course:
+                        sourceOffering.course,
+
+                    reason:
+                        'Invalid course reference.'
+                });
+
+                continue;
+            }
+
+
+            const course =
+                await Course.findById(
+                    sourceOffering.course
+                );
+
+
+            if (!course) {
+
+                skipped.push({
+                    course:
+                        sourceOffering.course,
+
+                    reason:
+                        'Course no longer exists in the catalogue.'
+                });
+
+                continue;
+            }
+
+
+            /* -------------------------------------------------
+               SKIP IF ALREADY IN TARGET TERM
+               ------------------------------------------------- */
+
+            const alreadyExists =
+                await CourseOffering.findOne({
+
+                    course:
+                        sourceOffering.course,
+
+                    term:
+                        targetTerm._id
+                });
+
+
+            if (alreadyExists) {
+
+                skipped.push({
+                    course:
+                        course.courseCode,
+
+                    reason:
+                        'Course offering already exists in target term.'
+                });
+
+                continue;
+            }
+
+
+            /* -------------------------------------------------
+               CREATE UNPUBLISHED COPY
+               ------------------------------------------------- */
+
+            const newOffering =
+                await CourseOffering.create({
+
+                    course:
+                        sourceOffering.course,
+
+                    term:
+                        targetTerm._id,
+
+                    instructors:
+                        sourceOffering.instructors,
+
+                    eligibleGroups:
+                        sourceOffering.eligibleGroups,
+
+                    slots:
+                        [],
+
+                    /*
+                     Requirement 24:
+                     copied offerings must be
+                     unpublished drafts.
+                    */
+
+                    isPublished:
+                        false
+                });
+
+
+            /* -------------------------------------------------
+               GET SOURCE SLOTS
+               ------------------------------------------------- */
+
+            const sourceSlots =
+                await Slot.find({
+
+                    _id: {
+                        $in:
+                            sourceOffering.slots
+                    }
+                });
+
+
+            /* -------------------------------------------------
+               COPY SLOTS
+               ------------------------------------------------- */
+
+            for (
+                const sourceSlot
+                of sourceSlots
+            ) {
+
+                const slotData = {
+
+                    type:
+                        sourceSlot.type,
+
+                    groupNumber:
+                        sourceSlot.groupNumber,
+
+                    day:
+                        sourceSlot.day,
+
+                    startTime:
+                        sourceSlot.startTime,
+
+                    endTime:
+                        sourceSlot.endTime,
+
+                    room:
+                        sourceSlot.room,
+
+                    capacity:
+                        sourceSlot.capacity,
+
+                    instructor:
+                        sourceSlot.instructor
+                };
+
+
+                /*
+                 Requirement 24:
+                 Flag room/instructor conflicts.
+                */
+
+                const conflict =
+                    await findConflict(
+                        newOffering,
+                        slotData
+                    );
+
+
+                if (conflict) {
+
+                    conflicts.push({
+
+                        course:
+                            course.courseCode,
+
+                        type:
+                            sourceSlot.type,
+
+                        groupNumber:
+                            sourceSlot.groupNumber,
+
+                        conflict
+                    });
+                }
+
+
+                /*
+                 assignedCount is RESET to zero.
+                */
+
+                const copiedSlot =
+                    await Slot.create({
+
+                        ...slotData,
+
+                        assignedCount:
+                            0
+                    });
+
+
+                newOffering.slots.push(
+                    copiedSlot._id
+                );
+            }
+
+
+            await newOffering.save();
+
+
+            copied.push({
+
+                course:
+                    course.courseCode,
+
+                offeringId:
+                    newOffering._id
+            });
+        }
+
+
+        return res.status(201).json({
+
+            message:
+                'Course offering duplication completed.',
+
+            copiedCount:
+                copied.length,
+
+            skippedCount:
+                skipped.length,
+
+            conflictCount:
+                conflicts.length,
+
+            copied,
+
+            skipped,
+
+            conflicts
+        });
+
+
+    } catch (error) {
+
+        console.error(error);
+
+
+        return res.status(500).json({
+
+            message:
+                'Server error while duplicating course offerings.',
+
+            error:
+                error.message
+        });
+    }
+};
+
+
+/* =========================================================
+   REQ 25
+   UPDATE COURSE OFFERING
+   ========================================================= */
+
+export const updateOffering = async (
+    req,
+    res
+) => {
+
+    try {
+
+        const { id } =
+            req.params;
+
+
+        /* =====================================================
+           VALIDATE OFFERING
+           ===================================================== */
+
+        if (
+            !mongoose.isValidObjectId(id)
+        ) {
+            return res.status(400).json({
+                message:
+                    'Invalid course offering id.'
+            });
+        }
+
+
+        const offering =
+            await CourseOffering.findById(
+                id
+            );
+
+
+        if (!offering) {
+            return res.status(404).json({
+                message:
+                    'Course offering not found.'
+            });
+        }
+
+
+        /* =====================================================
+           UPDATE INSTRUCTORS
+           ===================================================== */
+
+        if (
+            req.body.instructors !==
+            undefined
+        ) {
+
+            const validation =
+                validateInstructors(
+                    req.body.instructors
+                );
+
+
+            if (!validation.valid) {
+                return res.status(400).json({
+                    message:
+                        validation.message
+                });
+            }
+
+
+            /*
+             AFTER USER.JS IS MERGED:
+
+             const users =
+                 await User.find({
+                     _id: {
+                         $in:
+                             validation.instructors
+                     }
+                 });
+
+             if (
+                 users.length !==
+                 validation.instructors.length
+             ) {
+                 return res.status(404).json({
+                     message:
+                         'One or more instructors do not exist.'
+                 });
+             }
+            */
+
+
+            /*
+             Instructor cannot be removed if
+             still assigned to one of the slots.
+            */
+
+            const slots =
+                await Slot.find({
+
+                    _id: {
+                        $in:
+                            offering.slots
+                    },
+
+                    instructor: {
+                        $ne:
+                            null
+                    }
+                });
+
+
+            for (
+                const slot
+                of slots
+            ) {
+
+                const stillExists =
+                    validation.instructors.some(
+                        (instructorId) =>
+                            String(
+                                instructorId
+                            ) ===
+                            String(
+                                slot.instructor
+                            )
+                    );
+
+
+                if (!stillExists) {
+                    return res.status(400).json({
+                        message:
+                            'An instructor cannot be removed while still assigned to a slot.'
+                    });
+                }
+            }
+
+
+            offering.instructors =
+                validation.instructors;
+        }
+
+
+        /* =====================================================
+           UPDATE ELIGIBLE GROUPS
+           ===================================================== */
+
+        if (
+            req.body.eligibleGroups !==
+            undefined
+        ) {
+
+            const validation =
+                validateEligibleGroups(
+                    req.body.eligibleGroups
+                );
+
+
+            if (!validation.valid) {
+                return res.status(400).json({
+                    message:
+                        validation.message
+                });
+            }
+
+
+            offering.eligibleGroups =
+                validation.groups;
+        }
+
+
+        await offering.save();
+
+
+        const result =
+            await CourseOffering
+                .findById(id)
+
+                .populate(
+                    'course'
+                )
+
+                .populate(
+                    'term'
+                )
+
+                .populate(
+                    'instructors'
+                )
+
+                .populate({
+                    path:
+                        'slots',
+
+                    populate: {
+                        path:
+                            'instructor'
+                    }
+                });
+
+
+        return res
+            .status(200)
+            .json(result);
+
+
+    } catch (error) {
+
+        console.error(error);
+
+
+        return res.status(500).json({
+
+            message:
+                'Server error while updating course offering.',
+
+            error:
+                error.message
+        });
+    }
+};
+
+
+/* =========================================================
+   REQ 25
+   UPDATE SLOT
+   ========================================================= */
+
+export const updateSlot = async (
+    req,
+    res
+) => {
+
+    try {
+
+        const {
+            id,
+            slotId
+        } = req.params;
+
+
+        /* =====================================================
+           VALIDATE OFFERING
+           ===================================================== */
+
+        if (
+            !mongoose.isValidObjectId(id)
+        ) {
+            return res.status(400).json({
+                message:
+                    'Invalid course offering id.'
+            });
+        }
+
+
+        const offering =
+            await CourseOffering.findById(
+                id
+            );
+
+
+        if (!offering) {
+            return res.status(404).json({
+                message:
+                    'Course offering not found.'
+            });
+        }
+
+
+        /* =====================================================
+           VALIDATE SLOT
+           ===================================================== */
+
+        if (
+            !mongoose.isValidObjectId(
+                slotId
+            )
+        ) {
+            return res.status(400).json({
+                message:
+                    'Invalid slot id.'
+            });
+        }
+
+
+        const slot =
+            await Slot.findById(
+                slotId
+            );
+
+
+        if (!slot) {
+            return res.status(404).json({
+                message:
+                    'Slot not found.'
+            });
+        }
+
+
+        /* =====================================================
+           SLOT MUST BELONG TO OFFERING
+           ===================================================== */
+
+        const belongsToOffering =
+            offering.slots.some(
+                (currentSlotId) =>
+                    String(
+                        currentSlotId
+                    ) ===
+                    String(
+                        slot._id
+                    )
+            );
+
+
+        if (!belongsToOffering) {
+            return res.status(400).json({
+                message:
+                    'This slot does not belong to this course offering.'
+            });
+        }
+
+
+        /* =====================================================
+           MERGE OLD + NEW DATA
+           ===================================================== */
+
+        const updatedData = {
+
+            ...slot.toObject(),
+
+            ...req.body,
+
+            /*
+             Keep these fixed.
+            */
+
+            type:
+                slot.type,
+
+            groupNumber:
+                slot.groupNumber
+        };
+
+
+        const validation =
+            validateSlot(
+                updatedData
+            );
+
+
+        if (!validation.valid) {
+            return res.status(400).json({
+                message:
+                    validation.message
+            });
+        }
+
+
+        const newSlot =
+            validation.slot;
+
+
+        /* =====================================================
+           REQUIREMENT 25:
+           CAPACITY >= ASSIGNED COUNT
+           ===================================================== */
+
+        if (
+            newSlot.capacity <
+            slot.assignedCount
+        ) {
+            return res.status(400).json({
+                message:
+                    `Capacity cannot be lower than the current assigned-student count of ${slot.assignedCount}.`
+            });
+        }
+
+
+        /* =====================================================
+           INSTRUCTOR MUST BELONG TO OFFERING
+           ===================================================== */
+
+        if (
+            !instructorBelongsToOffering(
+                offering,
+                newSlot.instructor
+            )
+        ) {
+            return res.status(400).json({
+                message:
+                    'The slot instructor must be one of the instructors assigned to this course offering.'
+            });
+        }
+
+
+        /* =====================================================
+           CHECK CONFLICT
+           ===================================================== */
+
+        const conflict =
+            await findConflict(
+                offering,
+                newSlot,
+                slot._id
+            );
+
+
+        if (conflict) {
+            return res.status(400).json({
+                message:
+                    conflict
+            });
+        }
+
+
+        /* =====================================================
+           SAVE CHANGES
+           ===================================================== */
+
+        slot.day =
+            newSlot.day;
+
+        slot.startTime =
+            newSlot.startTime;
+
+        slot.endTime =
+            newSlot.endTime;
+
+        slot.room =
+            newSlot.room;
+
+        slot.capacity =
+            newSlot.capacity;
+
+        slot.instructor =
+            newSlot.instructor;
+
+
+        await slot.save();
+
+
+        const result =
+            await Slot
+                .findById(
+                    slot._id
+                )
+                .populate(
+                    'instructor'
+                );
+
+
+        return res
+            .status(200)
+            .json(result);
+
+
+    } catch (error) {
+
+        console.error(error);
+
+
+        return res.status(500).json({
+
+            message:
+                'Server error while updating slot.',
+
+            error:
+                error.message
+        });
+    }
+};
+
+
+/* =========================================================
+   REQ 26
+   DELETE SLOT
+   ========================================================= */
+
+export const deleteSlot = async (
+    req,
+    res
+) => {
+
+    try {
+
+        const {
+            id,
+            slotId
+        } = req.params;
+
+
+        /* =====================================================
+           VALIDATE OFFERING
+           ===================================================== */
+
+        if (
+            !mongoose.isValidObjectId(id)
+        ) {
+            return res.status(400).json({
+                message:
+                    'Invalid course offering id.'
+            });
+        }
+
+
+        const offering =
+            await CourseOffering.findById(
+                id
+            );
+
+
+        if (!offering) {
+            return res.status(404).json({
+                message:
+                    'Course offering not found.'
+            });
+        }
+
+
+        /* =====================================================
+           VALIDATE SLOT
+           ===================================================== */
+
+        if (
+            !mongoose.isValidObjectId(
+                slotId
+            )
+        ) {
+            return res.status(400).json({
+                message:
+                    'Invalid slot id.'
+            });
+        }
+
+
+        const slot =
+            await Slot.findById(
+                slotId
+            );
+
+
+        if (!slot) {
+            return res.status(404).json({
+                message:
+                    'Slot not found.'
+            });
+        }
+
+
+        /* =====================================================
+           CHECK OWNERSHIP
+           ===================================================== */
+
+        const belongsToOffering =
+            offering.slots.some(
+                (currentSlotId) =>
+                    String(
+                        currentSlotId
+                    ) ===
+                    String(
+                        slot._id
+                    )
+            );
+
+
+        if (!belongsToOffering) {
+            return res.status(400).json({
+                message:
+                    'This slot does not belong to this course offering.'
+            });
+        }
+
+
+        /* =====================================================
+           REQUIREMENT 26:
+           ASSIGNED STUDENTS BLOCK DELETION
+           ===================================================== */
+
+        if (
+            slot.assignedCount > 0
+        ) {
+            return res.status(400).json({
+                message:
+                    `This slot has ${slot.assignedCount} assigned students. Move or remove them first.`
+            });
+        }
+
+
+        /*
+         Avoid leaving a published offering
+         with zero slots.
+        */
+
+        if (
+            offering.isPublished &&
+            offering.slots.length === 1
+        ) {
+            return res.status(400).json({
+                message:
+                    'Unpublish the course offering before deleting its last slot.'
+            });
+        }
+
+
+        /* =====================================================
+           REMOVE SLOT FROM OFFERING
+           ===================================================== */
+
+        offering.slots.pull(
+            slot._id
+        );
+
+
+        await offering.save();
+
+
+        /* =====================================================
+           DELETE SLOT
+           ===================================================== */
+
+        await slot.deleteOne();
+
+
+        return res.status(200).json({
+            message:
+                'Slot deleted successfully.'
+        });
+
+
+    } catch (error) {
+
+        console.error(error);
+
+
+        return res.status(500).json({
+
+            message:
+                'Server error while deleting slot.',
+
+            error:
+                error.message
+        });
+    }
+};
+
+
+/* =========================================================
+   REQ 26
+   DELETE COURSE OFFERING
+   ========================================================= */
+
+export const deleteOffering = async (
+    req,
+    res
+) => {
+
+    try {
+
+        const { id } =
+            req.params;
+
+
+        /* =====================================================
+           VALIDATE OFFERING
+           ===================================================== */
+
+        if (
+            !mongoose.isValidObjectId(id)
+        ) {
+            return res.status(400).json({
+                message:
+                    'Invalid course offering id.'
+            });
+        }
+
+
+        const offering =
+            await CourseOffering.findById(
+                id
+            );
+
+
+        if (!offering) {
+            return res.status(404).json({
+                message:
+                    'Course offering not found.'
+            });
+        }
+
+
+        /* =====================================================
+           GET ALL OFFERING SLOTS
+           ===================================================== */
+
+        const slots =
+            await Slot.find({
+
+                _id: {
+                    $in:
+                        offering.slots
+                }
+            });
+
+
+        /* =====================================================
+           REQUIREMENT 26:
+           CHECK ASSIGNED STUDENTS
+           ===================================================== */
+
+        const assignedStudents =
+            slots.reduce(
+                (total, slot) =>
+                    total +
+                    slot.assignedCount,
+                0
+            );
+
+
+        if (
+            assignedStudents > 0
+        ) {
+            return res.status(400).json({
+                message:
+                    'This course offering cannot be deleted because students are assigned to its slots.'
+            });
+        }
+
+
+        /* =====================================================
+           DELETE ALL SLOT DOCUMENTS
+           ===================================================== */
+
+        await Slot.deleteMany({
+
+            _id: {
+                $in:
+                    offering.slots
+            }
+        });
+
+
+        /* =====================================================
+           DELETE OFFERING
+           ===================================================== */
+
+        await offering.deleteOne();
+
+
+        return res.status(200).json({
+            message:
+                'Course offering and all its slots deleted successfully.'
+        });
+
+
+    } catch (error) {
+
+        console.error(error);
+
+
+        return res.status(500).json({
+
+            message:
+                'Server error while deleting course offering.',
+
+            error:
+                error.message
+        });
+    }
+};
+
+
+/* =========================================================
+   REQ 27
+   PUBLISH / UNPUBLISH OFFERINGS
+   ========================================================= */
+
+export const setPublication = async (
+    req,
+    res
+) => {
+
+    try {
+
+        const {
+            offeringIds,
+            isPublished
+        } = req.body;
+
+
+        /* =====================================================
+           VALIDATE OFFERING IDS ARRAY
+           ===================================================== */
+
+        if (
+            !Array.isArray(
+                offeringIds
+            ) ||
+            offeringIds.length === 0
+        ) {
+            return res.status(400).json({
+                message:
+                    'At least one course offering id is required.'
+            });
+        }
+
+
+        /* =====================================================
+           VALIDATE BOOLEAN
+           ===================================================== */
+
+        if (
+            typeof isPublished !==
+            'boolean'
+        ) {
+            return res.status(400).json({
+                message:
+                    'isPublished must be true or false.'
+            });
+        }
+
+
+        /* =====================================================
+           REMOVE DUPLICATE IDS
+           ===================================================== */
+
+        const uniqueIds =
+            [
+                ...new Set(
+                    offeringIds.map(
+                        String
+                    )
+                )
+            ];
+
+
+        /* =====================================================
+           VALIDATE EACH ID DIRECTLY HERE
+           ===================================================== */
+
+        for (
+            const id
+            of uniqueIds
+        ) {
+
+            if (
+                !mongoose.isValidObjectId(
+                    id
+                )
+            ) {
+                return res.status(400).json({
+                    message:
+                        `Invalid course offering id: ${id}`
+                });
+            }
+        }
+
+
+        /* =====================================================
+           CHECK ALL OFFERINGS EXIST
+           ===================================================== */
+
+        const offerings =
+            await CourseOffering.find({
+
+                _id: {
+                    $in:
+                        uniqueIds
+                }
+            });
+
+
+        if (
+            offerings.length !==
+            uniqueIds.length
+        ) {
+            return res.status(404).json({
+                message:
+                    'One or more course offerings were not found.'
+            });
+        }
+
+
+        /* =====================================================
+           VALIDATE EACH OFFERING BEFORE CHANGING ANYTHING
+           ===================================================== */
+
+        for (
+            const offering
+            of offerings
+        ) {
+
+            /* -------------------------------------------------
+               PUBLISH
+               ------------------------------------------------- */
+
+            if (isPublished) {
+
+                if (
+                    offering.instructors.length ===
+                    0
+                ) {
+                    return res.status(400).json({
+                        message:
+                            'A course offering cannot be published without instructors.'
+                    });
+                }
+
+
+                if (
+                    offering.eligibleGroups.length ===
+                    0
+                ) {
+                    return res.status(400).json({
+                        message:
+                            'A course offering cannot be published without eligible groups.'
+                    });
+                }
+
+
+                if (
+                    offering.slots.length ===
+                    0
+                ) {
+                    return res.status(400).json({
+                        message:
+                            'A course offering cannot be published without slots.'
+                    });
+                }
+            }
+
+
+            /* -------------------------------------------------
+               UNPUBLISH
+               ------------------------------------------------- */
+
+            else {
+
+                const slots =
+                    await Slot.find({
+
+                        _id: {
+                            $in:
+                                offering.slots
+                        }
+                    });
+
+
+                const assignedStudents =
+                    slots.reduce(
+                        (total, slot) =>
+                            total +
+                            slot.assignedCount,
+                        0
+                    );
+
+
+                /*
+                 TEMPORARY CHECK.
+
+                 Requirement 27 actually says:
+                 block unpublishing if it would invalidate
+                 an active or processed schedule.
+
+                 Once your teammate's Schedule model is merged,
+                 replace this assignedCount check with
+                 a Schedule query.
+                */
+
+                if (
+                    assignedStudents > 0
+                ) {
+                    return res.status(400).json({
+                        message:
+                            'This course offering cannot be unpublished because students are assigned to it.'
+                    });
+                }
+
+
+                /*
+                 LATER:
+
+                 const usedInSchedule =
+                     await Schedule.exists({
+                         offering:
+                             offering._id,
+
+                         status: {
+                             $in: [
+                                 'active',
+                                 'processed'
+                             ]
+                         }
+                     });
+
+                 if (usedInSchedule) {
+                     return res.status(400).json({
+                         message:
+                             'This offering is used in an active or processed schedule.'
+                     });
+                 }
+                */
+            }
+        }
+
+
+        /* =====================================================
+           APPLY PUBLICATION CHANGE
+           ===================================================== */
+
+        await CourseOffering.updateMany(
+
+            {
+                _id: {
+                    $in:
+                        uniqueIds
+                }
+            },
+
+            {
+                $set: {
+                    isPublished
+                }
+            }
+        );
+
+
+        return res.status(200).json({
+
+            message:
+                isPublished
+                    ? 'Course offering(s) published successfully.'
+                    : 'Course offering(s) unpublished successfully.'
+        });
+
+
+    } catch (error) {
+
+        console.error(error);
+
+
+        return res.status(500).json({
+
+            message:
+                'Server error while changing publication status.',
+
+            error:
+                error.message
+        });
+    }
+};
