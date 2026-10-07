@@ -1,5 +1,5 @@
 // One place to change where the backend lives.
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_BASE_URL = import.meta.env?.VITE_API_URL || "";
 
 // TEMPORARY: these headers will be replaced by real login.
 const FAKE_USER_HEADERS = {

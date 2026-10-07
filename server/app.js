@@ -1,12 +1,24 @@
 const express = require('express')
 const cors = require('cors')
+const mongoose = require('mongoose')
 const { createAcademicRouter } = require('./routes/academicRoutes')
+const walletRoutes = require('./routes/walletRoutes')
 
 // The shared integration initializes MongoDB and supplies verified authentication/models.
-function createApp({ academicDependencies, clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173' } = {}) {
+function createApp({ academicDependencies, clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  isDatabaseReady = () => mongoose.connection.readyState === 1 } = {}) {
   const app = express()
   app.use(cors({ origin: clientOrigin, credentials: true }))
   app.use(express.json())
+  app.use('/api/wallet', (req, res, next) => {
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ message: 'Wallet requires verified authentication before production use' })
+    }
+    if (!isDatabaseReady()) {
+      return res.status(503).json({ message: 'Wallet database is not connected' })
+    }
+    next()
+  }, walletRoutes)
   app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', academic: academicDependencies ? 'configured' : 'not-configured' })
   })

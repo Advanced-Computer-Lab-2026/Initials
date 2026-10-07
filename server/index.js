@@ -2,6 +2,7 @@ const path = require('node:path')
 const fs = require('node:fs')
 require('dotenv').config({ path: path.join(__dirname, '.env'), quiet: true })
 const { createApp } = require('./app')
+const mongoose = require('mongoose')
 
 async function startServer() {
   const integrationPath = path.join(__dirname, 'config', 'academicIntegration.js')
@@ -14,6 +15,9 @@ async function startServer() {
   }
   const port = Number(process.env.PORT || 5000)
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new TypeError('Invalid server port')
+  if (process.env.MONGODB_URI && mongoose.connection.readyState === 0) {
+    await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 })
+  }
   const app = createApp({ academicDependencies })
   const server = await new Promise((resolve, reject) => {
     const listener = app.listen(port, () => resolve(listener))
