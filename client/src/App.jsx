@@ -1,7 +1,19 @@
 import { useEffect, useState } from 'react'
+import { demoStudents } from './demoData'
 import './App.css'
 
 const emptyFilters = { advisor: '', major: '', advisingReason: '', scheduleStatus: '', pendingRequestType: '' }
+
+function getDemoFilterOptions() {
+  const unique = (values) => [...new Set(values.filter(Boolean))].sort()
+  return {
+    advisors: [...new Map(demoStudents.filter((student) => student.assignedAdvisor).map((student) => [student.assignedAdvisor.email, student.assignedAdvisor])).values()],
+    majors: unique(demoStudents.map((student) => student.major)),
+    advisingReasons: unique(demoStudents.map((student) => student.advisingReason)),
+    scheduleStatuses: unique(demoStudents.map((student) => student.scheduleStatus)),
+    pendingRequestTypes: unique(demoStudents.map((student) => student.pendingRequestType)),
+  }
+}
 
 function formatUpdatedAt(value) {
   if (!value) return '—'
@@ -11,11 +23,13 @@ function formatUpdatedAt(value) {
 }
 
 function App() {
+  const demoMode = new URLSearchParams(window.location.search).get('demo') === '1'
   const [advisingStudents, setAdvisingStudents] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [studentSearchQuery, setStudentSearchQuery] = useState('')
   const [studentFilters, setStudentFilters] = useState(emptyFilters)
+  const [filterOptions, setFilterOptions] = useState(() => demoMode ? getDemoFilterOptions() : { advisors: [], majors: [], advisingReasons: [], scheduleStatuses: [], pendingRequestTypes: [] })
   const [selectedAdvisingStudentId, setSelectedAdvisingStudentId] = useState('')
   const [selectedAdvisingStudent, setSelectedAdvisingStudent] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
@@ -30,11 +44,27 @@ function App() {
       setLoading(true)
       setError('')
       try {
+        if (demoMode) {
+          setFilterOptions(getDemoFilterOptions())
+          const matches = demoStudents.filter((student) => {
+            const query = studentSearchQuery.trim().toLowerCase()
+            const advisor = studentFilters.advisor.trim().toLowerCase()
+            return (!query || [student.studentId, student.fullName, student.email].some((value) => value.toLowerCase().includes(query)))
+              && (!advisor || (advisor === 'me' ? student.assignedAdvisor?.email === 'mohamed.sayed@guc.edu.eg' : student.assignedAdvisor?.email.toLowerCase().includes(advisor)))
+              && (!studentFilters.major.trim() || student.major.toLowerCase().includes(studentFilters.major.trim().toLowerCase()))
+              && (!studentFilters.advisingReason.trim() || student.advisingReason.toLowerCase().includes(studentFilters.advisingReason.trim().toLowerCase()))
+              && (!studentFilters.scheduleStatus.trim() || student.scheduleStatus.toLowerCase().includes(studentFilters.scheduleStatus.trim().toLowerCase()))
+              && (!studentFilters.pendingRequestType.trim() || student.pendingRequestType.toLowerCase().includes(studentFilters.pendingRequestType.trim().toLowerCase()))
+          })
+          setAdvisingStudents(matches)
+          return
+        }
         const suffix = params.size ? `?${params.toString()}` : ''
         const response = await fetch(`/api/advisor/students${suffix}`, { signal: controller.signal })
         const data = await response.json().catch(() => ({}))
         if (!response.ok) throw new Error(data.message || 'Could not load advising students.')
         setAdvisingStudents(data.students || [])
+        setFilterOptions(data.filterOptions || { advisors: [], majors: [], advisingReasons: [], scheduleStatuses: [], pendingRequestTypes: [] })
       } catch (loadError) {
         if (loadError.name !== 'AbortError') setError(loadError.message)
       } finally {
@@ -43,7 +73,7 @@ function App() {
     }
     loadStudents()
     return () => controller.abort()
-  }, [studentSearchQuery, studentFilters])
+  }, [studentSearchQuery, studentFilters, demoMode])
 
   useEffect(() => {
     if (!selectedAdvisingStudentId) return undefined
@@ -53,6 +83,10 @@ function App() {
       setDetailError('')
       setSelectedAdvisingStudent(null)
       try {
+        if (demoMode) {
+          setSelectedAdvisingStudent(demoStudents.find((student) => student.studentId === selectedAdvisingStudentId) || null)
+          return
+        }
         const response = await fetch(`/api/advisor/students/${encodeURIComponent(selectedAdvisingStudentId)}`, { signal: controller.signal })
         const data = await response.json().catch(() => ({}))
         if (!response.ok) throw new Error(data.message || 'Could not load student details.')
@@ -65,7 +99,7 @@ function App() {
     }
     loadDetails()
     return () => controller.abort()
-  }, [selectedAdvisingStudentId])
+  }, [selectedAdvisingStudentId, demoMode])
 
   const setFilter = (key, value) => setStudentFilters((current) => ({ ...current, [key]: value }))
 
@@ -76,7 +110,7 @@ function App() {
         <div className="topbar-context"><span className="role-dot" /> Advisor workspace</div>
       </header>
       <section className="content">
-        <div className="eyebrow">STUDENT MANAGEMENT</div>
+        <div className="eyebrow">{demoMode ? 'DEMO DATA · LOCAL PREVIEW' : 'STUDENT MANAGEMENT'}</div>
         <div className="page-heading">
           <div><h1>Advising students</h1><p className="subtitle">Search, filter, and review advising progress.</p></div>
           {!loading && !error && <div className="student-count"><strong>{advisingStudents.length}</strong> {advisingStudents.length === 1 ? 'student' : 'students'}</div>}
@@ -84,12 +118,12 @@ function App() {
         <section className="list-card" aria-label="Advising students">
           <div className="student-tools">
             <label className="search-control">Search students<input value={studentSearchQuery} onChange={(event) => setStudentSearchQuery(event.target.value)} placeholder="Student ID, name, or GUC email" /></label>
-            <label>Advisor email<input value={studentFilters.advisor} onChange={(event) => setFilter('advisor', event.target.value)} placeholder="Any advisor" /></label>
-            <label>Major<input value={studentFilters.major} onChange={(event) => setFilter('major', event.target.value)} placeholder="Any major" /></label>
-            <label>Advising reason<input value={studentFilters.advisingReason} onChange={(event) => setFilter('advisingReason', event.target.value)} placeholder="Any reason" /></label>
-            <label>Schedule status<input value={studentFilters.scheduleStatus} onChange={(event) => setFilter('scheduleStatus', event.target.value)} placeholder="Any status" /></label>
-            <label>Pending request type<input value={studentFilters.pendingRequestType} onChange={(event) => setFilter('pendingRequestType', event.target.value)} placeholder="Any request" /></label>
-            <div className="filter-actions"><button className="clear-filters" type="button" onClick={() => setFilter('advisor', 'me')}>My assigned students</button><button className="clear-filters" type="button" onClick={() => { setStudentSearchQuery(''); setStudentFilters(emptyFilters) }}>Clear filters</button></div>
+            <label className="filter-advisor">Advisor<select value={studentFilters.advisor} onChange={(event) => setFilter('advisor', event.target.value)}><option value="">Any advisor</option><option value="me">My assigned students</option>{filterOptions.advisors.map((advisor) => <option key={advisor.email} value={advisor.email}>{advisor.fullName ? `${advisor.fullName} · ` : ''}{advisor.email}</option>)}</select></label>
+            <label className="filter-major">Major<select value={studentFilters.major} onChange={(event) => setFilter('major', event.target.value)}><option value="">Any major</option>{filterOptions.majors.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+            <label className="filter-reason">Advising reason<select value={studentFilters.advisingReason} onChange={(event) => setFilter('advisingReason', event.target.value)}><option value="">Any reason</option>{filterOptions.advisingReasons.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+            <label className="filter-status">Schedule status<select value={studentFilters.scheduleStatus} onChange={(event) => setFilter('scheduleStatus', event.target.value)}><option value="">Any status</option>{filterOptions.scheduleStatuses.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+            <label className="filter-request">Pending request type<select value={studentFilters.pendingRequestType} onChange={(event) => setFilter('pendingRequestType', event.target.value)}><option value="">Any request</option>{filterOptions.pendingRequestTypes.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+            <div className="filter-actions"><button className="clear-filters" type="button" onClick={() => { setStudentSearchQuery(''); setStudentFilters(emptyFilters) }}>Clear filters</button></div>
           </div>
           {loading ? <div className="message-state" role="status"><span className="spinner" /> Loading students…</div>
             : error ? <div className="message-state error-state" role="alert"><strong>Student list unavailable</strong><span>{error}</span></div>

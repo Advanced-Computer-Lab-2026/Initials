@@ -22,12 +22,34 @@ async function listAdvisingStudents(req, res, next) {
     if (scheduleStatus) query.scheduleStatus = scheduleStatus
     if (pendingRequestType) query.pendingRequestType = pendingRequestType
 
-    const students = await AdvisingStudent.find(query)
+    const [students, majors, advisingReasons, scheduleStatuses, pendingRequestTypes, advisors] = await Promise.all([
+      AdvisingStudent.find(query)
       .select('studentId fullName email major assignedAdvisor workflowStatus blockingStep workflowUpdatedAt advisingReason scheduleStatus pendingRequestType')
       .sort({ fullName: 1, studentId: 1 })
-      .lean()
+      .lean(),
+      AdvisingStudent.distinct('major'),
+      AdvisingStudent.distinct('advisingReason'),
+      AdvisingStudent.distinct('scheduleStatus'),
+      AdvisingStudent.distinct('pendingRequestType'),
+      AdvisingStudent.aggregate([
+        { $match: { 'assignedAdvisor.email': { $type: 'string', $ne: '' } } },
+        { $group: { _id: '$assignedAdvisor.email', fullName: { $first: '$assignedAdvisor.fullName' } } },
+        { $sort: { fullName: 1, _id: 1 } },
+        { $project: { _id: 0, email: '$_id', fullName: 1 } },
+      ]),
+    ])
 
-    return res.json({ students })
+    const clean = (values) => values.filter((value) => typeof value === 'string' && value.trim()).sort()
+    return res.json({
+      students,
+      filterOptions: {
+        advisors,
+        majors: clean(majors),
+        advisingReasons: clean(advisingReasons),
+        scheduleStatuses: clean(scheduleStatuses),
+        pendingRequestTypes: clean(pendingRequestTypes),
+      },
+    })
   } catch (error) {
     return next(error)
   }

@@ -15,14 +15,21 @@ h1 { margin: 0; color: var(--palette-dark); font-size: clamp(27px, 3vw, 34px); f
 .student-count { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 12px; }
 .student-count strong { color: var(--palette-pine); font-size: 14px; }
 .list-card { overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 4px 18px rgb(5 31 32 / 10%); }
-.student-tools { display: grid; grid-template-columns: repeat(3, minmax(150px, 1fr)); gap: 12px; padding: 18px; border-bottom: 1px solid var(--border); background: #f0f7f1; }
-.student-tools label { display: flex; flex-direction: column; gap: 6px; color: var(--palette-pine); font-size: 11px; font-weight: 650; }
-.student-tools input { width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; background: white; color: var(--palette-dark); font-size: 12px; font-weight: 400; }
-.student-tools input:focus { outline: 2px solid var(--palette-sage); outline-offset: 1px; }
-.search-control { grid-column: span 2; }
+.student-tools { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 15px 14px; padding: 22px; border-bottom: 1px solid var(--border); background: linear-gradient(135deg, #f5f9f5, #edf5ef); }
+.student-tools label { display: flex; min-width: 0; flex-direction: column; gap: 7px; color: var(--palette-pine); font-size: 11px; font-weight: 650; letter-spacing: .1px; }
+.student-tools input, .student-tools select { width: 100%; min-width: 0; min-height: 42px; padding: 9px 12px; border: 1px solid #cfddd2; border-radius: 8px; background: #fff; color: var(--palette-dark); font-size: 12px; font-weight: 400; box-shadow: 0 1px 2px rgb(5 31 32 / 4%); transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
+.student-tools input::placeholder { color: #87998c; }
+.student-tools select { cursor: pointer; text-overflow: ellipsis; }
+.student-tools input:hover, .student-tools select:hover { border-color: #a9c3ae; }
+.student-tools input:focus, .student-tools select:focus { outline: none; border-color: var(--palette-forest); box-shadow: 0 0 0 3px rgb(80 127 91 / 16%); }
+.search-control { grid-column: span 4; }
+.filter-advisor { grid-column: span 3; }
+.filter-major { grid-column: span 5; }
+.filter-reason, .filter-status { grid-column: span 3; }
+.filter-request { grid-column: span 4; }
 .clear-filters, .details-button, .close-button { border: 1px solid var(--border); border-radius: 7px; background: white; color: var(--palette-forest); cursor: pointer; }
 .clear-filters { align-self: end; min-height: 38px; padding: 0 12px; font-size: 12px; }
-.filter-actions { display: flex; align-items: end; gap: 8px; }
+.filter-actions { grid-column: span 2; display: flex; align-items: end; justify-content: flex-end; gap: 8px; }
 .details-button { padding: 7px 9px; font-size: 11px; }
 .details-button:hover, .clear-filters:hover { background: var(--palette-mint); }
 .table-scroll { overflow-x: auto; }
@@ -57,13 +64,21 @@ tbody tr:hover { background: #edf6ee; }
 .details-grid dd { overflow-wrap: anywhere; color: var(--palette-pine); font-weight: 550; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+@media (max-width: 980px) {
+  .student-tools { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .search-control { grid-column: span 6; }
+  .filter-advisor, .filter-major, .filter-reason, .filter-status { grid-column: span 3; }
+  .filter-request { grid-column: span 4; }
+  .filter-actions { grid-column: span 2; }
+}
+
 @media (max-width: 680px) {
   .topbar { height: 60px; padding: 0 20px; }
   .content { padding: 34px 16px 54px; }
   .page-heading { align-items: start; }
   .student-count { margin-top: 3px; white-space: nowrap; }
-  .student-tools { grid-template-columns: 1fr; }
-  .search-control { grid-column: auto; }
+  .student-tools { grid-template-columns: 1fr; gap: 13px; padding: 16px; }
+  .search-control, .filter-advisor, .filter-major, .filter-reason, .filter-status, .filter-request, .filter-actions { grid-column: auto; }
   .filter-actions { flex-wrap: wrap; }
   .student-meta { flex-direction: column; gap: 3px; }
   .student-meta span + span::before { content: none; }
