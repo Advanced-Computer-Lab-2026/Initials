@@ -199,6 +199,107 @@ async function validateTemplatePayload(body) {
   };
 }
 
+// ============================================================
+// List templates (for the coordinator's templates table and the
+// assign-group screen). Optional filters:
+//   ?termId=&major=&semester=&isPublished=true|false
+// ============================================================
+export async function listScheduleTemplates(req, res) {
+  try {
+    const { termId, major, semester, isPublished } = req.query;
+    const filter = {};
+
+    if (termId !== undefined) {
+      if (!validId(termId)) {
+        return res.status(400).json({ message: "Invalid term ID" });
+      }
+      filter.term = termId;
+    }
+
+    if (major !== undefined) {
+      if (!["CS", "DMET"].includes(major)) {
+        return res.status(400).json({ message: "major must be CS or DMET" });
+      }
+      filter.major = major;
+    }
+
+    if (semester !== undefined) {
+      const value = Number(semester);
+      if (!Number.isInteger(value) || value < 1) {
+        return res.status(400).json({ message: "Invalid semester" });
+      }
+      filter.semester = value;
+    }
+
+    if (isPublished !== undefined) {
+      if (!["true", "false"].includes(isPublished)) {
+        return res.status(400).json({
+          message: "isPublished must be true or false",
+        });
+      }
+      filter.isPublished = isPublished === "true";
+    }
+
+    const templates = await ScheduleTemplate.find(filter)
+      .populate("term", "academicYear season")
+      .populate({
+        path: "slots",
+        select: "courseOffering",
+        populate: {
+          path: "courseOffering",
+          select: "course",
+          populate: { path: "course", select: "code" },
+        },
+      })
+      .lean();
+
+    const result = templates
+      .map((template) => {
+        const codes = new Set();
+        for (const slot of template.slots) {
+          const code = slot?.courseOffering?.course?.code;
+          if (code) codes.add(code);
+        }
+
+        return {
+          id: template._id,
+          term: template.term
+            ? {
+                id: template.term._id,
+                name: `${template.term.season} ${template.term.academicYear}`,
+              }
+            : null,
+          major: template.major,
+          semester: template.semester,
+          studyGroup: template.studyGroup,
+          isPublished: template.isPublished,
+          slotCount: template.slots.length,
+          courseCodes: Array.from(codes).sort(),
+          updatedAt: template.updatedAt,
+        };
+      })
+      .sort(
+        (first, second) =>
+          first.major.localeCompare(second.major) ||
+          first.semester - second.semester ||
+          first.studyGroup.localeCompare(second.studyGroup, undefined, {
+            numeric: true,
+          })
+      );
+
+    return res.status(200).json({
+      message: "Schedule templates retrieved",
+      templates: result,
+    });
+  } catch (error) {
+    console.error("List templates failed:", error.name);
+
+    return res.status(500).json({
+      message: "Could not retrieve schedule templates",
+    });
+  }
+}
+
 export async function createScheduleTemplate(req, res) {
   try {
     const { error, data } = await validateTemplatePayload(req.body);

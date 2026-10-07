@@ -18,8 +18,8 @@ router.get("/:studentId/registered-courses", getRegisteredCourses);
 
 // Req 33: View a registered course's assigned lecture/tutorial/lab details.
 router.get(
-  "/:studentId/registered-courses/:courseOfferingId",
-  getRegisteredCourseDetails
+"/:studentId/registered-courses/:courseOfferingId",
+getRegisteredCourseDetails
 );
 
 // Req 34: View eligible destination group numbers and their weekly schedules.

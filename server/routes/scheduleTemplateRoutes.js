@@ -1,5 +1,6 @@
 import express from "express";
 import {
+  listScheduleTemplates,
   createScheduleTemplate,
   updateScheduleTemplate,
   getScheduleTemplate,
@@ -9,6 +10,7 @@ import {
 
 const router = express.Router();
 
+router.get("/", listScheduleTemplates);
 router.post("/", createScheduleTemplate);
 router.put("/:id", updateScheduleTemplate);
 router.patch("/:id/publish", publishScheduleTemplate);
