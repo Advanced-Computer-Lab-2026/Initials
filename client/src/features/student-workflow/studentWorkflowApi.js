@@ -1,0 +1,18 @@
+import { API_BASE_URL, authHeader } from '../../api/axios.js'
+
+async function getJson(path) {
+  const res = await fetch(`${API_BASE_URL}${path}`, { headers: authHeader() })
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error(body.message || `Request failed (${res.status})`)
+  }
+  return res.json()
+}
+
+export function fetchStudentWorkflowStatuses() {
+  return getJson('/students/workflow-status')
+}
+
+export function fetchStudentDetails(id) {
+  return getJson(`/students/${encodeURIComponent(id)}`)
+}
