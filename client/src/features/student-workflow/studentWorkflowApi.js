@@ -1,10 +1,7 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+import { API_BASE_URL, authHeader } from '../../api/axios.js'
 
-// TEMPORARY: role header until real authentication is merged into main.
-async function getJson(path, role) {
-  const res = await fetch(`${API_URL}${path}`, {
-    headers: { 'x-user-role': role },
-  })
+async function getJson(path) {
+  const res = await fetch(`${API_BASE_URL}${path}`, { headers: authHeader() })
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
     throw new Error(body.message || `Request failed (${res.status})`)
@@ -12,10 +9,10 @@ async function getJson(path, role) {
   return res.json()
 }
 
-export function fetchStudentWorkflowStatuses(role = 'coordinator') {
-  return getJson('/api/students/workflow-status', role)
+export function fetchStudentWorkflowStatuses() {
+  return getJson('/students/workflow-status')
 }
 
-export function fetchStudentDetails(id, role = 'coordinator') {
-  return getJson(`/api/students/${encodeURIComponent(id)}`, role)
+export function fetchStudentDetails(id) {
+  return getJson(`/students/${encodeURIComponent(id)}`)
 }

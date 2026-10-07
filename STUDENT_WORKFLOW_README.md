@@ -15,7 +15,7 @@ Reference for everything added on the `feature/student-workflow-status` branch. 
 |---|---|---|---|
 | `MONGODB_URI` | `server/.env` | — (required) | MongoDB connection string used by `connectDB()` |
 | `PORT` | `server/.env` | `5000` | Port the Express server listens on |
-| `VITE_API_URL` | `client/.env` | `http://localhost:5000` | Base URL the client uses to call the API |
+| `VITE_API_URL` | `client/.env` | `/api` | Base URL the client uses to call the API, including the `/api` suffix |
 
 ---
 
@@ -130,13 +130,11 @@ All routes are in `server/routes/studentRoutes.js`, mounted at `/api/students`, 
 
 ### Access
 
-All three routes allow only the `coordinator` and `admin` roles.
+All three routes require a signed-in user (`protect`) with the `coordinator` or `administrator` role (`authorizeRoles`), both from `server/middleware/authMiddleware.js`.
 
 | Header | Values |
 |---|---|
-| `x-user-role` | `coordinator` or `admin` (anything else → `403 { message: 'Access denied' }`) |
-
-> TEMPORARY: `requireRole(...roles)` (`server/middleware/requireRole.js`) reads the role from this header. Replace it with the real auth middleware once authentication is merged into main.
+| `Authorization` | `Bearer <jwt>` from `POST /api/auth/login` (missing/invalid → `401`; other roles → `403 { message: 'Access denied for this role' }`) |
 
 ### Student row
 
@@ -265,10 +263,10 @@ All three pages use `studentWorkflow.css`, so they share the same colours and `s
 
 | Name | Meaning |
 |---|---|
-| `API_URL` | `import.meta.env.VITE_API_URL \|\| 'http://localhost:5000'` |
-| `getJson(path, role)` | Internal helper. Sends a GET request with the `x-user-role` header and returns the JSON. Throws using the server's `message` if the request fails |
-| `fetchStudentWorkflowStatuses(role = 'coordinator')` | Calls `GET /api/students/workflow-status` |
-| `fetchStudentDetails(id, role = 'coordinator')` | Calls `GET /api/students/:id` |
+| `API_BASE_URL` | Imported from `src/api/axios.js`: `import.meta.env.VITE_API_URL || '/api'` |
+| `getJson(path)` | Internal helper. Sends a GET request with the `Authorization` header from `authHeader()` and returns the JSON. Throws using the server's `message` if the request fails |
+| `fetchStudentWorkflowStatuses()` | Calls `GET /api/students/workflow-status` |
+| `fetchStudentDetails(id)` | Calls `GET /api/students/:id` |
 
 ### `studentFormat.js`
 
@@ -355,8 +353,8 @@ The search text and filters are written to the address bar (for example `?standi
 
 | Name | Meaning |
 |---|---|
-| `API_URL` | `import.meta.env.VITE_API_URL \|\| 'http://localhost:5000'` |
-| `searchStudents(query, role = 'coordinator')` | Calls `GET /api/students/search?q=<query>` with the `x-user-role` header. Throws using the server's `message` if the request fails |
+| `API_BASE_URL` | Imported from `src/api/axios.js`: `import.meta.env.VITE_API_URL || '/api'` |
+| `searchStudents(query)` | Calls `GET /api/students/search?q=<query>` with the `Authorization` header. Throws using the server's `message` if the request fails |
 
 ### `StudentSearch.jsx`
 

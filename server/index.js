@@ -1,20 +1,15 @@
-const mongoose = require('mongoose')
+// Some networks refuse Node's SRV lookups, which breaks mongodb+srv:// URIs.
+require('dns').setServers(['8.8.8.8', '1.1.1.1'])
+
 const app = require('./src/app')
+const connectDB = require('./config/db')
 
-const port = process.env.PORT || 3000
-const mongoUri = process.env.MONGODB_URI
+const port = process.env.PORT || 5000
 
-if (!mongoUri) {
-  console.error('MONGODB_URI is required')
-  process.exit(1)
+async function startServer() {
+  await connectDB()
+
+  app.listen(port, () => console.log(`Server listening on port ${port}`))
 }
 
-mongoose
-  .connect(mongoUri)
-  .then(() => {
-    app.listen(port, () => console.log(`Server listening on port ${port}`))
-  })
-  .catch((error) => {
-    console.error('Failed to connect to MongoDB:', error.message)
-    process.exit(1)
-  })
+startServer()

@@ -1,5 +1,5 @@
 const express = require('express');
-const requireRole = require('../middleware/requireRole');
+const { protect, authorizeRoles } = require('../middleware/authMiddleware');
 const {
   listStudentWorkflowStatuses,
   searchStudents,
@@ -8,9 +8,11 @@ const {
 
 const router = express.Router();
 
-router.get('/workflow-status', requireRole('coordinator', 'admin'), listStudentWorkflowStatuses);
-router.get('/search', requireRole('coordinator', 'admin'), searchStudents);
+router.use(protect, authorizeRoles('coordinator', 'administrator'));
+
+router.get('/workflow-status', listStudentWorkflowStatuses);
+router.get('/search', searchStudents);
 // Keep last so it doesn't catch the fixed paths above.
-router.get('/:id', requireRole('coordinator', 'admin'), getStudentDetails);
+router.get('/:id', getStudentDetails);
 
 module.exports = router;
