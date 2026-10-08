@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { fetchStudentDetails } from '../student-workflow/studentWorkflowApi.js'
 import { formatDate } from '../student-workflow/studentFormat.js'
+import { useAuth } from '../../context/AuthContext'
+import StudentScheduleCard from './StudentScheduleCard.jsx'
 import '../student-workflow/studentWorkflow.css'
 import './studentDetails.css'
 
 function StudentDetails() {
   const { id: studentId } = useParams()
+  const { user } = useAuth()
   const location = useLocation()
   const base = location.pathname.startsWith('/admin') ? '/admin' : ''
   const returnTo = location.state?.returnTo
@@ -81,6 +84,9 @@ function StudentDetails() {
               ))}
             </dl>
           </section>
+
+          {/* Coordinators may only see advising students' schedules; administrators see any. */}
+          {(user.role === 'administrator' || student.studentType === 'Advising') && <StudentScheduleCard studentId={student.id} />}
 
           <section className="sd-card">
             <h2>Completed workflow actions</h2>

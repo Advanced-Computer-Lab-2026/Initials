@@ -7,6 +7,13 @@ import GroupsPage from './pages/GroupsPage'
 import LectureGroupEditorPage from './pages/LectureGroupEditorPage'
 import TutorialEditorPage from './pages/TutorialEditorPage'
 import AssignGroupPage from './pages/AssignGroupPage'
+import { useAuth } from '../../context/AuthContext'
+
+// Whole-schedule swaps are for normal students only (req 34); advising students go back to their schedule.
+function NormalStudentOnly({ children }) {
+  const { user } = useAuth()
+  return user.studentType === 'Advising' ? <Navigate to="/student/schedule" replace /> : children
+}
 
 // Schedule Rendering routes (Reqs 28–34, 49). App.jsx mounts each group
 // inside the portal layout, behind the matching role check.
@@ -18,7 +25,7 @@ export const studentScheduleRoutes = (
     <Route path="/student/courses" element={<RegisteredCoursesPage />} />
     <Route path="/student/courses/:offeringId" element={<RegisteredCoursesPage />} />
     {/* Req 34 */}
-    <Route path="/student/swap-groups" element={<SwapGroupsPage />} />
+    <Route path="/student/swap-groups" element={<NormalStudentOnly><SwapGroupsPage /></NormalStudentOnly>} />
   </Route>
 );
 

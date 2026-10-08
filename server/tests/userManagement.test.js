@@ -18,17 +18,20 @@ test('account access and instructor identities', async (t) => {
     { _id: '670000000000000000000002', fullName: 'Test Advisor', email: 'advisor@guc.edu.eg', role: 'advisor', isActive: true, password },
     { _id: '670000000000000000000003', fullName: 'Test Student', email: 'student@student.guc.edu.eg', role: 'student', isActive: true, password, studentId: '64-12345', resetOtpHash: 'private-reset-hash' },
   ];
-  const originals = Object.fromEntries(['find', 'findOne', 'findById', 'findByIdAndUpdate'].map((name) => [name, User[name]]));
+  const originals = Object.fromEntries(['find', 'findOne', 'findById', 'findOneAndUpdate'].map((name) => [name, User[name]]));
+  const notAdministrator = (filter) => (account) => { assert.deepEqual(filter.role, { $ne: 'administrator' }); return account.role !== 'administrator'; };
   const publicAccount = (account) => account && Object.fromEntries(Object.entries(account).filter(([key]) => ['_id', 'fullName', 'email', 'role', 'isActive'].includes(key)));
   User.findById = (id) => ({ select: async () => accounts.find((account) => account._id === String(id)) });
   User.findOne = async ({ email }) => accounts.find((account) => account.email === email);
-  User.find = () => ({ select(fields) {
+  User.find = (filter) => ({ select(fields) {
     assert(!fields.includes('password')); assert(!fields.includes('resetOtp'));
-    return { sort: () => ({ lean: async () => accounts.map(publicAccount) }) };
+    // Other features also list users; only the user-management list must leave administrators out.
+    const listed = filter?.role?.$ne === 'administrator' ? accounts.filter(notAdministrator(filter)) : accounts;
+    return { sort: () => ({ lean: async () => listed.map(publicAccount) }) };
   } });
-  User.findByIdAndUpdate = (id, update) => {
+  User.findOneAndUpdate = (filter, update) => {
     assert.deepEqual(Object.keys(update.$set), ['isActive']);
-    const account = accounts.find((item) => item._id === id);
+    const account = accounts.filter(notAdministrator(filter)).find((item) => item._id === filter._id);
     if (account) account.isActive = update.$set.isActive;
     return { select: () => ({ lean: async () => publicAccount(account) }) };
   };
@@ -52,7 +55,8 @@ test('account access and instructor identities', async (t) => {
       const response = await request('/api/users', adminToken);
       assert.equal(response.status, 200);
       const data = await response.json();
-      assert.equal(data.users.length, 3);
+      assert.equal(data.users.length, 2);
+      assert(data.users.every((user) => user.role !== 'administrator'));
       assert(!JSON.stringify(data).includes('password'));
       assert(!JSON.stringify(data).includes('resetOtp'));
     });
@@ -142,17 +146,17 @@ test('account access and instructor identities', async (t) => {
         [Course.findById, Term.findById, CourseOffering.findOne, Instructor.countDocuments] = originals;
       }
     });
-    await t.test('administrators can deactivate and reactivate another administrator', async () => {
+    await t.test('administrators cannot deactivate an administrator, including themselves', async () => {
       const otherAdmin = { ...accounts[0], _id: '670000000000000000000004', email: 'second.admin@guc.edu.eg' };
       accounts.push(otherAdmin);
       try {
-        const response = await request(`/api/users/${otherAdmin._id}/status`, adminToken, { isActive: false });
-        assert.equal(response.status, 200);
-        assert.equal((await response.json()).user.isActive, false);
+        for (const admin of [otherAdmin, accounts[0]]) {
+          const response = await request(`/api/users/${admin._id}/status`, adminToken, { isActive: false });
+          assert.equal(response.status, 404);
+          assert.equal(admin.isActive, true);
+        }
         const login = await request('/api/auth/login', null, { email: otherAdmin.email, password: '1234' }, 'POST');
-        assert.equal(login.status, 403);
-        assert.equal((await login.json()).message, 'Your account has been deactivated.');
-        assert.equal((await request(`/api/users/${otherAdmin._id}/status`, adminToken, { isActive: true })).status, 200);
+        assert.equal(login.status, 200);
       } finally { accounts.pop(); }
     });
   } finally {

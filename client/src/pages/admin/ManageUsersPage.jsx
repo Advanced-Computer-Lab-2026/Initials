@@ -1,14 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import api from '../../api/axios'
-import { useAuth } from '../../context/AuthContext'
 import PortalIcon from '../../components/PortalIcon'
 
 const roleLabel = (role) => ({ student: 'Student', advisor: 'Advisor', coordinator: 'Coordinator', administrator: 'Administrator' }[role] || role)
 
 export default function ManageUsersPage() {
-  const { user: signedInUser, logout } = useAuth()
-  const navigate = useNavigate()
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -46,10 +42,6 @@ export default function ManageUsersPage() {
       const { data } = await api.patch('/users/' + user._id + '/status', { isActive: !user.isActive })
       setUsers((previous) => previous.map((item) => item._id === data.user._id ? data.user : item))
       setNotice((user.fullName || user.email) + (data.user.isActive ? ' has been activated.' : ' has been deactivated.'))
-      if (data.user._id === (signedInUser.id || signedInUser._id) && !data.user.isActive) {
-        logout()
-        navigate('/login', { replace: true, state: { message: 'Your account has been deactivated.' } })
-      }
     } catch (err) {
       setError(err.response?.data?.message || 'Could not update account status.')
     } finally {
@@ -65,7 +57,7 @@ export default function ManageUsersPage() {
       </header>
       <div className="users-toolbar">
         <label className="users-search"><PortalIcon name="search" /><input type="search" aria-label="Search users" placeholder="Search by name or GUC email" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-        <select aria-label="Filter users by role" value={role} onChange={(event) => setRole(event.target.value)}><option value="">All roles</option>{['student', 'advisor', 'coordinator', 'administrator'].map((value) => <option key={value} value={value}>{roleLabel(value)}</option>)}</select>
+        <select aria-label="Filter users by role" value={role} onChange={(event) => setRole(event.target.value)}><option value="">All roles</option>{['student', 'advisor', 'coordinator'].map((value) => <option key={value} value={value}>{roleLabel(value)}</option>)}</select>
         <select aria-label="Filter users by status" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Deactivated</option></select>
       </div>
       {error && <div className="portal-error" role="alert">{error}<button className="portal-button secondary" onClick={() => { setLoading(true); setReload((value) => value + 1) }} disabled={!!busyId || loading}>Retry</button></div>}

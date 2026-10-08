@@ -1,6 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { API_BASE_URL, authHeader } from '../api/axios'
 import { demoStudents } from '../demoData'
+import PortalIcon from '../components/PortalIcon'
+import StudentScheduleCard from '../features/student-details/StudentScheduleCard'
+import '../features/student-workflow/studentWorkflow.css'
+import '../features/student-details/studentDetails.css'
 import './AdvisingStudents.css'
 
 const emptyFilters = { advisor: '', major: '', advisingReason: '', scheduleStatus: '', pendingRequestType: '' }
@@ -35,6 +39,8 @@ function AdvisingStudents() {
   const [selectedAdvisingStudent, setSelectedAdvisingStudent] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filterDialog = useRef(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -102,30 +108,50 @@ function AdvisingStudents() {
     return () => controller.abort()
   }, [selectedAdvisingStudentId, demoMode])
 
+  useEffect(() => {
+    if (filtersOpen) filterDialog.current?.showModal()
+    else filterDialog.current?.close()
+  }, [filtersOpen])
+
   const setFilter = (key, value) => setStudentFilters((current) => ({ ...current, [key]: value }))
+  const clearFilters = () => { setStudentSearchQuery(''); setStudentFilters(emptyFilters) }
+  const plain = (values) => values.map((value) => ({ value, text: value }))
+  const filterFields = [
+    { key: 'advisor', label: 'Assigned advisor', all: 'All advisors', options: [{ value: 'me', text: 'My assigned students' }, ...filterOptions.advisors.map((advisor) => ({ value: advisor.email, text: advisor.fullName || advisor.email }))] },
+    { key: 'major', label: 'Major', all: 'All majors', options: plain(filterOptions.majors) },
+    { key: 'advisingReason', label: 'Advising reason', all: 'All reasons', options: plain(filterOptions.advisingReasons) },
+    { key: 'scheduleStatus', label: 'Schedule status', all: 'All statuses', options: plain(filterOptions.scheduleStatuses) },
+    { key: 'pendingRequestType', label: 'Pending request type', all: 'All requests', options: plain(filterOptions.pendingRequestTypes) },
+  ]
+  const activeFilters = filterFields.filter((field) => studentFilters[field.key] !== '')
+  const hasActiveFilters = studentSearchQuery !== '' || activeFilters.length > 0
 
   return (
-    <main className="app-shell">
-      <header className="topbar">
-        <a className="brand" href="/" aria-label="GUC Advising home"><span className="brand-mark">G</span><span>GUC <b>Advising</b></span></a>
-        <div className="topbar-context"><span className="role-dot" /> Advisor workspace</div>
-      </header>
+    // Rendered inside the portal layout, which provides the sidebar, top bar and log out.
+    <div className="app-shell">
       <section className="content">
         <div className="eyebrow">{demoMode ? 'DEMO DATA · LOCAL PREVIEW' : 'STUDENT MANAGEMENT'}</div>
         <div className="page-heading">
           <div><h1>Advising students</h1><p className="subtitle">Search, filter, and review advising progress.</p></div>
           {!loading && !error && <div className="student-count"><strong>{advisingStudents.length}</strong> {advisingStudents.length === 1 ? 'student' : 'students'}</div>}
         </div>
-        <section className="list-card" aria-label="Advising students">
-          <div className="student-tools">
-            <label className="search-control">Search students<input value={studentSearchQuery} onChange={(event) => setStudentSearchQuery(event.target.value)} placeholder="Student ID, name, or GUC email" /></label>
-            <label className="filter-advisor">Advisor<select value={studentFilters.advisor} onChange={(event) => setFilter('advisor', event.target.value)}><option value="">Any advisor</option><option value="me">My assigned students</option>{filterOptions.advisors.map((advisor) => <option key={advisor.email} value={advisor.email}>{advisor.fullName ? `${advisor.fullName} · ` : ''}{advisor.email}</option>)}</select></label>
-            <label className="filter-major">Major<select value={studentFilters.major} onChange={(event) => setFilter('major', event.target.value)}><option value="">Any major</option>{filterOptions.majors.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-            <label className="filter-reason">Advising reason<select value={studentFilters.advisingReason} onChange={(event) => setFilter('advisingReason', event.target.value)}><option value="">Any reason</option>{filterOptions.advisingReasons.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-            <label className="filter-status">Schedule status<select value={studentFilters.scheduleStatus} onChange={(event) => setFilter('scheduleStatus', event.target.value)}><option value="">Any status</option>{filterOptions.scheduleStatuses.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-            <label className="filter-request">Pending request type<select value={studentFilters.pendingRequestType} onChange={(event) => setFilter('pendingRequestType', event.target.value)}><option value="">Any request</option>{filterOptions.pendingRequestTypes.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-            <div className="filter-actions"><button className="clear-filters" type="button" onClick={() => { setStudentSearchQuery(''); setStudentFilters(emptyFilters) }}>Clear filters</button></div>
+        {/* Same filtering as the administrator's student list: search, a Filtering dialog, and chips. */}
+        <div className="sw-filters">
+          <input type="search" aria-label="Search students" value={studentSearchQuery} onChange={(event) => setStudentSearchQuery(event.target.value)} placeholder="Search name, email or ID" />
+          <button type="button" className="sw-button-secondary sw-filter-toggle" aria-expanded={filtersOpen} aria-controls="advising-filter-panel" onClick={() => setFiltersOpen(!filtersOpen)}><PortalIcon name="filter" />Filtering{activeFilters.length > 0 && <span className="sw-filter-count">{activeFilters.length}</span>}</button>
+          <button type="button" className="sw-button-secondary" onClick={clearFilters} disabled={!hasActiveFilters}>Clear filters</button>
+        </div>
+        <dialog ref={filterDialog} id="advising-filter-panel" className="student-filter-dialog" aria-labelledby="advising-filter-title" onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); setFiltersOpen(false) } }} onCancel={() => setFiltersOpen(false)} onClose={() => setFiltersOpen(false)} onClick={(event) => { if (event.target === event.currentTarget) setFiltersOpen(false) }}>
+          <div className="student-filter-content">
+            <header className="student-filter-header"><div className="student-filter-heading-icon"><PortalIcon name="filter" /></div><div><p>REFINE YOUR VIEW</p><h2 id="advising-filter-title">Filter advising students</h2></div><button type="button" className="student-filter-close" aria-label="Close filters" onClick={() => setFiltersOpen(false)}>×</button></header>
+            <div className="student-filter-body"><p className="student-filter-intro">Choose any combination of filters.</p><div className="sw-filter-grid">
+              {filterFields.map((field) => <label key={field.key}><span>{field.label}</span><select value={studentFilters[field.key]} onChange={(event) => setFilter(field.key, event.target.value)}><option value="">{field.all}</option>{field.options.map((option) => <option key={option.value} value={option.value}>{option.text}</option>)}</select></label>)}
+            </div></div>
+            <footer className="student-filter-footer"><span role="status">{loading ? 'Loading…' : advisingStudents.length === 0 ? 'No students available' : `${advisingStudents.length} ${advisingStudents.length === 1 ? 'student' : 'students'} found`}</span><div><button type="button" className="portal-button secondary" onClick={clearFilters} disabled={!hasActiveFilters}>Reset filters</button><button type="button" className="portal-button" onClick={() => setFiltersOpen(false)}>Show results <PortalIcon name="arrow" /></button></div></footer>
           </div>
+        </dialog>
+        {activeFilters.length > 0 && <div className="sw-filter-chips" aria-label="Applied filters">{activeFilters.map((field) => <button key={field.key} onClick={() => setFilter(field.key, '')} aria-label={'Remove ' + field.label + ' filter'}>{field.label}: {field.options.find((option) => option.value === studentFilters[field.key])?.text || studentFilters[field.key]}<span aria-hidden="true">×</span></button>)}</div>}
+        <section className="list-card" aria-label="Advising students">
           {loading ? <div className="message-state" role="status"><span className="spinner" /> Loading students…</div>
             : error ? <div className="message-state error-state" role="alert"><strong>Student list unavailable</strong><span>{error}</span></div>
               : advisingStudents.length === 0 ? <div className="message-state empty-state"><div className="empty-icon" aria-hidden="true">◎</div><strong>No matching advising students</strong><span>Try changing or clearing your search and filters.</span></div>
@@ -150,9 +176,10 @@ function AdvisingStudents() {
             <dt>Workflow status</dt><dd>{selectedAdvisingStudent.workflowStatus || '—'}</dd><dt>Blocking step</dt><dd>{selectedAdvisingStudent.blockingStep || 'None'}</dd><dt>Last updated</dt><dd>{formatUpdatedAt(selectedAdvisingStudent.workflowUpdatedAt)}</dd>
             <dt>Advising reason</dt><dd>{selectedAdvisingStudent.advisingReason || '—'}</dd><dt>Schedule status</dt><dd>{selectedAdvisingStudent.scheduleStatus || '—'}</dd><dt>Pending request</dt><dd>{selectedAdvisingStudent.pendingRequestType || '—'}</dd>
           </dl>}
+          {!detailLoading && !detailError && selectedAdvisingStudent?._id && <StudentScheduleCard studentId={selectedAdvisingStudent._id} />}
         </section>
       </div>}
-    </main>
+    </div>
   )
 }
 

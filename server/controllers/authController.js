@@ -6,6 +6,8 @@ const Student = require('../models/Student');
 const { isGucEmail, emailMatchesRole } = require('../utils/emailRules');
 const { sendEmail } = require('../utils/sendEmail');
 const { getAdvisorHistory } = require('../services/advisorAssignment');
+const { getLatestActions } = require('../services/studentWorkflow');
+const { getWorkflowState } = require('../services/workflowStatus');
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
@@ -62,6 +64,8 @@ async function login(req, res) {
         role: user.role,
         isActive: user.isActive,
         inAdvisingSystem: user.inAdvisingSystem,
+        // Students only: the client hides the swap pages from advising students.
+        studentType: user.studentType,
       },
     });
   } catch (error) {
@@ -161,8 +165,12 @@ async function resetPassword(req, res) {
 async function getMe(req, res) {
   try {
     // Only students have an advisor; swap the stored id for the advisor's name and email.
+    // The schedule status is derived from the student's latest workflow action, never stored.
     if (req.user instanceof Student) {
       await req.user.populate('advisor', 'fullName email');
+      const latest = (await getLatestActions([req.user._id])).get(String(req.user._id));
+      const { status } = getWorkflowState(req.user.studentType, latest?.action);
+      return res.status(200).json({ user: { ...req.user.toObject(), scheduleStatus: status || 'No schedule yet' } });
     }
     // An advisor's profile also carries the students they have advised.
     if (req.user.role === 'advisor') {

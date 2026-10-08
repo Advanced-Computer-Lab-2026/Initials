@@ -3,10 +3,12 @@ const User = require('../models/User');
 
 // A positive projection also excludes password-reset fields and any future secrets.
 const USER_FIELDS = '_id fullName email role isActive createdAt';
+// Administrators cannot deactivate administrators, so those accounts are never listed or changed here.
+const NOT_ADMINISTRATOR = { role: { $ne: 'administrator' } };
 
 async function listUsers(_req, res, next) {
   try {
-    const users = await User.find().select(USER_FIELDS).sort({ fullName: 1, email: 1 }).lean();
+    const users = await User.find(NOT_ADMINISTRATOR).select(USER_FIELDS).sort({ fullName: 1, email: 1 }).lean();
     return res.json({ users });
   } catch (error) {
     return next(error);
@@ -21,8 +23,9 @@ async function setUserStatus(req, res, next) {
     return res.status(400).json({ message: 'isActive must be true or false.' });
   }
   try {
-    const user = await User.findByIdAndUpdate(
-      req.params.id,
+    // An administrator's id matches nothing, so it answers 404 like a missing account.
+    const user = await User.findOneAndUpdate(
+      { _id: req.params.id, ...NOT_ADMINISTRATOR },
       { $set: { isActive: req.body.isActive } },
       { new: true, runValidators: true },
     ).select(USER_FIELDS).lean();

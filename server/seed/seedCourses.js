@@ -93,6 +93,12 @@ const PLAN = {
     ['CSEN 903', 'Advanced Computer Lab', 0, 0, 4, CS],
     ['DMET 902', 'Advanced Video Processing', 2, 2, 0, DMET, ['DMET 603', 'DMET 703']],
     ['DMET 904', 'Advanced Media Lab', 0, 0, 4, DMET],
+    // Electives: the plan only names them "Elective I/II", so these ten are generated examples.
+    ['CSEN 907', 'Machine Learning', 2, 2, 0, BOTH, ['CSEN 301'], 'elective'],
+    ['CSEN 909', 'Cloud Computing', 2, 2, 0, BOTH, ['CSEN 503'], 'elective'],
+    ['CSEN 911', 'Data Mining', 2, 2, 0, BOTH, ['CSEN 501'], 'elective'],
+    ['DMET 905', 'Game Development', 2, 2, 0, BOTH, ['DMET 502'], 'elective'],
+    ['DMET 907', 'Human Computer Interaction', 2, 2, 0, BOTH, [], 'elective'],
   ],
   10: [
     ['HUMA 1001', 'Project Management', 2, 2, 0, BOTH, [], 'huma'],
@@ -102,6 +108,11 @@ const PLAN = {
     ['DMET 1001', 'Image Processing', 2, 2, 0, DMET, ['DMET 603']],
     ['DMET 1002', 'Advanced Media Lab', 0, 0, 4, DMET],
     ['DMET 1003', 'Audio and Acoustics', 2, 2, 0, DMET, ['DMET 603', 'COMM 401']],
+    ['CSEN 1005', 'Natural Language Processing', 2, 2, 0, BOTH, ['CSEN 301'], 'elective'],
+    ['CSEN 1007', 'Distributed Systems', 2, 2, 0, BOTH, ['CSEN 602'], 'elective'],
+    ['CSEN 1009', 'Software Testing', 2, 2, 0, BOTH, ['CSEN 603'], 'elective'],
+    ['DMET 1005', 'Virtual Reality', 2, 2, 0, BOTH, ['DMET 502'], 'elective'],
+    ['DMET 1007', '3D Modelling', 2, 2, 0, BOTH, ['DMET 502'], 'elective'],
   ],
 };
 

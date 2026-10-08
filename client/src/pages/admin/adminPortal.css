@@ -219,6 +219,9 @@
 .advisor-management-result { display:flex; align-items:center; gap:16px; padding:20px; margin-top:20px; border:1px solid #daf1de; border-radius:12px; background:#f6faf5; flex-wrap:wrap; }
 .advisor-management-result > div { flex:1; overflow-wrap:anywhere; }
 .advisor-management-result p { margin:4px 0 10px; }
+/* The advising students page was built as a standalone screen; inside the portal it drops its own page frame. */
+.portal-content .app-shell { min-height:0; background:transparent; }
+.portal-content .app-shell .content { max-width:1280px; padding:0; }
 .advisor-history { margin-top:20px; }
 .advisor-history-cell h3 { font-size:14px; font-weight:650; margin:0 0 12px; }
 .users-table td.advisor-history-cell { padding:20px 22px; background:#f6faf5; white-space:normal; }

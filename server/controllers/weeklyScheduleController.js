@@ -8,6 +8,11 @@ require('../models/Course');
 require('../models/CourseOffering');
 require('../models/Slot');
 const { requiredSessionsOf } = require('../utils/groupRules');
+const { getLatestActions } = require('../services/studentWorkflow');
+const { getWorkflowState } = require('../services/workflowStatus');
+
+// Stages in which an advising student's schedule is still being drafted by the advisor.
+const DRAFT_STAGES = ["Not Started", "Draft", "Reopened"];
 
 const DAYS = [
 "Saturday",
@@ -93,10 +98,47 @@ try {
     });
     }
 
+    // Advisors removed from the advising system keep their account but not the advisor work.
+    if (viewer.role === "advisor" && !viewer.inAdvisingSystem) {
+    return res.status(403).json({
+        message: "You are not in the advising system.",
+    });
+    }
+
+    /*
+     * An advising student's schedule moves through stages (draft, ready for
+     * student review, ... processed). The stage is derived from the student's
+     * latest workflow action, never stored. Staff see every stage; the student
+     * sees it only once it has been sent for review.
+     */
+    const isAdvising = student.studentType === "Advising";
+    let stage = "Processed";
+
+    if (isAdvising) {
+    const latest = (await getLatestActions([student._id])).get(String(student._id));
+    stage = getWorkflowState("Advising", latest?.action).status;
+    }
+
+    const hiddenFromStudent = isStudent && isAdvising;
+    const notReady = {
+    message: "Your schedule is not ready for review yet",
+    };
+
+    if (hiddenFromStudent && DRAFT_STAGES.includes(stage)) {
+    return res.status(404).json(notReady);
+    }
+
+    // An incomplete draft stays hidden from the student; staff are told what is wrong.
+    const incomplete = (message) =>
+    hiddenFromStudent
+        ? res.status(404).json(notReady)
+        : res.status(409).json({ message });
+
     const schedule = await StudentSchedule.findOne({
     student: student._id,
     term: termId,
-    status: "Processed",
+    // A normal student only ever has a processed standard schedule.
+    ...(isAdvising ? {} : { status: "Processed" }),
     })
     .populate("term", "academicYear season")
     .populate({
@@ -112,15 +154,14 @@ try {
 
     if (!schedule) {
     return res.status(404).json({
-        message:
-        "No processed schedule is available for this student and term",
+        message: isAdvising
+        ? "No schedule is available for this student and term"
+        : "No processed schedule is available for this student and term",
     });
     }
 
     if (!schedule.term || schedule.courses.length === 0) {
-    return res.status(409).json({
-        message: "The saved schedule has missing data",
-    });
+    return incomplete("The saved schedule has missing data");
     }
 
     const sessions = [];
@@ -136,9 +177,7 @@ try {
     const course = offering?.course;
 
     if (!course) {
-        return res.status(409).json({
-        message: "A course referenced by the schedule is unavailable",
-        });
+        return incomplete("A course referenced by the schedule is unavailable");
     }
 
     for (const [field, expectedType] of slotFields) {
@@ -152,10 +191,7 @@ try {
         !Number.isInteger(required) ||
         slots.length !== required
         ) {
-        return res.status(409).json({
-            message:
-            "The saved schedule has missing or inconsistent sessions",
-        });
+        return incomplete("The saved schedule has missing or inconsistent sessions");
         }
 
         for (const slot of slots) {
@@ -165,9 +201,7 @@ try {
             !DAYS.includes(slot.day) ||
             !offering.slots.some((item) => String(item._id) === String(slot._id))
         ) {
-            return res.status(409).json({
-            message: "The saved schedule contains an invalid session",
-            });
+            return incomplete("The saved schedule contains an invalid session");
         }
 
         sessions.push({
@@ -219,7 +253,8 @@ academicYear: schedule.term.academicYear,
 season: schedule.term.season,
 name: `${schedule.term.season} ${schedule.term.academicYear}`,
 },
-        status: schedule.status,
+        // Advising: the workflow stage. Normal: always "Processed".
+        status: isAdvising ? stage : schedule.status,
         studyGroup: schedule.studyGroup,
         sessions,
         daysOff,

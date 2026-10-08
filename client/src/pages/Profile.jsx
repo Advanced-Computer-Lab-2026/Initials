@@ -2,10 +2,14 @@ import { useEffect, useState } from 'react'
 import api from '../api/axios'
 import AdvisorHistoryTable from '../components/AdvisorHistoryTable'
 
+// Requirement 4: what a student sees about themselves. A row with no value is left out.
 const STUDENT_ROWS = [
   ['Student ID', (p) => p.studentId], ['Student type', (p) => p.studentType],
-  ['Major', (p) => p.major], ['Current semester', (p) => p.currentSemester],
-  ['Academic standing', (p) => p.academicStanding], ['Advisor', (p) => p.advisor?.fullName || p.advisor?.name],
+  ['Faculty', (p) => p.faculty], ['Major', (p) => p.major],
+  ['Current semester', (p) => p.currentSemester], ['Academic standing', (p) => p.academicStanding],
+  // Only advising students have an advisor, so only they get this row.
+  ['Assigned advisor', (p) => p.studentType !== 'Advising' ? '' : p.advisor?.fullName ? `${p.advisor.fullName} (${p.advisor.email})` : 'Not assigned yet'],
+  ['Advising reason', (p) => p.advisingReason],
   ['Schedule status', (p) => p.scheduleStatus],
 ]
 const roleLabel = (role) => ({ administrator: 'Administrator', coordinator: 'Coordinator', advisor: 'Advisor', student: 'Student' }[role] || role)

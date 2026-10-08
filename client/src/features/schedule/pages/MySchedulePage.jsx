@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useAuth } from '../../../context/AuthContext'
 import { useScheduleSession } from '../ScheduleSessionContext'
 import { useApiQuery } from '../hooks/useApiQuery'
 import WeeklySchedule, { DaysOffSummary } from '../components/WeeklySchedule'
@@ -19,6 +20,7 @@ import { placementLabel } from '../utils/groups'
 // Req 49: download or print my processed schedule.
 export default function MySchedulePage() {
   const { studentId, termId, term } = useScheduleSession();
+  const { user } = useAuth();
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState(null);
 
@@ -33,10 +35,17 @@ export default function MySchedulePage() {
     return (
       <>
         <PageHeader title="Weekly schedule" />
-        <EmptyState title="No schedule for this term yet">
-          You haven't been placed in a schedule group for {term?.name ?? 'this term'}. Your schedule
-          appears here once a coordinator assigns you to a group.
-        </EmptyState>
+        {user.studentType === 'Advising' ? (
+          <EmptyState title="No schedule to review yet">
+            Your schedule for {term?.name ?? 'this term'} appears here once your advisor marks it
+            ready for your review.
+          </EmptyState>
+        ) : (
+          <EmptyState title="No schedule for this term yet">
+            You haven't been placed in a schedule group for {term?.name ?? 'this term'}. Your schedule
+            appears here once a coordinator assigns you to a group.
+          </EmptyState>
+        )}
       </>
     );
   }

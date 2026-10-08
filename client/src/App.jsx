@@ -38,6 +38,11 @@ function AdvisorStudentsHome() {
   const { user } = useAuth()
   return user.inAdvisingSystem ? <AdvisingStudents /> : <Navigate to="/dashboard" replace />
 }
+// Only advising students have an advisor; a normal student is sent back to the dashboard.
+function MyAdvisorHome() {
+  const { user } = useAuth()
+  return user.studentType === 'Advising' ? <AssignedAdvisor /> : <Navigate to="/dashboard" replace />
+}
 function App() {
   return <Routes>
     <Route path="/login" element={<Login />} />
@@ -51,13 +56,13 @@ function App() {
       </Route>
     </Route>
     <Route element={<ProtectedRoute roles={['advisor']} />}>
-      <Route path="/advisor/students" element={<AdvisorStudentsHome />} />
+      <Route element={<Layout />}><Route path="/advisor/students" element={<AdvisorStudentsHome />} /></Route>
     </Route>
     <Route element={<ProtectedRoute roles={['coordinator']} />}>
       <Route element={<Layout />}><Route path="/advisors" element={<AdvisorManagement />} />{coordinatorScheduleRoutes}</Route>
     </Route>
     <Route element={<ProtectedRoute roles={['student']} />}>
-      <Route element={<Layout />}><Route path="/my-advisor" element={<AssignedAdvisor />} />{studentScheduleRoutes}</Route>
+      <Route element={<Layout />}><Route path="/my-advisor" element={<MyAdvisorHome />} />{studentScheduleRoutes}</Route>
     </Route>
     <Route element={<ProtectedRoute roles={['coordinator', 'administrator']} />}>
       <Route element={<Layout />}>
