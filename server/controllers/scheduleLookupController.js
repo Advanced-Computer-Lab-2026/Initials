@@ -14,7 +14,7 @@ const StudentSchedule = require('../models/StudentSchedule');
 const CourseOffering = require('../models/CourseOffering');
 require('../models/Slot');
 const { requiredSessionsOf } = require('../utils/groupRules');
-require('../models/Course');
+const Course = require('../models/Course');
 
 const DAYS = [
   "Saturday",
@@ -189,9 +189,42 @@ async function listSchedulableOfferings(req, res) {
         first.courseCode.localeCompare(second.courseCode)
       );
 
+    // Catalogue courses for this major and semester that cannot be scheduled yet, and why.
+    const ready = new Set(result.map((offering) => offering.courseCode));
+    const pending = (
+      await Course.find({ facultyMajor: major, recommendedSemester: semester })
+        .select("courseCode name")
+        .sort({ courseCode: 1 })
+        .lean()
+    ).filter((course) => !ready.has(course.courseCode));
+
+    const termOfferings = await CourseOffering.find({
+      term: termId,
+      course: { $in: pending.map((course) => course._id) },
+    })
+      .select("course isPublished")
+      .lean();
+    const offeringByCourse = new Map(
+      termOfferings.map((offering) => [String(offering.course), offering])
+    );
+
+    const unavailableCourses = pending.map((course) => {
+      const offering = offeringByCourse.get(String(course._id));
+      return {
+        courseCode: course.courseCode,
+        courseName: course.name,
+        reason: !offering
+          ? "No course offering in this term yet"
+          : !offering.isPublished
+            ? "Its course offering in this term is not published"
+            : `Its course offering is not open to ${major} semester ${semester}`,
+      };
+    });
+
     return res.status(200).json({
       message: "Schedulable offerings retrieved",
       offerings: result,
+      unavailableCourses,
     });
   } catch (error) {
     console.error("List schedulable offerings failed:", error.name);

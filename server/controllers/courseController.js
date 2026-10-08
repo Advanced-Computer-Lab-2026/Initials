@@ -104,7 +104,7 @@ const validateMajors = (
     }
 
     if (cleanedMajors.some((major) => !COURSE_MAJORS.includes(major))) {
-        return { valid: false, message: 'Course majors must be MET or DMET.' };
+        return { valid: false, message: 'Course majors must be CS or DMET.' };
     }
 
     return {

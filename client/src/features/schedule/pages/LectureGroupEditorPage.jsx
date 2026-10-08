@@ -86,6 +86,22 @@ export default function LectureGroupEditorPage() {
     [offeringsQuery.data, groupNumber],
   );
 
+  // Catalogue courses for this semester that cannot be put in a group yet, and why.
+  const unavailable = useMemo(
+    () =>
+      [
+        ...(offeringsQuery.data?.offerings ?? [])
+          .filter((offering) => offering.requiredSessions.lecture === 0)
+          .map((offering) => ({
+            courseCode: offering.courseCode,
+            courseName: offering.courseName,
+            reason: 'Its course offering has no lecture slots yet',
+          })),
+        ...(offeringsQuery.data?.unavailableCourses ?? []),
+      ].sort((first, second) => first.courseCode.localeCompare(second.courseCode)),
+    [offeringsQuery.data],
+  );
+
   const slotIndex = useMemo(() => {
     const index = new Map();
     for (const offering of offerings) {
@@ -356,8 +372,10 @@ export default function LectureGroupEditorPage() {
           ) : offeringsQuery.error ? (
             <ErrorNotice error={offeringsQuery.error} onRetry={offeringsQuery.reload} />
           ) : offerings.length === 0 ? (
-            <EmptyState title="No published courses for this semester">
-              No published course offering in this term is open to {form.major} semester {semester}.
+            <EmptyState title="No courses can be scheduled yet">
+              {unavailable.length > 0
+                ? `None of the ${form.major} semester ${semester} courses has a published offering with lecture slots in this term. See what each one is missing below.`
+                : `The course catalogue has no ${form.major} semester ${semester} courses. An administrator adds them under Course catalogue.`}
             </EmptyState>
           ) : (
             <div className="grid gap-4 lg:grid-cols-2">
@@ -415,6 +433,28 @@ export default function LectureGroupEditorPage() {
                   </article>
                 );
               })}
+            </div>
+          )}
+
+          {unavailable.length > 0 && (
+            <div className="mt-4 rounded-lg border border-line bg-white">
+              <h3 className="border-b border-line px-4 py-3 text-sm font-bold">
+                {form.major} semester {semester} courses that can't be scheduled yet
+              </h3>
+              <ul className="divide-y divide-line">
+                {unavailable.map((course) => (
+                  <li key={course.courseCode} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
+                    <span>
+                      <span className="font-semibold">{course.courseCode}</span>{' '}
+                      <span className="text-muted">{course.courseName}</span>
+                    </span>
+                    <span className="text-muted">{course.reason}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="border-t border-line px-4 py-3 text-xs text-muted">
+                An administrator creates the offering, adds its slots and publishes it under Course offerings.
+              </p>
             </div>
           )}
         </section>

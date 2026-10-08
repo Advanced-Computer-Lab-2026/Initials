@@ -152,8 +152,8 @@ function validateImport(text, existing) {
 
 const TEMPLATE =
   'courseCode,name,creditHours,courseType,facultyMajor,recommendedSemester,offeringSeason,prerequisites\n' +
-  'CSEN 102,Introduction to Computer Science,6,core,MET;CS,1,Winter;Spring,\n' +
-  'CSEN 202,Introduction to Computer Programming,6,core,MET,2,Spring,CSEN 102\n';
+  'CSEN 102,Introduction to Computer Science,6,core,CS;DMET,1,Winter;Spring,\n' +
+  'CSEN 202,Introduction to Computer Programming,6,core,CS,2,Spring,CSEN 102\n';
 
 /* ---- UI bits ---- */
 const inputCls = (err) =>
@@ -650,7 +650,7 @@ export default function ManageCatalogPage() {
                 <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { onFile(e.target.files[0]); e.target.value = ''; }} />
                 <p className="font-semibold text-[#163B32]">{imp.fileName || 'Drop a CSV file here or click to browse'}</p>
                 <p className="text-sm text-[#163B32]/70 mt-1">Columns: courseCode, name, creditHours, courseType, facultyMajor, recommendedSemester, offeringSeason, prerequisites</p>
-                <p className="text-xs text-[#163B32]/70 mt-1">Use ; between multiple majors, seasons, or prerequisites. Example: MET;CS and Winter;Spring.</p>
+                <p className="text-xs text-[#163B32]/70 mt-1">Use ; between multiple majors, seasons, or prerequisites. Example: CS;DMET and Winter;Spring.</p>
               </label>
               <button onClick={downloadTemplate} className="text-sm font-semibold text-[#236347] underline hover:text-[#163B32]">Download a template</button>
 

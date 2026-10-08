@@ -116,7 +116,7 @@ test('account access and instructor identities', async (t) => {
       assert(options.status.includes('Processed'));
       assert(options.status.includes('Swap Expired'));
       assert(options.advisor.includes('No advisor'));
-      assert(options.major.includes('MET'));
+      assert(options.major.includes('CS'));
       assert(options.account.includes('inactive'));
       assert.equal(options.semester.length, 10);
     });
@@ -134,7 +134,7 @@ test('account access and instructor identities', async (t) => {
         };
         const response = await request('/api/offerings', adminToken, {
           course: '670000000000000000000010', term: '670000000000000000000011',
-          instructors: [accounts[1]._id], eligibleGroups: [{ major: 'MET', semester: 1 }],
+          instructors: [accounts[1]._id], eligibleGroups: [{ major: 'CS', semester: 1 }],
         }, 'POST');
         assert.equal(response.status, 400);
         assert.equal((await response.json()).message, 'Choose instructors from the instructor directory.');
