@@ -71,7 +71,7 @@ const courseSchema = new mongoose.Schema({
 
 const Course = mongoose.model('Course', courseSchema);
 
-// Removes leftover indexes (like the old code_1) that are no longer in the schema
-Course.syncIndexes().catch((err) => console.error('Index sync failed:', err.message));
+// Mongoose creates schema indexes after connecting. Removing obsolete indexes
+// with syncIndexes belongs in an explicit migration, not model import/startup.
 
 module.exports = Course;
