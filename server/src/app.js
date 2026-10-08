@@ -22,6 +22,7 @@ app.use('/api/auth', authRoutes)
 app.use('/api/notifications', notificationRoutes)
 app.use('/api/advisor/students', advisorStudentRoutes)
 app.use('/api/students', studentRoutes)
+app.use('/api/advisors', require('../routes/advisorRoutes'))
 const adminOnly = [protect, authorizeRoles('administrator')]
 app.use('/api/users', adminOnly, userRoutes)
 app.use('/api/instructors', adminOnly, instructorRoutes)

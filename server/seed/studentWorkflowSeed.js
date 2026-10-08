@@ -10,6 +10,7 @@ const connectDB = require('../config/db');
 const User = require('../models/User');
 const Student = require('../models/Student');
 const WorkflowAction = require('../models/WorkflowAction');
+const { setStudentAdvisor } = require('../services/advisorAssignment');
 
 const SALT_ROUNDS = 10;
 
@@ -70,7 +71,7 @@ async function seed() {
   }
 
   for (const { student, actions } of samples) {
-    const fields = { ...student, advisor: advisorIdByEmail.get(student.advisor) ?? null };
+    const { advisor, ...fields } = student;
 
     let doc = await Student.findOne({ studentId: student.studentId });
     if (doc) {
@@ -79,6 +80,8 @@ async function seed() {
     } else {
       doc = await Student.create({ ...fields, password: await newPassword(created, student.email, 'student') });
     }
+    // Sets Student.advisor and records the assignment in the advisor history.
+    await setStudentAdvisor(doc, advisorIdByEmail.get(advisor) ?? null);
 
     await WorkflowAction.deleteMany({ student: doc._id });
 

@@ -5,6 +5,7 @@ const User = require('../models/User');
 const Student = require('../models/Student');
 const { isGucEmail, emailMatchesRole } = require('../utils/emailRules');
 const { sendEmail } = require('../utils/sendEmail');
+const { getAdvisorHistory } = require('../services/advisorAssignment');
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
@@ -161,6 +162,11 @@ async function getMe(req, res) {
     // Only students have an advisor; swap the stored id for the advisor's name and email.
     if (req.user instanceof Student) {
       await req.user.populate('advisor', 'fullName email');
+    }
+    // An advisor's profile also carries the students they have advised.
+    if (req.user.role === 'advisor') {
+      const advisingHistory = await getAdvisorHistory(req.user._id);
+      return res.status(200).json({ user: { ...req.user.toObject(), advisingHistory } });
     }
 
     return res.status(200).json({ user: req.user });

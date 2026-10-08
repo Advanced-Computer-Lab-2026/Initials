@@ -27,6 +27,8 @@ export default function AdminLayout() {
       { name: 'Student profiles', path: base + '/students', icon: 'students' },
     ] : []),
     ...(user.role === 'advisor' ? [{ name: 'Advising students', path: '/advisor/students', icon: 'students' }] : []),
+    ...(user.role === 'coordinator' ? [{ name: 'Advisor management', path: '/advisors', icon: 'profile' }] : []),
+    ...(user.role === 'student' ? [{ name: 'My advisor', path: '/my-advisor', icon: 'profile' }] : []),
   ]
   const accountLinks = [
     { name: 'Notifications', path: base + '/notifications', icon: 'notifications' },

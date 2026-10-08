@@ -21,6 +21,8 @@ import StudentWorkflowList from './features/student-workflow/StudentWorkflowList
 import StudentSearch from './features/student-search/StudentSearch'
 import StudentDetails from './features/student-details/StudentDetails'
 import { useAuth } from './context/AuthContext'
+import AdvisorManagement from './components/AdvisorManagement'
+import AssignedAdvisor from './components/AssignedAdvisor'
 
 function AccountRedirect({ page }) {
   const { user } = useAuth()
@@ -44,6 +46,12 @@ function App() {
     </Route>
     <Route element={<ProtectedRoute roles={['advisor']} />}>
       <Route path="/advisor/students" element={<AdvisingStudents />} />
+    </Route>
+    <Route element={<ProtectedRoute roles={['coordinator']} />}>
+      <Route element={<Layout />}><Route path="/advisors" element={<AdvisorManagement />} /></Route>
+    </Route>
+    <Route element={<ProtectedRoute roles={['student']} />}>
+      <Route element={<Layout />}><Route path="/my-advisor" element={<AssignedAdvisor />} /></Route>
     </Route>
     <Route element={<ProtectedRoute roles={['coordinator', 'administrator']} />}>
       <Route element={<Layout />}>

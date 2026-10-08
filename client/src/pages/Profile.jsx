@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import api from '../api/axios'
+import AdvisorHistoryTable from '../components/AdvisorHistoryTable'
 
 const STUDENT_ROWS = [
   ['Student ID', (p) => p.studentId], ['Student type', (p) => p.studentType],
@@ -27,6 +28,6 @@ export default function Profile() {
     <header className="portal-page-heading"><div><p className="portal-eyebrow">MY ACCOUNT</p><h1>My profile</h1><p>Your university identity and account information.</p></div></header>
     {loading && <div className="portal-card portal-state" role="status">Loading your profile…</div>}
     {error && <p className="portal-error" role="alert">{error}</p>}
-    {profile && <article className="portal-card"><header className="profile-hero"><span className="portal-avatar">{initials}</span><div><h2>{profile.fullName}</h2><p>{profile.email}</p></div><span className="profile-status">{profile.isActive ? 'Active account' : 'Inactive account'}</span></header><section className="profile-section"><h3>Account details</h3><dl className="profile-fields">{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || '—'}</dd></div>)}</dl></section>{studentRows.length > 0 && <section className="profile-section"><h3>Academic information</h3><dl className="profile-fields">{studentRows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>}</article>}
+    {profile && <article className="portal-card"><header className="profile-hero"><span className="portal-avatar">{initials}</span><div><h2>{profile.fullName}</h2><p>{profile.email}</p></div><span className="profile-status">{profile.isActive ? 'Active account' : 'Inactive account'}</span></header><section className="profile-section"><h3>Account details</h3><dl className="profile-fields">{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || '—'}</dd></div>)}</dl></section>{studentRows.length > 0 && <section className="profile-section"><h3>Academic information</h3><dl className="profile-fields">{studentRows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>}{profile.role === 'advisor' && <section className="profile-section"><h3>Advising history</h3><AdvisorHistoryTable history={profile.advisingHistory || []} emptyText="You have not been assigned any students yet." /></section>}</article>}
   </div>
 }
