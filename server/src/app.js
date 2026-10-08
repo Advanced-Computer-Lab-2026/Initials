@@ -10,6 +10,8 @@ const { protect, authorizeRoles } = require('../middleware/authMiddleware')
 const termRoutes = require('../routes/termRoutes')
 const courseRoutes = require('../routes/courseRoutes')
 const offeringRoutes = require('../routes/offeringRoutes')
+const userRoutes = require('../routes/userRoutes')
+const instructorRoutes = require('../routes/instructorRoutes')
 
 const app = express()
 
@@ -21,6 +23,8 @@ app.use('/api/notifications', notificationRoutes)
 app.use('/api/advisor/students', advisorStudentRoutes)
 app.use('/api/students', studentRoutes)
 const adminOnly = [protect, authorizeRoles('administrator')]
+app.use('/api/users', adminOnly, userRoutes)
+app.use('/api/instructors', adminOnly, instructorRoutes)
 app.use('/api/terms', adminOnly, termRoutes)
 app.use('/api/courses', adminOnly, courseRoutes)
 app.use('/api/offerings', adminOnly, offeringRoutes)

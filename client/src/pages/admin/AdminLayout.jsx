@@ -17,13 +17,14 @@ export default function AdminLayout() {
   const links = [
     { name: 'Dashboard', path: admin ? '/admin' : '/dashboard', icon: 'dashboard' },
     ...(admin ? [
+      { name: 'All users', path: '/admin/users', icon: 'students' },
+      { name: 'Instructors', path: '/admin/instructors', icon: 'profile' },
       { name: 'Academic terms', path: '/admin/terms', icon: 'terms' },
       { name: 'Course catalogue', path: '/admin/catalog', icon: 'catalog' },
       { name: 'Course offerings', path: '/admin/offerings', icon: 'dashboard' },
     ] : []),
     ...(['administrator', 'coordinator'].includes(user.role) ? [
-      { name: 'Student workflows', path: base + '/students', icon: 'students' },
-      { name: 'Student search', path: base + '/student-search', icon: 'search' },
+      { name: 'Student profiles', path: base + '/students', icon: 'students' },
     ] : []),
     ...(user.role === 'advisor' ? [{ name: 'Advising students', path: '/advisor/students', icon: 'students' }] : []),
   ]
@@ -47,11 +48,11 @@ export default function AdminLayout() {
       {menuOpen && <button className="portal-overlay" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}
       <aside className={'portal-sidebar' + (menuOpen ? ' is-open' : '')} aria-label="Main navigation">
         <Link to={homePathForRole(user.role)} className="portal-brand" onClick={() => setMenuOpen(false)}><span className="portal-brand-mark">G</span><span>GUC <strong>{admin ? 'Admin' : 'Portal'}</strong><small>University schedule management</small></span></Link>
-        <nav className="portal-navigation"><p className="portal-nav-label">Workspace</p>{links.map(renderLink)}<p className="portal-nav-label portal-account-label">My account</p>{accountLinks.map(renderLink)}</nav>
+        <nav className="portal-navigation"><p className="portal-nav-label">Workspace</p>{links.map(renderLink)}</nav>
         <div className="portal-sidebar-footer"><div className="portal-user"><span className="portal-avatar">{initials}</span><div><strong>{user.fullName}</strong><small>{roleLabel}</small></div></div><button className="portal-logout" onClick={() => { logout(); navigate('/login', { replace: true }) }}><PortalIcon name="logout" />Log out</button></div>
       </aside>
       <div className="portal-main">
-        <header className="portal-topbar"><div className="portal-topbar-title"><button className="portal-menu-button" aria-label="Open navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><PortalIcon name="menu" /></button><span className="portal-breadcrumb">{admin ? 'Admin portal' : roleLabel} <span>/</span> <strong>{activeTitle}</strong></span></div><div className="portal-topbar-actions"><NotificationBell /><Link className="portal-profile-link" to={base + '/profile'} aria-label="View my profile"><span className="portal-avatar">{initials}</span><span>{user.fullName}</span></Link></div></header>
+        <header className="portal-topbar"><div className="portal-topbar-title"><button className="portal-menu-button" aria-label="Open navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><PortalIcon name="menu" /></button><span className="portal-breadcrumb">{admin ? 'Admin portal' : roleLabel} <span>/</span> <strong>{activeTitle}</strong></span></div><div className="portal-topbar-actions"><NotificationBell /><Link className="portal-profile-link" to={base + '/profile'} aria-label="View my profile"><span className="portal-avatar">{initials}</span><span className="portal-profile-text"><strong>My profile</strong><small>{user.fullName}</small></span><PortalIcon name="arrow" /></Link></div></header>
         <main className="portal-content"><Outlet /></main>
       </div>
     </div>

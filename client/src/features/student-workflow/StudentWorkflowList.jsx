@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { fetchStudentWorkflowStatuses } from './studentWorkflowApi.js'
+import { fetchStudentWorkflowStatuses, fetchStudentFilterOptions } from './studentWorkflowApi.js'
 import StudentTable from './StudentTable.jsx'
+import PortalIcon from '../../components/PortalIcon'
 import './studentWorkflow.css'
 
 const ALL = 'All'
@@ -27,6 +28,9 @@ function StudentWorkflowList() {
   const [students, setStudents] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [availableFilters, setAvailableFilters] = useState({})
+  const filterDialog = useRef(null)
   const [params, setParams] = useSearchParams()
   const search = params.get('q') ?? ''
   const filters = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.key, params.get(f.key) ?? ALL])), [params])
@@ -35,13 +39,18 @@ function StudentWorkflowList() {
   }
 
   useEffect(() => {
-    fetchStudentWorkflowStatuses()
-      .then(setStudents)
+    Promise.all([fetchStudentWorkflowStatuses(), fetchStudentFilterOptions()])
+      .then(([rows, options]) => { setStudents(rows); setAvailableFilters(options) })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
   }, [])
 
-  // Each dropdown only offers values that still have students under the other filters.
+  useEffect(() => {
+    if (filtersOpen) filterDialog.current?.showModal()
+    else filterDialog.current?.close()
+  }, [filtersOpen])
+
+  // Options come from the full domain, never from the currently filtered results.
   const { visible, options } = useMemo(() => {
     const searched = students.filter((s) => matchesSearch(s, search.trim().toLowerCase()))
     const passes = (s, skipKey) =>
@@ -49,14 +58,15 @@ function StudentWorkflowList() {
 
     const options = {}
     for (const f of FILTERS) {
-      const values = new Set(searched.filter((s) => passes(s, f.key)).map(f.value))
+      const values = new Set([...(availableFilters[f.key] || []), ...students.map(f.value)].filter(Boolean))
       if (filters[f.key] !== ALL) values.add(filters[f.key])
       options[f.key] = [...values].sort(f.numeric ? (a, b) => a - b : undefined)
     }
 
     return { visible: searched.filter((s) => passes(s)), options }
-  }, [students, search, filters])
+  }, [students, search, filters, availableFilters])
 
+  const activeFilters = FILTERS.filter((filter) => filters[filter.key] !== ALL)
   const hasActiveFilters = search !== '' || FILTERS.some((f) => filters[f.key] !== ALL)
 
   function setFilter(key, value) {
@@ -71,8 +81,8 @@ function StudentWorkflowList() {
     <section className="sw-page">
       <header className="sw-header">
         <p className="portal-eyebrow">STUDENT MANAGEMENT</p>
-        <h1>Student workflows</h1>
-        <p>All GUC students and where each one is in the scheduling workflow. Select a student to open their details.</p>
+        <h1>Student profiles</h1>
+        <p>Search students, review their profiles and follow their scheduling progress.</p>
       </header>
 
       <div className="sw-filters">
@@ -83,12 +93,16 @@ function StudentWorkflowList() {
           onChange={(e) => setSearch(e.target.value)}
           aria-label="Search students"
         />
+        <button type="button" className="sw-button-secondary sw-filter-toggle" aria-expanded={filtersOpen} aria-controls="student-filter-panel" onClick={() => setFiltersOpen(!filtersOpen)}><PortalIcon name="filter" />Filtering{activeFilters.length > 0 && <span className="sw-filter-count">{activeFilters.length}</span>}</button>
         <button type="button" className="sw-button-secondary" onClick={clearFilters} disabled={!hasActiveFilters}>
           Clear filters
         </button>
       </div>
 
-      <div className="sw-filter-grid">
+      <dialog ref={filterDialog} id="student-filter-panel" className="student-filter-dialog" aria-labelledby="student-filter-title" onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); setFiltersOpen(false) } }} onCancel={() => setFiltersOpen(false)} onClose={() => setFiltersOpen(false)} onClick={(event) => { if (event.target === event.currentTarget) setFiltersOpen(false) }}>
+        <div className="student-filter-content">
+        <header className="student-filter-header"><div className="student-filter-heading-icon"><PortalIcon name="filter" /></div><div><p>REFINE YOUR VIEW</p><h2 id="student-filter-title">Filter student profiles</h2></div><button type="button" className="student-filter-close" aria-label="Close filters" onClick={() => setFiltersOpen(false)}>×</button></header>
+        <div className="student-filter-body"><p className="student-filter-intro">Choose any combination. All options stay available, even when there are no matching students.</p><div className="sw-filter-grid">
         {FILTERS.map((f) => (
           <label key={f.key}>
             <span>{f.label}</span>
@@ -100,7 +114,10 @@ function StudentWorkflowList() {
             </select>
           </label>
         ))}
-      </div>
+      </div></div><footer className="student-filter-footer"><span role="status">{visible.length === 0 ? 'No students available' : `${visible.length} ${visible.length === 1 ? 'student' : 'students'} found`}</span><div><button type="button" className="portal-button secondary" onClick={clearFilters} disabled={!hasActiveFilters}>Reset filters</button><button type="button" className="portal-button" onClick={() => setFiltersOpen(false)}>Show results <PortalIcon name="arrow" /></button></div></footer>
+        </div>
+      </dialog>
+      {activeFilters.length > 0 && <div className="sw-filter-chips" aria-label="Applied filters">{activeFilters.map((filter) => <button key={filter.key} onClick={() => setFilter(filter.key, ALL)} aria-label={"Remove " + filter.label + " filter"}>{filter.label}: {filters[filter.key]}<span aria-hidden="true">×</span></button>)}</div>}
 
       {loading && <p className="sw-message">Loading students…</p>}
       {error && <p className="sw-message sw-error">Could not load students: {error}</p>}
@@ -110,7 +127,7 @@ function StudentWorkflowList() {
           <p className="sw-count">
             Showing {visible.length} of {students.length} students
           </p>
-          <StudentTable students={visible} emptyMessage="No students match these filters." />
+          <StudentTable students={visible} emptyMessage="No students available" />
         </>
       )}
     </section>

@@ -43,7 +43,7 @@ async function login(req, res) {
     }
 
     if (!user.isActive) {
-      return res.status(403).json({ message: 'Account is inactive' });
+      return res.status(403).json({ message: 'Your account has been deactivated.' });
     }
 
     const token = jwt.sign(

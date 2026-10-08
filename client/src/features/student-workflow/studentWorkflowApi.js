@@ -13,6 +13,10 @@ export function fetchStudentWorkflowStatuses() {
   return getJson('/students/workflow-status')
 }
 
+export function fetchStudentFilterOptions() {
+  return getJson('/students/filter-options')
+}
+
 export function fetchStudentDetails(id) {
   return getJson(`/students/${encodeURIComponent(id)}`)
 }

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+require('./Instructor');
 
 
 const eligibleGroupSchema = new mongoose.Schema(
@@ -36,14 +37,11 @@ const courseOfferingSchema = new mongoose.Schema(
             required: true
         },
 
-        /*
-         These reference User.
-         Your teammate's User model can be merged later.
-        */
+        // Stable IDs in the fixed instructor directory, independent of users.
         instructors: [
             {
                 type: mongoose.Schema.Types.ObjectId,
-                ref: 'User'
+                ref: 'Instructor'
             }
         ],
 

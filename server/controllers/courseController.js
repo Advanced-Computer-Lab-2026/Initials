@@ -1,4 +1,5 @@
 const Course = require('../models/Course');
+const { majors: COURSE_MAJORS } = require('../../shared/academicOptions.json');
 
 // Turns any error into a response the frontend form can show
 const sendError = (res, error, action) => {
@@ -100,6 +101,10 @@ const validateMajors = (
             message:
                 'At least one valid major is required.'
         };
+    }
+
+    if (cleanedMajors.some((major) => !COURSE_MAJORS.includes(major))) {
+        return { valid: false, message: 'Course majors must be MET or DMET.' };
     }
 
     return {

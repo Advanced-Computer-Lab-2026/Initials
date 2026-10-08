@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
+import academicOptions from '../../../../shared/academicOptions.json';
+const MAJORS = academicOptions.majors;
 
 const API = '/api/offerings';
 const TERMS_API = '/api/terms';
@@ -90,6 +92,8 @@ export default function ManageOfferingsPage() {
   const [offerings, setOfferings] = useState([]);
   const [terms, setTerms] = useState([]);
   const [courses, setCourses] = useState([]);
+  const [instructors, setInstructors] = useState([]);
+  const displayInstructor = (value) => instructorLabel(instructors.find((item) => item._id === getId(value)) || value);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
@@ -105,7 +109,7 @@ export default function ManageOfferingsPage() {
   const [offeringError, setOfferingError] = useState('');
   const [savingOffering, setSavingOffering] = useState(false);
   const [instructorInput, setInstructorInput] = useState('');
-  const [groupMajor, setGroupMajor] = useState('MET');
+  const [groupMajor, setGroupMajor] = useState('');
   const [groupSemester, setGroupSemester] = useState('1');
 
   const [slotPanel, setSlotPanel] = useState(null);
@@ -135,14 +139,16 @@ export default function ManageOfferingsPage() {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [offeringRes, termRes, courseRes] = await Promise.all([
+      const [offeringRes, termRes, courseRes, instructorRes] = await Promise.all([
         axios.get(API),
         axios.get(TERMS_API),
         axios.get(COURSES_API),
+        axios.get('/api/instructors'),
       ]);
       setOfferings(offeringRes.data || []);
       setTerms(termRes.data || []);
       setCourses(courseRes.data || []);
+      setInstructors(instructorRes.data || []);
       setError('');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load course offerings.');
@@ -191,11 +197,13 @@ export default function ManageOfferingsPage() {
     setOfferingErrors({});
     setOfferingError('');
     setInstructorInput('');
-    setGroupMajor('MET');
+    setGroupMajor('');
     setGroupSemester('1');
   };
 
   const openEditOffering = (offering) => {
+    setGroupMajor('');
+    setGroupSemester('1');
     setEditingOfferingId(offering._id);
     setOfferingPanel({
       course: getId(offering.course),
@@ -215,18 +223,30 @@ export default function ManageOfferingsPage() {
     setOfferingError('');
   };
 
+  const selectedInstructorIds = [...(offeringPanel?.instructors || []), ...(instructorInput ? [instructorInput] : [])];
+  const selectedMajors = [...new Set([...(offeringPanel?.eligibleGroups || []).map((group) => group.major), ...(groupMajor ? [groupMajor] : [])])];
+  const availableMajors = MAJORS.filter((major) => selectedInstructorIds.every((id) =>
+    instructors.find((instructor) => instructor._id === id)?.majors.includes(major)
+  ));
+  const availableInstructors = instructors.filter((instructor) =>
+    !offeringPanel?.instructors.includes(instructor._id) && selectedMajors.every((major) => instructor.majors.includes(major))
+  );
+
   const validateOffering = (form) => {
     const errors = {};
     if (!editingOfferingId && !form.course) errors.course = 'Choose a course.';
     if (!editingOfferingId && !form.term) errors.term = 'Choose an academic term.';
-    if (!form.instructors.length) errors.instructors = 'Add at least one instructor ID.';
+    if (!form.instructors.length) errors.instructors = 'Choose at least one instructor.';
     if (!form.eligibleGroups.length) errors.eligibleGroups = 'Add at least one eligible major/semester group.';
+    if (form.instructors.some((id) => form.eligibleGroups.some((group) =>
+      !instructors.find((instructor) => instructor._id === id)?.majors.includes(group.major)
+    ))) errors.instructors = 'Each selected instructor must teach all selected majors. Remove incompatible instructors or major groups.';
     return errors;
   };
 
   const addInstructor = () => {
     const id = instructorInput.trim();
-    if (!id) return;
+    if (!availableInstructors.some((instructor) => instructor._id === id)) return;
     if (!offeringPanel.instructors.includes(id)) {
       setOfferingPanel((prev) => ({ ...prev, instructors: [...prev.instructors, id] }));
     }
@@ -236,7 +256,7 @@ export default function ManageOfferingsPage() {
   const addEligibleGroup = () => {
     const major = groupMajor.trim();
     const semester = Number(groupSemester);
-    if (!major || !semester) return;
+    if (!availableMajors.includes(major) || !semester) return;
     const exists = offeringPanel.eligibleGroups.some(
       (g) => g.major.toLowerCase() === major.toLowerCase() && Number(g.semester) === semester
     );
@@ -617,7 +637,7 @@ export default function ManageOfferingsPage() {
                         <div className="flex flex-wrap gap-2">
                           {(offering.instructors || []).length ? offering.instructors.map((ins) => (
                             <span key={getId(ins)} className="px-3 py-1 rounded-full bg-white border border-[#9EC898] text-sm text-[#163B32]">
-                              {instructorLabel(ins)}
+                              {displayInstructor(ins)}
                             </span>
                           )) : <span className="text-sm text-[#163B32]/60">None</span>}
                         </div>
@@ -675,7 +695,7 @@ export default function ManageOfferingsPage() {
                                   <td className="px-3 py-3">{slot.day}</td>
                                   <td className="px-3 py-3 whitespace-nowrap">{slot.startTime} – {slot.endTime}</td>
                                   <td className="px-3 py-3">{slot.room}</td>
-                                  <td className="px-3 py-3">{instructorLabel(slot.instructor)}</td>
+                                  <td className="px-3 py-3">{displayInstructor(slot.instructor)}</td>
                                   <td className="px-3 py-3">{slot.capacity}</td>
                                   <td className="px-3 py-3 font-semibold text-[#236347]">
                                     {slot.remainingCapacity ?? Number(slot.capacity || 0) - Number(slot.assignedCount || 0)}
@@ -756,23 +776,15 @@ export default function ManageOfferingsPage() {
               <section>
                 <h3 className="font-semibold text-[#163B32] mb-2">Instructors</h3>
                 <Field
-                  label="Instructor user ID"
+                  label="Select instructor"
                   error={offeringErrors.instructors}
-                  hint="Until the User module is merged, enter MongoDB User IDs here."
+                  hint="Only instructors who teach the selected majors are shown. Choose an instructor, then click Add."
                 >
                   <div className="flex gap-2">
-                    <input
-                      value={instructorInput}
-                      onChange={(e) => setInstructorInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          addInstructor();
-                        }
-                      }}
-                      placeholder="Paste instructor User ID"
-                      className={inputCls(offeringErrors.instructors)}
-                    />
+                    <select value={instructorInput} onChange={(event) => setInstructorInput(event.target.value)} className={inputCls(offeringErrors.instructors)} aria-label="Select instructor">
+                      <option value="">Choose an instructor</option>
+                      {availableInstructors.map((instructor) => <option key={instructor._id} value={instructor._id}>{instructor.fullName} ({instructor.majors.join(' / ')})</option>)}
+                    </select>
                     <button type="button" onClick={addInstructor} className="px-4 rounded-lg bg-[#236347] text-white font-semibold hover:bg-[#163B32] transition">
                       Add
                     </button>
@@ -782,7 +794,7 @@ export default function ManageOfferingsPage() {
                 <div className="flex flex-wrap gap-2 mt-3">
                   {offeringPanel.instructors.map((id) => (
                     <span key={id} className="of-pop inline-flex items-center gap-2 pl-3 pr-2 py-1 rounded-full bg-white border border-[#9EC898] text-xs text-[#163B32] max-w-full">
-                      <span className="truncate max-w-[280px]">{id}</span>
+                      <span className="truncate max-w-[280px]">{displayInstructor(id)}</span>
                       <button
                         type="button"
                         onClick={() => setOfferingPanel((prev) => ({ ...prev, instructors: prev.instructors.filter((x) => x !== id) }))}
@@ -800,7 +812,7 @@ export default function ManageOfferingsPage() {
                 <h3 className="font-semibold text-[#163B32] mb-2">Eligible major / semester groups</h3>
                 <div className="grid grid-cols-[1fr_1fr_auto] gap-2 items-end">
                   <Field label="Major">
-                    <input value={groupMajor} onChange={(e) => setGroupMajor(e.target.value)} className={inputCls()} placeholder="MET" />
+                    <select value={groupMajor} onChange={(e) => setGroupMajor(e.target.value)} className={inputCls()} aria-label="Eligible major"><option value="">Choose a major</option>{availableMajors.map((major) => <option key={major} value={major}>{major}</option>)}</select>
                   </Field>
                   <Field label="Semester">
                     <select value={groupSemester} onChange={(e) => setGroupSemester(e.target.value)} className={inputCls()}>
@@ -916,7 +928,7 @@ export default function ManageOfferingsPage() {
                 <select value={slotPanel.instructor} onChange={(e) => setSlotPanel({ ...slotPanel, instructor: e.target.value })} className={inputCls()}>
                   <option value="">No instructor assigned</option>
                   {currentInstructors.map((ins) => (
-                    <option key={getId(ins)} value={getId(ins)}>{instructorLabel(ins)}</option>
+                    <option key={getId(ins)} value={getId(ins)}>{displayInstructor(ins)}</option>
                   ))}
                 </select>
               </Field>

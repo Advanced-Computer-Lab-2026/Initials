@@ -1,6 +1,7 @@
 const dns = require('dns')
 const app = require('./src/app')
 const connectDB = require('./config/db')
+const { seedInstructors } = require('./seed/seedInstructors')
 
 const port = process.env.PORT || 5000
 
@@ -43,6 +44,7 @@ async function pickDnsForMongo() {
 async function startServer() {
   await pickDnsForMongo()
   await connectDB()
+  await seedInstructors()
 
   app.listen(port, () => console.log(`Server listening on port ${port}`))
 }

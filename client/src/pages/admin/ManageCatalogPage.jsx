@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
+import academicOptions from '../../../../shared/academicOptions.json';
 
 /* ---- Backend contract (change here if your API differs) ---- */
 const API = '/api/courses';              // GET list, POST create, PUT /:courseCode, DELETE /:courseCode
@@ -221,10 +222,7 @@ export default function ManageCatalogPage() {
       .sort((a, b) => a.recommendedSemester - b.recommendedSemester || a.courseCode.localeCompare(b.courseCode));
   }, [courses, search, typeFilter]);
 
-  const majors = useMemo(
-    () => [...new Set(['MET', 'DMET', ...courses.flatMap((c) => c.facultyMajor || [])])],
-    [courses]
-  );
+  const majors = academicOptions.majors;
 
   const byId = useMemo(() => new Map(courses.map((c) => [c._id, c])), [courses]);
   const codeOf = (p) => p.courseCode || byId.get(p._id)?.courseCode || String(p._id);
@@ -520,22 +518,10 @@ export default function ManageCatalogPage() {
                 <Field label="Faculty / majors" error={errors.facultyMajor}>
                   <div className="space-y-2">
                     <div className="flex gap-2">
-                      <input
-                        list="cm-majors"
-                        value={majorInput}
-                        onChange={(e) => setMajorInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            addMajor();
-                          }
-                        }}
-                        placeholder="MET"
-                        className={inputCls(errors.facultyMajor)}
-                      />
-                      <datalist id="cm-majors">
-                        {majors.map((m) => <option key={m} value={m} />)}
-                      </datalist>
+                      <select value={majorInput} onChange={(event) => setMajorInput(event.target.value)} className={inputCls(errors.facultyMajor)} aria-label="Faculty or major">
+                        <option value="">Choose a major</option>
+                        {majors.filter((major) => !form.facultyMajor.includes(major)).map((major) => <option key={major} value={major}>{major}</option>)}
+                      </select>
                       <button
                         type="button"
                         onClick={addMajor}

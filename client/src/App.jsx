@@ -15,6 +15,8 @@ import AdminDashboard from './pages/admin/AdminDashboard'
 import ManageTermsPage from './pages/admin/ManageTermsPage'
 import ManageCatalogPage from './pages/admin/ManageCatalogPage'
 import ManageOfferingsPage from './pages/admin/ManageOfferingsPage'
+import ManageUsersPage from './pages/admin/ManageUsersPage'
+import InstructorsPage from './pages/admin/InstructorsPage'
 import StudentWorkflowList from './features/student-workflow/StudentWorkflowList'
 import StudentSearch from './features/student-search/StudentSearch'
 import StudentDetails from './features/student-details/StudentDetails'
@@ -59,6 +61,8 @@ function App() {
         <Route path="terms" element={<ManageTermsPage />} />
         <Route path="catalog" element={<ManageCatalogPage />} />
         <Route path="offerings" element={<ManageOfferingsPage />} />
+        <Route path="users" element={<ManageUsersPage />} />
+        <Route path="instructors" element={<InstructorsPage />} />
         <Route path="students" element={<StudentWorkflowList />} />
         <Route path="student-search" element={<StudentSearch />} />
         <Route path="students/:id" element={<StudentDetails />} />

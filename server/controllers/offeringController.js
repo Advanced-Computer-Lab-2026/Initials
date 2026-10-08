@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const Instructor = require('../models/Instructor');
 
 const Course = require('../models/Course');
 const Term = require('../models/Term');
@@ -121,7 +122,7 @@ const validateEligibleGroups = (groups) => {
    VALIDATE INSTRUCTOR IDS
    ========================================================= */
 
-const validateInstructors = (instructors) => {
+const validateInstructors = async (instructors) => {
 
     if (
         !Array.isArray(instructors) ||
@@ -148,7 +149,7 @@ const validateInstructors = (instructors) => {
             return {
                 valid: false,
                 message:
-                    'One or more instructor ids are invalid.'
+                    'Choose instructors from the instructor directory.'
             };
         }
 
@@ -164,6 +165,11 @@ const validateInstructors = (instructors) => {
         }
     }
 
+
+    const count = await Instructor.countDocuments({ _id: { $in: uniqueInstructors } });
+    if (count !== uniqueInstructors.length) {
+        return { valid: false, message: 'Choose instructors from the instructor directory.' };
+    }
 
     return {
         valid: true,
@@ -669,7 +675,7 @@ const createOffering = async (
            ===================================================== */
 
         const instructorValidation =
-            validateInstructors(
+            await validateInstructors(
                 instructors
             );
 
@@ -684,29 +690,7 @@ const createOffering = async (
         }
 
 
-        /*
-         AFTER USER.JS IS MERGED:
 
-         const existingInstructors =
-             await User.find({
-                 _id: {
-                     $in:
-                         instructorValidation.instructors
-                 }
-             });
-
-         if (
-             existingInstructors.length !==
-             instructorValidation.instructors.length
-         ) {
-             return res.status(404).json({
-                 message:
-                     'One or more instructors do not exist.'
-             });
-         }
-
-         You can also check instructor role here.
-        */
 
 
         /* =====================================================
@@ -766,8 +750,9 @@ const createOffering = async (
                 )
                 .populate('course')
                 .populate('term')
-                .populate('instructors')
-                .populate('slots');
+
+                .populate('instructors', 'fullName email courseNames majors')
+                .populate({ path: 'slots', populate: { path: 'instructor', select: 'fullName email courseNames majors' } });
 
 
         return res
@@ -874,24 +859,7 @@ const createSlot = async (
         }
 
 
-        /*
-         AFTER USER.JS IS MERGED:
 
-         if (slotData.instructor) {
-
-             const instructor =
-                 await User.findById(
-                     slotData.instructor
-                 );
-
-             if (!instructor) {
-                 return res.status(404).json({
-                     message:
-                         'Instructor not found.'
-                 });
-             }
-         }
-        */
 
 
         /* =====================================================
@@ -971,10 +939,7 @@ const createSlot = async (
             await Slot
                 .findById(
                     slot._id
-                )
-                .populate(
-                    'instructor'
-                );
+                ).populate('instructor', 'fullName email courseNames majors');
 
 
         return res
@@ -1064,19 +1029,10 @@ const listOfferings = async (
                     'term'
                 )
 
-                .populate(
-                    'instructors'
-                )
 
-                .populate({
-                    path:
-                        'slots',
 
-                    populate: {
-                        path:
-                            'instructor'
-                    }
-                })
+                .populate('instructors', 'fullName email courseNames majors')
+                .populate({ path: 'slots', populate: { path: 'instructor', select: 'fullName email courseNames majors' } })
 
                 .sort({
                     createdAt:
@@ -1149,19 +1105,10 @@ const getOffering = async (
                     'term'
                 )
 
-                .populate(
-                    'instructors'
-                )
 
-                .populate({
-                    path:
-                        'slots',
 
-                    populate: {
-                        path:
-                            'instructor'
-                    }
-                });
+                .populate('instructors', 'fullName email courseNames majors')
+                .populate({ path: 'slots', populate: { path: 'instructor', select: 'fullName email courseNames majors' } });
 
 
         if (!offering) {
@@ -1670,7 +1617,7 @@ const updateOffering = async (
         ) {
 
             const validation =
-                validateInstructors(
+                await validateInstructors(
                     req.body.instructors
                 );
 
@@ -1683,27 +1630,7 @@ const updateOffering = async (
             }
 
 
-            /*
-             AFTER USER.JS IS MERGED:
 
-             const users =
-                 await User.find({
-                     _id: {
-                         $in:
-                             validation.instructors
-                     }
-                 });
-
-             if (
-                 users.length !==
-                 validation.instructors.length
-             ) {
-                 return res.status(404).json({
-                     message:
-                         'One or more instructors do not exist.'
-                 });
-             }
-            */
 
 
             /*
@@ -1800,19 +1727,10 @@ const updateOffering = async (
                     'term'
                 )
 
-                .populate(
-                    'instructors'
-                )
 
-                .populate({
-                    path:
-                        'slots',
 
-                    populate: {
-                        path:
-                            'instructor'
-                    }
-                });
+                .populate('instructors', 'fullName email courseNames majors')
+                .populate({ path: 'slots', populate: { path: 'instructor', select: 'fullName email courseNames majors' } });
 
 
         return res
@@ -2060,10 +1978,7 @@ const updateSlot = async (
             await Slot
                 .findById(
                     slot._id
-                )
-                .populate(
-                    'instructor'
-                );
+                ).populate('instructor', 'fullName email courseNames majors');
 
 
         return res

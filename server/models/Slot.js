@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+require('./Instructor');
 
 
 const DAYS = [
@@ -74,11 +75,11 @@ const slotSchema = new mongoose.Schema(
 
         /*
          Instructor is optional,
-         but if provided it references User.
+         but if provided it uses the fixed instructor directory.
         */
         instructor: {
             type: mongoose.Schema.Types.ObjectId,
-            ref: 'User',
+            ref: 'Instructor',
             default: null
         }
     },
