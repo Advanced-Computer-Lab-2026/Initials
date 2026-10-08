@@ -8,6 +8,11 @@ function requireAdvisor(req, res, next) {
     return res.status(403).json({ message: 'Advisor access is required.' })
   }
 
+  // A removed advisor keeps their account but can no longer do advising work.
+  if (!req.user.inAdvisingSystem) {
+    return res.status(403).json({ message: 'You are not in the advising system.' })
+  }
+
   return next()
 }
 

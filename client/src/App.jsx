@@ -32,6 +32,11 @@ function DashboardHome() {
   const { user } = useAuth()
   return user.role === 'administrator' ? <Navigate to="/admin" replace /> : <Dashboard />
 }
+// Advisors removed from the advising system keep their account but not the advisor pages.
+function AdvisorStudentsHome() {
+  const { user } = useAuth()
+  return user.inAdvisingSystem ? <AdvisingStudents /> : <Navigate to="/dashboard" replace />
+}
 function App() {
   return <Routes>
     <Route path="/login" element={<Login />} />
@@ -45,7 +50,7 @@ function App() {
       </Route>
     </Route>
     <Route element={<ProtectedRoute roles={['advisor']} />}>
-      <Route path="/advisor/students" element={<AdvisingStudents />} />
+      <Route path="/advisor/students" element={<AdvisorStudentsHome />} />
     </Route>
     <Route element={<ProtectedRoute roles={['coordinator']} />}>
       <Route element={<Layout />}><Route path="/advisors" element={<AdvisorManagement />} /></Route>

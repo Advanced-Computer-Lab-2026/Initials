@@ -26,6 +26,11 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    // Advisors only: set by a coordinator adding them to or removing them from the advising system.
+    inAdvisingSystem: {
+      type: Boolean,
+      default: false,
+    },
     resetOtpHash: {
       type: String,
       select: false,

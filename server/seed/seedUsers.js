@@ -29,6 +29,7 @@ const seedUsers = [
     email: 'test.advisor@guc.edu.eg',
     role: 'advisor',
     isActive: true,
+    inAdvisingSystem: true,
   },
   {
     fullName: 'Test Coordinator',

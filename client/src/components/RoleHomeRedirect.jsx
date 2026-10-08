@@ -1,6 +1,6 @@
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { homePathForRole } from '../utils/roleHome'
+import { homePathForUser } from '../utils/roleHome'
 
 // Sends "/" to the signed-in user's own dashboard, or to the login page.
 export default function RoleHomeRedirect() {
@@ -10,5 +10,5 @@ export default function RoleHomeRedirect() {
     return <p style={{ padding: 16, color: 'var(--text-muted)' }}>Loading…</p>
   }
 
-  return <Navigate to={user ? homePathForRole(user.role) : '/login'} replace />
+  return <Navigate to={user ? homePathForUser(user) : '/login'} replace />
 }

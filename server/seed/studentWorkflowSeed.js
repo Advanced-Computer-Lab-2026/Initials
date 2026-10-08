@@ -67,6 +67,11 @@ async function seed() {
     if (!doc) {
       doc = await User.create({ ...advisor, role: 'advisor', password: await newPassword(created, advisor.email, 'advisor') });
     }
+    // Students are assigned to these advisors below, so they must be in the advising system.
+    if (!doc.inAdvisingSystem) {
+      doc.inAdvisingSystem = true;
+      await doc.save();
+    }
     advisorIdByEmail.set(advisor.email, doc._id);
   }
 

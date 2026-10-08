@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Outlet, NavLink, Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
-import { homePathForRole } from '../../utils/roleHome'
+import { homePathForUser } from '../../utils/roleHome'
 import PortalIcon from '../../components/PortalIcon'
 import NotificationBell from '../../components/NotificationBell'
 import './adminPortal.css'
@@ -26,7 +26,7 @@ export default function AdminLayout() {
     ...(['administrator', 'coordinator'].includes(user.role) ? [
       { name: 'Student profiles', path: base + '/students', icon: 'students' },
     ] : []),
-    ...(user.role === 'advisor' ? [{ name: 'Advising students', path: '/advisor/students', icon: 'students' }] : []),
+    ...(user.role === 'advisor' && user.inAdvisingSystem ? [{ name: 'Advising students', path: '/advisor/students', icon: 'students' }] : []),
     ...(user.role === 'coordinator' ? [{ name: 'Advisor management', path: '/advisors', icon: 'profile' }] : []),
     ...(user.role === 'student' ? [{ name: 'My advisor', path: '/my-advisor', icon: 'profile' }] : []),
   ]
@@ -49,7 +49,7 @@ export default function AdminLayout() {
     <div className="portal-shell">
       {menuOpen && <button className="portal-overlay" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}
       <aside className={'portal-sidebar' + (menuOpen ? ' is-open' : '')} aria-label="Main navigation">
-        <Link to={homePathForRole(user.role)} className="portal-brand" onClick={() => setMenuOpen(false)}><span className="portal-brand-mark">G</span><span>GUC <strong>{admin ? 'Admin' : 'Portal'}</strong><small>University schedule management</small></span></Link>
+        <Link to={homePathForUser(user)} className="portal-brand" onClick={() => setMenuOpen(false)}><span className="portal-brand-mark">G</span><span>GUC <strong>{admin ? 'Admin' : 'Portal'}</strong><small>University schedule management</small></span></Link>
         <nav className="portal-navigation"><p className="portal-nav-label">Workspace</p>{links.map(renderLink)}</nav>
         <div className="portal-sidebar-footer"><div className="portal-user"><span className="portal-avatar">{initials}</span><div><strong>{user.fullName}</strong><small>{roleLabel}</small></div></div><button className="portal-logout" onClick={() => { logout(); navigate('/login', { replace: true }) }}><PortalIcon name="logout" />Log out</button></div>
       </aside>

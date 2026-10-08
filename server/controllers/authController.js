@@ -61,6 +61,7 @@ async function login(req, res) {
         email: user.email,
         role: user.role,
         isActive: user.isActive,
+        inAdvisingSystem: user.inAdvisingSystem,
       },
     });
   } catch (error) {
