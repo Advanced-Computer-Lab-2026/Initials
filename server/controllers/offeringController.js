@@ -821,25 +821,98 @@ const createSlot = async (
 
 
         /* =====================================================
-           VALIDATE SLOT DATA
+           ONE REQUEST ADDS A WHOLE GROUP:
+           one slot per weekly session, all sharing the type,
+           group number, capacity and instructor.
+           body.sessions = [{ day, startTime, endTime, room }]
            ===================================================== */
 
-        const validation =
-            validateSlot(
-                req.body
+        const requested =
+            Array.isArray(req.body.sessions) &&
+            req.body.sessions.length > 0
+                ? req.body.sessions
+                : [req.body];
+
+        const sessions = [];
+
+        for (const session of requested) {
+
+            const validation =
+                validateSlot({
+                    ...req.body,
+                    ...session
+                });
+
+            if (!validation.valid) {
+                return res.status(400).json({
+                    message:
+                        validation.message
+                });
+            }
+
+            sessions.push(validation.slot);
+        }
+
+        const slotData =
+            sessions[0];
+
+
+        /* =====================================================
+           THE COURSE FIXES HOW MANY SESSIONS A GROUP HAS PER WEEK
+           (2 contact hours = 1 session)
+           ===================================================== */
+
+        const course =
+            await Course.findById(
+                offering.course
             );
 
+        const perWeek =
+            course?.sessionsPerWeek;
 
-        if (!validation.valid) {
-            return res.status(400).json({
-                message:
-                    validation.message
-            });
+        const hasWeeklyHours =
+            perWeek &&
+            perWeek.lecture + perWeek.tutorial + perWeek.lab > 0;
+
+        if (hasWeeklyHours) {
+
+            const required =
+                perWeek[slotData.type];
+
+            if (required === 0) {
+                return res.status(400).json({
+                    message:
+                        `${course.courseCode} has no ${slotData.type} sessions.`
+                });
+            }
+
+            if (sessions.length !== required) {
+                return res.status(400).json({
+                    message:
+                        `${course.courseCode} has ${required} ${slotData.type} session(s) per week. Choose ${required} time(s) for this group.`
+                });
+            }
         }
 
 
-        const slotData =
-            validation.slot;
+        /* =====================================================
+           A GROUP CANNOT BE IN TWO SESSIONS AT ONCE
+           ===================================================== */
+
+        for (let i = 0; i < sessions.length; i++) {
+            for (let j = i + 1; j < sessions.length; j++) {
+                if (
+                    sessions[i].day === sessions[j].day &&
+                    toMinutes(sessions[i].startTime) < toMinutes(sessions[j].endTime) &&
+                    toMinutes(sessions[j].startTime) < toMinutes(sessions[i].endTime)
+                ) {
+                    return res.status(400).json({
+                        message:
+                            `Two of the chosen times overlap on ${sessions[i].day}.`
+                    });
+                }
+            }
+        }
 
 
         /* =====================================================
@@ -859,16 +932,12 @@ const createSlot = async (
         }
 
 
-
-
-
         /* =====================================================
            PREVENT DUPLICATE GROUP
            ===================================================== */
 
         const duplicate =
             await Slot.findOne({
-
                 _id: {
                     $in:
                         offering.slots
@@ -880,7 +949,6 @@ const createSlot = async (
                 groupNumber:
                     slotData.groupNumber
             });
-
 
         if (duplicate) {
             return res.status(400).json({
@@ -894,58 +962,69 @@ const createSlot = async (
            CHECK CONFLICT
            ===================================================== */
 
-        const conflict =
-            await findConflict(
-                offering,
-                slotData
-            );
+        for (const session of sessions) {
 
+            const conflict =
+                await findConflict(
+                    offering,
+                    session
+                );
 
-        if (conflict) {
-            return res.status(400).json({
-                message:
-                    conflict
-            });
+            if (conflict) {
+                return res.status(400).json({
+                    message:
+                        conflict
+                });
+            }
         }
 
 
         /* =====================================================
-           CREATE SLOT
+           CREATE THE SLOTS
            ===================================================== */
 
-        const slot =
-            await Slot.create({
-
-                ...slotData,
-
-                assignedCount:
-                    0
-            });
+        const created =
+            await Slot.insertMany(
+                sessions.map((session) => ({
+                    ...session,
+                    assignedCount:
+                        0
+                }))
+            );
 
 
         /*
-         Add Slot reference into CourseOffering.
+         Add Slot references into CourseOffering.
         */
-
         offering.slots.push(
-            slot._id
+            ...created.map((slot) => slot._id)
         );
-
 
         await offering.save();
 
 
         const result =
             await Slot
-                .findById(
-                    slot._id
-                ).populate('instructor', 'fullName email courseNames majors');
+                .find({
+                    _id: {
+                        $in:
+                            created.map((slot) => slot._id)
+                    }
+                })
+                .populate('instructor', 'fullName email courseNames majors');
 
 
+        /*
+         A request without sessions keeps the old
+         single-slot response shape.
+        */
         return res
             .status(201)
-            .json(result);
-
+            .json(
+                Array.isArray(req.body.sessions)
+                    ? result
+                    : result[0]
+            );
 
     } catch (error) {
 

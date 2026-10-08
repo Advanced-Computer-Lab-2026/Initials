@@ -180,6 +180,9 @@ const createCourse = async (
             courseCode,
             name,
             creditHours,
+            lectureHours = 0,
+            tutorialHours = 0,
+            labHours = 0,
             courseType,
             facultyMajor,
             recommendedSemester,
@@ -262,6 +265,9 @@ const createCourse = async (
                 courseCode,
                 name,
                 creditHours,
+                lectureHours,
+                tutorialHours,
+                labHours,
                 courseType,
 
                 facultyMajor:

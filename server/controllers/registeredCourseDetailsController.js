@@ -86,7 +86,7 @@ try {
     .populate({
         path: "courses.courseOffering",
         populate: [
-          { path: "course", select: "courseCode name" },
+          { path: "course", select: "courseCode name lectureHours tutorialHours labHours" },
           { path: "slots", select: "type groupNumber" },
         ],
     })
@@ -155,7 +155,7 @@ try {
 
     for (const [type, field] of sessionFields) {
     const assignedSlots = assignment[field];
-    const requiredCount = requiredSessionsOf(offering.slots)[type];
+    const requiredCount = requiredSessionsOf(offering.slots, offering.course)[type];
 
     if (
         !Array.isArray(assignedSlots) ||

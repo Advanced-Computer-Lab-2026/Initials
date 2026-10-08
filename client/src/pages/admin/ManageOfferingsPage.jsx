@@ -79,6 +79,55 @@ const instructorLabel = (instructor) => {
 
 const getId = (value) => (typeof value === 'string' ? value : value?._id || '');
 
+// Group 1 owns tutorials 1-10, group 2 owns 11-20, and so on (same rule as the schedule groups).
+const TUTORIALS_PER_GROUP = 10;
+const STUDENTS_PER_SECTION = 30;
+const lectureGroupOf = (sectionNumber) => Math.ceil(Number(sectionNumber) / TUTORIALS_PER_GROUP);
+
+const NO_SESSIONS = { lecture: 0, tutorial: 0, lab: 0 };
+// Sessions one student attends per week, fixed by the course's hours (2 hours = 1 session).
+const perWeekOf = (course) => (course && typeof course === 'object'
+  ? { lecture: Math.ceil((course.lectureHours || 0) / 2), tutorial: Math.ceil((course.tutorialHours || 0) / 2), lab: Math.ceil((course.labHours || 0) / 2) }
+  : NO_SESSIONS);
+const hasWeeklyHours = (perWeek) => perWeek.lecture + perWeek.tutorial + perWeek.lab > 0;
+const typesFor = (perWeek) => (hasWeeklyHours(perWeek) ? SLOT_TYPES.filter((type) => perWeek[type] > 0) : SLOT_TYPES);
+const newSession = () => ({ day: 'Saturday', startTime: '08:00', endTime: '10:00', room: '' });
+const sessionsFor = (perWeek, type) => Array.from({ length: perWeek[type] || 1 }, newSession);
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+// One group has several slots (one per weekly session) that share a capacity, so count each group once.
+const capacityByGroup = (slots, type) => {
+  const capacities = new Map();
+  for (const slot of slots) {
+    if (slot.type === type && !capacities.has(slot.groupNumber)) capacities.set(slot.groupNumber, Number(slot.capacity || 0));
+  }
+  return capacities;
+};
+
+// For every lecture group: its students (the lecture capacity) against the seats its tutorials and labs offer.
+function sectionPlan(slots, perWeek) {
+  const sectionTypes = typesFor(perWeek).filter((type) => type !== 'lecture');
+  return [...capacityByGroup(slots, 'lecture').entries()]
+    .sort((first, second) => first[0] - second[0])
+    .map(([group, students]) => ({
+      group,
+      students,
+      sections: sectionTypes.map((type) => {
+        const own = [...capacityByGroup(slots, type).entries()].filter(([number]) => lectureGroupOf(number) === group);
+        const seats = own.reduce((sum, [, capacity]) => sum + capacity, 0);
+        const left = Math.max(students - seats, 0);
+        return {
+          type,
+          created: own.length,
+          seats,
+          left,
+          recommended: Math.ceil(students / STUDENTS_PER_SECTION),
+          toAdd: Math.ceil(left / STUDENTS_PER_SECTION),
+        };
+      }),
+    }));
+}
+
 const badgeForType = (type) => {
   const styles = {
     lecture: 'bg-[#163B32] text-white',
@@ -304,7 +353,9 @@ export default function ManageOfferingsPage() {
   const openCreateSlot = (offering) => {
     setSlotOfferingId(offering._id);
     setEditingSlotId(null);
-    setSlotPanel({ ...EMPTY_SLOT });
+    const perWeek = perWeekOf(offering.course);
+    const type = typesFor(perWeek)[0];
+    setSlotPanel({ ...EMPTY_SLOT, type, sessions: sessionsFor(perWeek, type) });
     setSlotErrors({});
     setSlotError('');
   };
@@ -336,15 +387,16 @@ export default function ManageOfferingsPage() {
 
   const validateSlot = (form) => {
     const errors = {};
-    if (!form.room.trim()) errors.room = 'Room is required.';
+    const rows = form.sessions || [form];
+    if (rows.some((row) => !row.room.trim())) errors.room = 'Room is required.';
     if (!Number.isInteger(Number(form.groupNumber)) || Number(form.groupNumber) < 1) {
       errors.groupNumber = 'Enter a positive whole number.';
     }
     if (!Number.isInteger(Number(form.capacity)) || Number(form.capacity) < 1) {
       errors.capacity = 'Enter a positive whole number.';
     }
-    if (!form.startTime || !form.endTime) errors.time = 'Start and end times are required.';
-    else if (form.endTime <= form.startTime) errors.time = 'End time must be after start time.';
+    if (rows.some((row) => !row.startTime || !row.endTime)) errors.time = 'Start and end times are required.';
+    else if (rows.some((row) => row.endTime <= row.startTime)) errors.time = 'End time must be after start time.';
     return errors;
   };
 
@@ -356,16 +408,16 @@ export default function ManageOfferingsPage() {
 
     setSavingSlot(true);
     setSlotError('');
-    const payload = {
+    const shared = {
       type: slotPanel.type,
       groupNumber: Number(slotPanel.groupNumber),
-      day: slotPanel.day,
-      startTime: slotPanel.startTime,
-      endTime: slotPanel.endTime,
-      room: slotPanel.room.trim(),
       capacity: Number(slotPanel.capacity),
       instructor: slotPanel.instructor || null,
     };
+    // Adding sends every weekly session of the group at once; editing changes one slot.
+    const payload = editingSlotId
+      ? { ...shared, day: slotPanel.day, startTime: slotPanel.startTime, endTime: slotPanel.endTime, room: slotPanel.room.trim() }
+      : { ...shared, sessions: slotPanel.sessions.map((row) => ({ ...row, room: row.room.trim() })) };
 
     try {
       if (editingSlotId) {
@@ -373,7 +425,7 @@ export default function ManageOfferingsPage() {
         setToast('Slot updated');
       } else {
         await axios.post(`${API}/${slotOfferingId}/slots`, payload);
-        setToast('Slot created');
+        setToast(`${slotPanel.type[0].toUpperCase() + slotPanel.type.slice(1)} group ${slotPanel.groupNumber} created`);
       }
       closeSlotPanel();
       refreshOfferings();
@@ -439,6 +491,14 @@ export default function ManageOfferingsPage() {
   const currentSlotOffering = offerings.find((o) => o._id === slotOfferingId);
   const currentInstructors = currentSlotOffering?.instructors || [];
   const btn = 'px-4 py-2 rounded-lg font-semibold transition';
+
+  // The offering the slot form is working on, and the numbers its hints show.
+  const panelOffering = offerings.find((offering) => offering._id === slotOfferingId);
+  const panelPerWeek = perWeekOf(panelOffering?.course);
+  const panelGroup = slotPanel && Number(slotPanel.groupNumber) >= 1 ? lectureGroupOf(slotPanel.groupNumber) : null;
+  const panelSection = slotPanel && panelGroup
+    ? sectionPlan(panelOffering?.slots || [], panelPerWeek).find((item) => item.group === panelGroup)?.sections.find((item) => item.type === slotPanel.type)
+    : null;
 
   return (
     <div className="max-w-6xl mx-auto text-[#051F20]">
@@ -659,15 +719,36 @@ export default function ManageOfferingsPage() {
                       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
                         <div>
                           <h3 className="font-semibold text-[#163B32]">Lecture, tutorial & lab groups</h3>
-                          <p className="text-xs text-[#163B32]/65">Remaining capacity is calculated automatically by the backend.</p>
+                          <p className="text-xs text-[#163B32]/65">
+                            {hasWeeklyHours(perWeekOf(offering.course))
+                              ? `Each group attends ${typesFor(perWeekOf(offering.course)).map((type) => plural(perWeekOf(offering.course)[type], type)).join(', ')} per week. `
+                              : ''}
+                            Remaining capacity drops as students are assigned to schedule groups.
+                          </p>
                         </div>
                         <button
                           onClick={() => openCreateSlot(offering)}
                           className={`${btn} bg-[#163B32] text-white hover:bg-[#236347] text-sm`}
                         >
-                          + Add slot
+                          + Add group
                         </button>
                       </div>
+
+                      {sectionPlan(slots, perWeekOf(offering.course)).filter((plan) => plan.sections.length > 0).map((plan) => (
+                        <div key={plan.group} className="mb-3 rounded-xl border border-[#9EC898] bg-white p-4 text-sm text-[#163B32]">
+                          <p className="font-semibold">Lecture group {plan.group}: {plural(plan.students, 'student')}</p>
+                          <ul className="mt-1 space-y-1">
+                            {plan.sections.map((section) => (
+                              <li key={section.type}>
+                                {section.type[0].toUpperCase() + section.type.slice(1)}s: {section.recommended} recommended ({STUDENTS_PER_SECTION} students each), {section.created} created seating {section.seats}.{' '}
+                                {section.left > 0
+                                  ? <strong>{plural(section.left, 'student')} still unseated: add {plural(section.toAdd, 'more group')}.</strong>
+                                  : <span className="text-[#236347] font-semibold">Every student has a seat.</span>}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
 
                       {slots.length === 0 ? (
                         <div className="rounded-xl border border-dashed border-[#9EC898] bg-white/60 p-6 text-center text-sm text-[#163B32]/70">
@@ -867,7 +948,7 @@ export default function ManageOfferingsPage() {
           <form onSubmit={submitSlot} noValidate className="of-slide relative w-full max-w-lg h-full bg-[#DAF1DE] shadow-2xl flex flex-col">
             <div className="bg-[#163B32] text-white px-6 py-5 flex items-start justify-between">
               <div>
-                <h2 className="text-xl font-bold">{editingSlotId ? 'Edit slot' : 'Add slot'}</h2>
+                <h2 className="text-xl font-bold">{editingSlotId ? 'Edit slot' : 'Add lecture, tutorial or lab group'}</h2>
                 <p className="text-sm text-[#9EC898]">Req {editingSlotId ? '25' : '22'}</p>
               </div>
               <button type="button" onClick={closeSlotPanel} className="text-2xl text-[#9EC898] hover:text-white" aria-label="Close">×</button>
@@ -881,10 +962,10 @@ export default function ManageOfferingsPage() {
                   <select
                     value={slotPanel.type}
                     disabled={Boolean(editingSlotId)}
-                    onChange={(e) => setSlotPanel({ ...slotPanel, type: e.target.value })}
+                    onChange={(e) => setSlotPanel({ ...slotPanel, type: e.target.value, sessions: sessionsFor(panelPerWeek, e.target.value) })}
                     className={`${inputCls()} disabled:bg-[#DAF1DE] disabled:text-[#163B32]/60`}
                   >
-                    {SLOT_TYPES.map((type) => <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>)}
+                    {(editingSlotId ? SLOT_TYPES : typesFor(panelPerWeek)).map((type) => <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>)}
                   </select>
                 </Field>
 
@@ -900,29 +981,72 @@ export default function ManageOfferingsPage() {
                 </Field>
               </div>
 
-              <Field label="Day">
-                <select value={slotPanel.day} onChange={(e) => setSlotPanel({ ...slotPanel, day: e.target.value })} className={inputCls()}>
-                  {DAYS.map((day) => <option key={day}>{day}</option>)}
-                </select>
+              {editingSlotId ? (
+                <>
+                  <Field label="Day">
+                    <select value={slotPanel.day} onChange={(e) => setSlotPanel({ ...slotPanel, day: e.target.value })} className={inputCls()}>
+                      {DAYS.map((day) => <option key={day}>{day}</option>)}
+                    </select>
+                  </Field>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Start time" error={slotErrors.time}>
+                      <input type="time" value={slotPanel.startTime} onChange={(e) => setSlotPanel({ ...slotPanel, startTime: e.target.value })} className={inputCls(slotErrors.time)} />
+                    </Field>
+                    <Field label="End time" error={slotErrors.time}>
+                      <input type="time" value={slotPanel.endTime} onChange={(e) => setSlotPanel({ ...slotPanel, endTime: e.target.value })} className={inputCls(slotErrors.time)} />
+                    </Field>
+                  </div>
+
+                  <Field label="Room" error={slotErrors.room}>
+                    <input value={slotPanel.room} onChange={(e) => setSlotPanel({ ...slotPanel, room: e.target.value })} placeholder="C7.201" className={inputCls(slotErrors.room)} />
+                  </Field>
+                </>
+              ) : (
+                <fieldset className="space-y-3">
+                  <legend className="text-sm font-medium text-[#163B32]">
+                    {hasWeeklyHours(panelPerWeek)
+                      ? `Weekly times: this course has ${plural(panelPerWeek[slotPanel.type], slotPanel.type)} per week, so choose ${plural(slotPanel.sessions.length, 'time')}`
+                      : 'Weekly time'}
+                  </legend>
+                  {slotPanel.sessions.map((row, index) => {
+                    const setRow = (changes) => setSlotPanel({ ...slotPanel, sessions: slotPanel.sessions.map((item, i) => (i === index ? { ...item, ...changes } : item)) });
+                    return (
+                      <div key={index} className="rounded-xl border border-[#9EC898] bg-white p-3 space-y-3">
+                        {slotPanel.sessions.length > 1 && <p className="text-xs font-semibold text-[#163B32]/70">Session {index + 1} of {slotPanel.sessions.length}</p>}
+                        <div className="grid grid-cols-2 gap-3">
+                          <Field label="Day">
+                            <select value={row.day} onChange={(e) => setRow({ day: e.target.value })} className={inputCls()}>
+                              {DAYS.map((day) => <option key={day}>{day}</option>)}
+                            </select>
+                          </Field>
+                          <Field label="Room" error={!row.room.trim() ? slotErrors.room : undefined}>
+                            <input value={row.room} onChange={(e) => setRow({ room: e.target.value })} placeholder="C7.201" className={inputCls(!row.room.trim() && slotErrors.room)} />
+                          </Field>
+                          <Field label="Start time" error={slotErrors.time}>
+                            <input type="time" value={row.startTime} onChange={(e) => setRow({ startTime: e.target.value })} className={inputCls(slotErrors.time)} />
+                          </Field>
+                          <Field label="End time">
+                            <input type="time" value={row.endTime} onChange={(e) => setRow({ endTime: e.target.value })} className={inputCls(slotErrors.time)} />
+                          </Field>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </fieldset>
+              )}
+
+              <Field label="Maximum capacity" error={slotErrors.capacity} hint={slotPanel.type === 'lecture' ? 'For a lecture this is the number of students in the group.' : undefined}>
+                <input type="number" min="1" value={slotPanel.capacity} onChange={(e) => setSlotPanel({ ...slotPanel, capacity: e.target.value })} className={inputCls(slotErrors.capacity)} />
               </Field>
 
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Start time" error={slotErrors.time}>
-                  <input type="time" value={slotPanel.startTime} onChange={(e) => setSlotPanel({ ...slotPanel, startTime: e.target.value })} className={inputCls(slotErrors.time)} />
-                </Field>
-                <Field label="End time" error={slotErrors.time}>
-                  <input type="time" value={slotPanel.endTime} onChange={(e) => setSlotPanel({ ...slotPanel, endTime: e.target.value })} className={inputCls(slotErrors.time)} />
-                </Field>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Room" error={slotErrors.room}>
-                  <input value={slotPanel.room} onChange={(e) => setSlotPanel({ ...slotPanel, room: e.target.value })} placeholder="C7.201" className={inputCls(slotErrors.room)} />
-                </Field>
-                <Field label="Maximum capacity" error={slotErrors.capacity}>
-                  <input type="number" min="1" value={slotPanel.capacity} onChange={(e) => setSlotPanel({ ...slotPanel, capacity: e.target.value })} className={inputCls(slotErrors.capacity)} />
-                </Field>
-              </div>
+              {!editingSlotId && slotPanel.type !== 'lecture' && (
+                <div className="rounded-xl border border-[#9EC898] bg-white p-4 text-sm text-[#163B32]" role="status">
+                  {panelSection
+                    ? <>Lecture group {panelGroup} has <strong>{plural(panelSection.students, 'student')}</strong>. Its {slotPanel.type} groups seat {panelSection.seats} so far, leaving {plural(panelSection.left, 'student')}: <strong>{plural(panelSection.toAdd, `more ${slotPanel.type} group`)}</strong> recommended ({panelSection.recommended} in total at {STUDENTS_PER_SECTION} students each).</>
+                    : <>{slotPanel.type[0].toUpperCase() + slotPanel.type.slice(1)} {slotPanel.groupNumber || '…'} belongs to lecture group {panelGroup || '…'}, which has no lecture yet. Add that lecture first to see how many {slotPanel.type} groups it needs.</>}
+                </div>
+              )}
 
               <Field label="Instructor" hint="Optional. It must be one of this offering's assigned instructors.">
                 <select value={slotPanel.instructor} onChange={(e) => setSlotPanel({ ...slotPanel, instructor: e.target.value })} className={inputCls()}>
@@ -941,7 +1065,7 @@ export default function ManageOfferingsPage() {
             <div className="px-6 py-4 border-t border-[#9EC898] flex gap-3">
               <button type="button" onClick={closeSlotPanel} className={`${btn} border border-[#236347] text-[#236347] hover:bg-white`}>Cancel</button>
               <button type="submit" disabled={savingSlot} className={`${btn} flex-1 bg-[#163B32] text-white hover:bg-[#236347] disabled:opacity-60`}>
-                {savingSlot ? 'Saving…' : editingSlotId ? 'Update slot' : 'Add slot'}
+                {savingSlot ? 'Saving…' : editingSlotId ? 'Update slot' : 'Add group'}
               </button>
             </div>
           </form>

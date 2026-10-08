@@ -46,8 +46,18 @@ function tutorialRange(groupNumber) {
 }
 
 // How many lecture, tutorial and lab sessions one student attends per week for an
-// offering: the number of slots of that type that share one group number.
-function requiredSessionsOf(offeringSlots) {
+// offering. The course's weekly hours decide it (2 hours = 1 session). A course saved
+// without hours falls back to the number of slots that share one group number.
+function requiredSessionsOf(offeringSlots, course) {
+  const hours = [course?.lectureHours, course?.tutorialHours, course?.labHours].map((value) => Number(value) || 0);
+  if (hours.some((value) => value > 0)) {
+    return {
+      lecture: Math.ceil(hours[0] / 2),
+      tutorial: Math.ceil(hours[1] / 2),
+      lab: Math.ceil(hours[2] / 2),
+    };
+  }
+
   const required = { lecture: 0, tutorial: 0, lab: 0 };
   const counts = new Map();
 

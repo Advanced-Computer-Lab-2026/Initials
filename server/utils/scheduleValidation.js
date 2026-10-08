@@ -44,7 +44,7 @@ async function loadSlots(ids) {
   const slots = await Slot.find({ _id: { $in: clean } }).populate({
     path: "courseOffering",
     populate: [
-      { path: "course", select: "courseCode name creditHours" },
+      { path: "course", select: "courseCode name creditHours lectureHours tutorialHours labHours" },
       { path: "slots", select: "type groupNumber" },
     ],
   });
@@ -96,7 +96,7 @@ function checkRequiredCounts(slots, typesToCheck) {
   for (const entry of counts.values()) {
     const offering = entry.slot.courseOffering;
     for (const type of typesToCheck) {
-      const required = requiredSessionsOf(offering.slots)[type];
+      const required = requiredSessionsOf(offering.slots, offering.course)[type];
       if (entry[type] !== required) {
         const code = offering.course?.courseCode ?? "A course";
         return fail(

@@ -17,6 +17,23 @@ const courseSchema = new mongoose.Schema({
         required: true, 
         min: 1 
     },
+    // Weekly contact hours per session type. Two hours make one session,
+    // so 4 lecture hours means 2 lectures every week.
+    lectureHours: {
+        type: Number,
+        default: 0,
+        min: 0
+    },
+    tutorialHours: {
+        type: Number,
+        default: 0,
+        min: 0
+    },
+    labHours: {
+        type: Number,
+        default: 0,
+        min: 0
+    },
     courseType: { 
         type: String, 
         required: true,
@@ -68,6 +85,17 @@ const courseSchema = new mongoose.Schema({
     }
 }
 }, { timestamps: true });
+
+// How many lectures, tutorials and labs one student attends every week.
+courseSchema.virtual('sessionsPerWeek').get(function () {
+    return {
+        lecture: Math.ceil((this.lectureHours || 0) / 2),
+        tutorial: Math.ceil((this.tutorialHours || 0) / 2),
+        lab: Math.ceil((this.labHours || 0) / 2)
+    };
+});
+courseSchema.set('toJSON', { virtuals: true });
+courseSchema.set('toObject', { virtuals: true });
 
 const Course = mongoose.model('Course', courseSchema);
 

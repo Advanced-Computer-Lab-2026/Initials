@@ -141,7 +141,7 @@ async function listSchedulableOfferings(req, res) {
       isPublished: true,
       eligibleGroups: { $elemMatch: { major, semester } },
     })
-      .populate("course", "courseCode name creditHours")
+      .populate("course", "courseCode name creditHours lectureHours tutorialHours labHours")
       .populate("slots")
       .lean();
 
@@ -181,7 +181,7 @@ async function listSchedulableOfferings(req, res) {
           courseCode: offering.course.courseCode,
           courseName: offering.course.name,
           creditHours: offering.course.creditHours,
-          requiredSessions: requiredSessionsOf(offering.slots),
+          requiredSessions: requiredSessionsOf(offering.slots, offering.course),
           slots: offeringSlots,
         };
       })

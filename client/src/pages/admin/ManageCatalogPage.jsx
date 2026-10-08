@@ -17,12 +17,17 @@ const EMPTY = {
   courseCode: '',
   name: '',
   creditHours: '',
+  lectureHours: '0',
+  tutorialHours: '0',
+  labHours: '0',
   courseType: 'core',
   facultyMajor: [],
   recommendedSemester: '1',
   offeringSeason: [],
   prerequisites: [],
 };
+// Two contact hours make one weekly session.
+const weeklySessions = (c) => ['lecture', 'tutorial', 'lab'].map((type) => `${Math.ceil(Number(c[`${type}Hours`] || 0) / 2)} ${type[0].toUpperCase()}`).join(' · ');
 const TYPE_STYLE = {
   core: 'bg-[#163B32] text-white',
   elective: 'bg-[#9EC898] text-[#051F20]',
@@ -235,6 +240,9 @@ export default function ManageCatalogPage() {
         ? {
             ...c,
             creditHours: String(c.creditHours),
+            lectureHours: String(c.lectureHours ?? 0),
+            tutorialHours: String(c.tutorialHours ?? 0),
+            labHours: String(c.labHours ?? 0),
             recommendedSemester: String(c.recommendedSemester),
             facultyMajor: Array.isArray(c.facultyMajor)
               ? [...c.facultyMajor]
@@ -264,6 +272,7 @@ export default function ManageCatalogPage() {
     if (!f.name.trim()) e.name = 'Name is required';
     const ch = Number(f.creditHours);
     if (!(ch > 0 && ch <= 12)) e.creditHours = 'Enter a number between 1 and 12';
+    if ([f.lectureHours, f.tutorialHours, f.labHours].some((value) => !(Number(value) >= 0 && Number(value) <= 12))) e.weeklyHours = 'Enter hours between 0 and 12';
     if (!Array.isArray(f.facultyMajor) || f.facultyMajor.length === 0) {
       e.facultyMajor = 'Add at least one faculty/major';
     }
@@ -315,6 +324,9 @@ export default function ManageCatalogPage() {
       name: form.name.trim(),
       facultyMajor: form.facultyMajor,
       creditHours: Number(form.creditHours),
+      lectureHours: Number(form.lectureHours),
+      tutorialHours: Number(form.tutorialHours),
+      labHours: Number(form.labHours),
       courseType: form.courseType,
       recommendedSemester: Number(form.recommendedSemester),
       offeringSeason: form.offeringSeason,
@@ -443,7 +455,7 @@ export default function ManageCatalogPage() {
         <div className="bg-white rounded-xl border border-[#9EC898] shadow-sm overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-[#163B32] text-white">
-              <tr>{['Code', 'Name', 'Type', 'Credits', 'Major', 'Sem.', 'Season', ''].map((h) => <th key={h} className="px-4 py-3 font-semibold whitespace-nowrap">{h}</th>)}</tr>
+              <tr>{['Code', 'Name', 'Type', 'Credits', 'Per week', 'Major', 'Sem.', 'Season', ''].map((h) => <th key={h} className="px-4 py-3 font-semibold whitespace-nowrap">{h}</th>)}</tr>
             </thead>
             <tbody>
               {visible.map((c, i) => (
@@ -457,6 +469,7 @@ export default function ManageCatalogPage() {
                     <td className="px-4 py-3">{c.name}</td>
                     <td className="px-4 py-3"><span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${TYPE_STYLE[c.courseType]}`}>{typeLabel(c.courseType)}</span></td>
                     <td className="px-4 py-3">{c.creditHours}</td>
+                    <td className="px-4 py-3 whitespace-nowrap" title="Lectures, tutorials and labs per week">{weeklySessions(c)}</td>
                     <td className="px-4 py-3">
                       {c.facultyMajor?.length ? c.facultyMajor.join(', ') : '—'}
                     </td>
@@ -471,7 +484,7 @@ export default function ManageCatalogPage() {
                   </tr>
                   {expanded === c._id && (
                     <tr className="bg-[#DAF1DE]/40">
-                      <td colSpan={8} className="cm-pop px-4 py-4">
+                      <td colSpan={9} className="cm-pop px-4 py-4">
                         <p className="text-xs uppercase tracking-wide text-[#163B32]/70 mb-2">Prerequisites</p>
                         {c.prerequisites.length ? (
                           <div className="flex flex-wrap gap-2">
@@ -506,6 +519,14 @@ export default function ManageCatalogPage() {
                   <input type="number" min="1" max="12" value={form.creditHours} onChange={(e) => setField('creditHours', e.target.value)} className={inputCls(errors.creditHours)} />
                 </Field>
               </div>
+              <div className="grid grid-cols-3 gap-3">
+                {[['lectureHours', 'Lecture hours'], ['tutorialHours', 'Tutorial hours'], ['labHours', 'Lab hours']].map(([key, label]) => (
+                  <Field key={key} label={label} error={errors.weeklyHours}>
+                    <input type="number" min="0" max="12" value={form[key]} onChange={(e) => setField(key, e.target.value)} className={inputCls(errors.weeklyHours)} />
+                  </Field>
+                ))}
+              </div>
+              <p className="text-xs text-[#163B32]/70">Weekly hours. Two hours make one session, so 4 lecture hours means 2 lectures every week: {weeklySessions(form)}.</p>
               <Field label="Course name" error={errors.name}>
                 <input value={form.name} onChange={(e) => setField('name', e.target.value)} className={inputCls(errors.name)} />
               </Field>

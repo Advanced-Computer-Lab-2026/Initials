@@ -102,7 +102,7 @@ try {
     .populate({
         path: "courses.courseOffering",
         populate: [
-          { path: "course", select: "courseCode name" },
+          { path: "course", select: "courseCode name lectureHours tutorialHours labHours" },
           { path: "slots", select: "type groupNumber" },
         ],
     })
@@ -146,7 +146,7 @@ try {
 
         // Detect missing required sessions, including deleted references.
         const required =
-        requiredSessionsOf(offering.slots)[expectedType.toLowerCase()];
+        requiredSessionsOf(offering.slots, offering.course)[expectedType.toLowerCase()];
 
         if (
         !Number.isInteger(required) ||

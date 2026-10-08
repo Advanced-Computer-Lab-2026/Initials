@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Student = require('../models/Student');
 const ScheduleTemplate = require('../models/ScheduleTemplate');
 const StudentSchedule = require('../models/StudentSchedule');
+const { Slot } = require('../models/Slot');
 require('../models/Course');
 require('../models/CourseOffering');
 
@@ -138,32 +139,78 @@ async function assignStudentToGroup(req, res) {
       term,
     });
 
-    let schedule;
-    let message;
-    let status;
+    // Seats: the student leaves the slots of their old group and takes one seat
+    // in each slot of the new one. A full slot stops the whole assignment.
+    const slotIdsOf = (list) =>
+      list.flatMap((course) => [...course.lectureSlots, ...course.tutorialSlots, ...course.labSlots]).map(String);
+    const oldSlotIds = existing ? slotIdsOf(existing.courses) : [];
+    const newSlotIds = slotIdsOf(courses);
+    const leaving = oldSlotIds.filter((id) => !newSlotIds.includes(id));
+    const joining = newSlotIds.filter((id) => !oldSlotIds.includes(id));
 
-    if (existing) {
-      existing.template = template._id;
-      existing.studyGroup = cleanGroup;
-      existing.courses = courses;
-      existing.totalCreditHours = totalCreditHours;
-      existing.processedAt = new Date();
-      schedule = await existing.save();
-      message = "Student schedule reassigned";
-      status = 200;
-    } else {
-      schedule = await StudentSchedule.create({
-        student: student._id,
-        term,
-        template: template._id,
-        studyGroup: cleanGroup,
-        status: "Processed",
-        courses,
-        totalCreditHours,
-        processedAt: new Date(),
+    let schedule;
+    let fullSlot = null;
+    const message = existing ? "Student schedule reassigned" : "Student assigned to schedule group";
+    const status = existing ? 200 : 201;
+
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        fullSlot = null;
+
+        await Slot.updateMany(
+          { _id: { $in: leaving }, assignedCount: { $gt: 0 } },
+          { $inc: { assignedCount: -1 } },
+          { session }
+        );
+
+        for (const slotId of joining) {
+          // The capacity check and the increment are one atomic step, so two
+          // coordinators cannot both take the last seat.
+          const taken = await Slot.findOneAndUpdate(
+            { _id: slotId, $expr: { $lt: ["$assignedCount", "$capacity"] } },
+            { $inc: { assignedCount: 1 } },
+            { session }
+          );
+          if (!taken) {
+            fullSlot = template.slots.find((slot) => String(slot._id) === slotId);
+            throw new Error("SLOT_FULL");
+          }
+        }
+
+        if (existing) {
+          existing.template = template._id;
+          existing.studyGroup = cleanGroup;
+          existing.courses = courses;
+          existing.totalCreditHours = totalCreditHours;
+          existing.processedAt = new Date();
+          schedule = await existing.save({ session });
+        } else {
+          [schedule] = await StudentSchedule.create(
+            [
+              {
+                student: student._id,
+                term,
+                template: template._id,
+                studyGroup: cleanGroup,
+                status: "Processed",
+                courses,
+                totalCreditHours,
+                processedAt: new Date(),
+              },
+            ],
+            { session }
+          );
+        }
       });
-      message = "Student assigned to schedule group";
-      status = 201;
+    } catch (error) {
+      if (error.message !== "SLOT_FULL") throw error;
+      const code = fullSlot?.courseOffering?.course?.courseCode ?? "A course";
+      return res.status(409).json({
+        message: `${code} ${fullSlot?.type ?? "slot"} group ${fullSlot?.groupNumber ?? ""} is full. Choose another tutorial or raise its capacity.`,
+      });
+    } finally {
+      await session.endSession();
     }
 
     // 7. Return the schedule with populated references.

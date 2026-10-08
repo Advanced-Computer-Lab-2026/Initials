@@ -33,7 +33,7 @@ async function validateTemplatePayload(body) {
     populate: {
       path: "courseOffering",
       populate: [
-        { path: "course", select: "courseCode name creditHours" },
+        { path: "course", select: "courseCode name creditHours lectureHours tutorialHours labHours" },
         { path: "slots", select: "type groupNumber" },
       ],
     },
