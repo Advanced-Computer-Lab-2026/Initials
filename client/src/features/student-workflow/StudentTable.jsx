@@ -1,9 +1,14 @@
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { detailsUrl, formatDate } from './studentFormat.js'
 
 const COLUMN_COUNT = 12
 
 // Clicking a row (or the name link) opens the student's details page.
 function StudentTable({ students, emptyMessage }) {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const base = location.pathname.startsWith('/admin') ? '/admin' : ''
+  const returnState = { returnTo: location.pathname + location.search }
   return (
     <div className="sw-table-wrap">
       <table className="sw-table">
@@ -25,9 +30,9 @@ function StudentTable({ students, emptyMessage }) {
         </thead>
         <tbody>
           {students.map((s) => (
-            <tr key={s.id} className="sw-row-link" onClick={() => window.location.assign(detailsUrl(s.id))}>
+            <tr key={s.id} className="sw-row-link" onClick={() => navigate(detailsUrl(s.id, base), { state: returnState })}>
               <td>
-                <a href={detailsUrl(s.id)} onClick={(e) => e.stopPropagation()}>{s.fullName}</a>
+                <Link to={detailsUrl(s.id, base)} state={returnState} onClick={(e) => e.stopPropagation()}>{s.fullName}</Link>
               </td>
               <td>{s.gucEmail}</td>
               <td>{s.studentId}</td>

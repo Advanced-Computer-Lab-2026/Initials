@@ -128,9 +128,9 @@ pages/Profile.jsx
 styles/theme.css          CSS variables
 ```
 
-Routes: public `/login`, `/forgot-password`, `/reset-password`; protected (inside `Layout`) `/dashboard`, `/profile`; protected (own page chrome) `/advisor/students` (`pages/AdvisingStudents.jsx`); `/` redirects to `/dashboard`.
+Routes: public `/login`, `/forgot-password`, `/reset-password`. Administrators land at `/admin` after login, with a shared sidebar and dashboard for `/admin/terms`, `/admin/catalog`, `/admin/offerings`, `/admin/students`, `/admin/student-search`, `/admin/students/:id`, `/admin/profile`, and `/admin/notifications`. Existing `/dashboard`, `/profile`, and `/notifications` links redirect administrators into that portal. Other roles keep their role-specific landing pages; coordinators access `/students`, `/student-search`, and `/students/:id` in the shared layout. The Advisor list remains at `/advisor/students`.
 
-The coordinator/administrator student pages are separate Vite entry points (`student-workflow.html`, `student-search.html`, `student-details.html`, code in `src/features/`). They read the same `localStorage['token']` through `authHeader()` from `api/axios.js`, so sign in at `/login` first.
+Student workflow, search, and details are part of the protected React Router application. The old `student-workflow.html`, `student-search.html`, and `student-details.html` links remain in the production build and redirect to the appropriate portal routes with their query parameters intact. Search and filter state stays in the URL; opening details preserves the return location. Notifications have an inbox with All/Unread filters, individual and bulk read actions, plus a header preview. Profile and notifications use the same green portal styling as terms, courses, and offerings.
 
 Auth state: JWT in `localStorage['token']`; session restored on load via `GET /auth/me`. Logout is client-side only (removes token).
 

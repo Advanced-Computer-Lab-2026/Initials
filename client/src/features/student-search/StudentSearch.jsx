@@ -1,37 +1,43 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { searchStudents } from './studentSearchApi.js'
 import StudentTable from '../student-workflow/StudentTable.jsx'
 import '../student-workflow/studentWorkflow.css'
 import './studentSearch.css'
 
 // The search term is kept in the URL (?q=) so going back from a student's details shows the same results.
-const initialQuery = new URLSearchParams(window.location.search).get('q') ?? ''
 
 function StudentSearch() {
+  const [params, setParams] = useSearchParams()
+  const initialQuery = params.get('q') ?? ''
   const [query, setQuery] = useState(initialQuery)
   const [results, setResults] = useState(null)
   const [searchedFor, setSearchedFor] = useState('')
   const [loading, setLoading] = useState(Boolean(initialQuery.trim()))
   const [error, setError] = useState('')
-
-  function loadResults(term) {
-    return searchStudents(term)
-      .then((data) => {
-        setResults(data)
-        setSearchedFor(term)
-        window.history.replaceState(null, '', `?${new URLSearchParams({ q: term })}`)
-      })
-      .catch((err) => {
-        setError(err.message)
-        setResults(null)
-      })
-      .finally(() => setLoading(false))
-  }
+  const [refresh, setRefresh] = useState(0)
 
   useEffect(() => {
-    const term = initialQuery.trim()
-    if (term) loadResults(term)
-  }, [])
+    let cancelled = false
+    async function loadResults() {
+      await Promise.resolve()
+      if (cancelled) return
+      const term = initialQuery.trim()
+      setQuery(initialQuery); setError(''); setResults(null)
+      if (!term) { setLoading(false); return }
+      setLoading(true)
+      try {
+        const data = await searchStudents(term)
+        if (!cancelled) { setResults(data); setSearchedFor(term) }
+      } catch (err) {
+        if (!cancelled) setError(err.message)
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+    loadResults()
+    return () => { cancelled = true }
+  }, [initialQuery, refresh])
 
   function handleSubmit(e) {
     e.preventDefault()
@@ -42,13 +48,15 @@ function StudentSearch() {
     }
     setLoading(true)
     setError('')
-    loadResults(term)
+    if (term === initialQuery) setRefresh((value) => value + 1)
+    else setParams({ q: term }, { replace: true })
   }
 
   return (
-    <main className="sw-page">
+    <section className="sw-page">
       <header className="sw-header">
-        <h1>Search GUC Students</h1>
+        <p className="portal-eyebrow">STUDENT MANAGEMENT</p>
+        <h1>Student search</h1>
         <p>Find a student by student ID, full name or GUC email. Select a student to open their details.</p>
       </header>
 
@@ -76,7 +84,7 @@ function StudentSearch() {
           <StudentTable students={results} emptyMessage="No students match this search." />
         </>
       )}
-    </main>
+    </section>
   )
 }
 

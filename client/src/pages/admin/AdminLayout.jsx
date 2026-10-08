@@ -1,85 +1,59 @@
-import React from 'react';
-import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
-
-const navLinks = [
-  { name: 'Dashboard', path: '/admin' },
-  { name: 'User Accounts', path: '/admin/users' },
-  { name: 'Academic Terms', path: '/admin/terms' },
-  { name: 'Course Catalogue', path: '/admin/catalog' },
-  { name: 'Course Offerings', path: '/admin/offerings' },
-];
+import { useEffect, useState } from 'react'
+import { Outlet, NavLink, Link, useNavigate, useLocation } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
+import { homePathForRole } from '../../utils/roleHome'
+import PortalIcon from '../../components/PortalIcon'
+import NotificationBell from '../../components/NotificationBell'
+import './adminPortal.css'
 
 export default function AdminLayout() {
-  const navigate = useNavigate();
-  const location = useLocation();
-
-  const { logout } = useAuth();
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login', { replace: true });
-  };
-
-  const isActive = (path) =>
-    path === '/admin' ? location.pathname === path : location.pathname.startsWith(path);
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const admin = user.role === 'administrator'
+  const base = admin ? '/admin' : ''
+  const roleLabel = { administrator: 'Administrator', coordinator: 'Coordinator', advisor: 'Advisor', student: 'Student' }[user.role]
+  const links = [
+    { name: 'Dashboard', path: admin ? '/admin' : '/dashboard', icon: 'dashboard' },
+    ...(admin ? [
+      { name: 'Academic terms', path: '/admin/terms', icon: 'terms' },
+      { name: 'Course catalogue', path: '/admin/catalog', icon: 'catalog' },
+      { name: 'Course offerings', path: '/admin/offerings', icon: 'dashboard' },
+    ] : []),
+    ...(['administrator', 'coordinator'].includes(user.role) ? [
+      { name: 'Student workflows', path: base + '/students', icon: 'students' },
+      { name: 'Student search', path: base + '/student-search', icon: 'search' },
+    ] : []),
+    ...(user.role === 'advisor' ? [{ name: 'Advising students', path: '/advisor/students', icon: 'students' }] : []),
+  ]
+  const accountLinks = [
+    { name: 'Notifications', path: base + '/notifications', icon: 'notifications' },
+    { name: 'My profile', path: base + '/profile', icon: 'profile' },
+  ]
+  const activeTitle = [...links, ...accountLinks].filter((link) => location.pathname === link.path || (link.path !== '/admin' && location.pathname.startsWith(link.path + '/'))).at(-1)?.name || 'Workspace'
+  useEffect(() => { document.title = activeTitle + ' · GUC Portal' }, [activeTitle])
+  useEffect(() => {
+    if (!menuOpen) return
+    const closeOnEscape = (event) => { if (event.key === 'Escape') setMenuOpen(false) }
+    document.addEventListener('keydown', closeOnEscape)
+    return () => document.removeEventListener('keydown', closeOnEscape)
+  }, [menuOpen])
+  const initials = user.fullName?.split(/\s+/).filter(Boolean).slice(0, 2).map((name) => name[0]).join('') || 'GU'
+  const renderLink = (link) => <NavLink key={link.path} to={link.path} end={link.path === '/admin' || link.path === '/dashboard'} onClick={() => setMenuOpen(false)} className={({ isActive }) => 'portal-nav-link' + (isActive ? ' is-active' : '')}><PortalIcon name={link.icon} /><span>{link.name}</span></NavLink>
 
   return (
-    <div className="flex h-screen bg-[#DAF1DE] text-[#051F20] font-sans">
-      {/* Sidebar */}
-      <aside className="w-64 shrink-0 bg-[#051F20] text-white flex flex-col shadow-xl">
-        <div className="p-6 border-b border-[#163B32]">
-          <h2 className="text-2xl font-bold tracking-wide text-[#DAF1DE]">GUC Admin Portal</h2>
-          <p className="text-xs text-[#9EC898] mt-1">University Schedule Management</p>
-        </div>
-
-        <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
-          {navLinks.map((link) => (
-            <Link
-              key={link.path}
-              to={link.path}
-              className={`block px-4 py-3 rounded-lg text-sm font-medium transition-all ${
-                isActive(link.path)
-                  ? 'bg-[#236347] text-white shadow-md'
-                  : 'text-[#DAF1DE] hover:bg-[#163B32] hover:text-[#9EC898]'
-              }`}
-            >
-              {link.name}
-            </Link>
-          ))}
-        </nav>
-
-        <div className="p-4 border-t border-[#163B32]">
-          <Link
-            to="/dashboard"
-            className="block w-full mb-2 py-2 px-4 text-center text-[#DAF1DE] hover:bg-[#163B32] hover:text-[#9EC898] rounded-lg text-sm font-medium transition"
-          >
-            My Dashboard
-          </Link>
-          <button
-            onClick={handleLogout}
-            className="w-full py-2 px-4 bg-[#0B2926] hover:bg-red-900 text-[#9EC898] hover:text-white rounded-lg text-sm font-semibold transition border border-[#236347]"
-          >
-            Log Out
-          </button>
-        </div>
+    <div className="portal-shell">
+      {menuOpen && <button className="portal-overlay" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}
+      <aside className={'portal-sidebar' + (menuOpen ? ' is-open' : '')} aria-label="Main navigation">
+        <Link to={homePathForRole(user.role)} className="portal-brand" onClick={() => setMenuOpen(false)}><span className="portal-brand-mark">G</span><span>GUC <strong>{admin ? 'Admin' : 'Portal'}</strong><small>University schedule management</small></span></Link>
+        <nav className="portal-navigation"><p className="portal-nav-label">Workspace</p>{links.map(renderLink)}<p className="portal-nav-label portal-account-label">My account</p>{accountLinks.map(renderLink)}</nav>
+        <div className="portal-sidebar-footer"><div className="portal-user"><span className="portal-avatar">{initials}</span><div><strong>{user.fullName}</strong><small>{roleLabel}</small></div></div><button className="portal-logout" onClick={() => { logout(); navigate('/login', { replace: true }) }}><PortalIcon name="logout" />Log out</button></div>
       </aside>
-
-      {/* Main */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <header className="h-16 shrink-0 bg-[#163B32] text-white flex items-center justify-between px-8 shadow-md">
-          <span className="text-sm font-medium text-[#DAF1DE]">
-            Role: <strong className="text-[#9EC898]">Administrator</strong>
-          </span>
-          <Link to="/profile" className="text-sm text-[#DAF1DE] hover:text-[#9EC898] transition">
-            View Profile
-          </Link>
-        </header>
-
-        <main className="flex-1 overflow-x-hidden overflow-y-auto bg-[#DAF1DE] p-8">
-          <Outlet />
-        </main>
+      <div className="portal-main">
+        <header className="portal-topbar"><div className="portal-topbar-title"><button className="portal-menu-button" aria-label="Open navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><PortalIcon name="menu" /></button><span className="portal-breadcrumb">{admin ? 'Admin portal' : roleLabel} <span>/</span> <strong>{activeTitle}</strong></span></div><div className="portal-topbar-actions"><NotificationBell /><Link className="portal-profile-link" to={base + '/profile'} aria-label="View my profile"><span className="portal-avatar">{initials}</span><span>{user.fullName}</span></Link></div></header>
+        <main className="portal-content"><Outlet /></main>
       </div>
     </div>
-  );
+  )
 }

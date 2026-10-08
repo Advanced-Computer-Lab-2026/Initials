@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { fetchStudentWorkflowStatuses } from './studentWorkflowApi.js'
 import StudentTable from './StudentTable.jsx'
 import './studentWorkflow.css'
@@ -17,16 +18,6 @@ const FILTERS = [
   { key: 'account', label: 'Account status', all: 'All account statuses', value: (s) => s.accountStatus ?? 'Not set' },
 ]
 
-const NO_FILTERS = Object.fromEntries(FILTERS.map((f) => [f.key, ALL]))
-
-function readUrlState() {
-  const params = new URLSearchParams(window.location.search)
-  return {
-    search: params.get('q') ?? '',
-    filters: Object.fromEntries(FILTERS.map((f) => [f.key, params.get(f.key) ?? ALL])),
-  }
-}
-
 function matchesSearch(student, term) {
   if (!term) return true
   return [student.fullName, student.gucEmail, student.studentId].some((v) => v.toLowerCase().includes(term))
@@ -36,8 +27,12 @@ function StudentWorkflowList() {
   const [students, setStudents] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [search, setSearch] = useState(() => readUrlState().search)
-  const [filters, setFilters] = useState(() => readUrlState().filters)
+  const [params, setParams] = useSearchParams()
+  const search = params.get('q') ?? ''
+  const filters = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.key, params.get(f.key) ?? ALL])), [params])
+  function setSearch(value) {
+    setParams((previous) => { const next = new URLSearchParams(previous); if (value) next.set('q', value); else next.delete('q'); return next }, { replace: true })
+  }
 
   useEffect(() => {
     fetchStudentWorkflowStatuses()
@@ -45,16 +40,6 @@ function StudentWorkflowList() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
   }, [])
-
-  useEffect(() => {
-    const params = new URLSearchParams()
-    if (search) params.set('q', search)
-    for (const f of FILTERS) {
-      if (filters[f.key] !== ALL) params.set(f.key, filters[f.key])
-    }
-    const query = params.toString()
-    window.history.replaceState(null, '', query ? `?${query}` : window.location.pathname)
-  }, [search, filters])
 
   // Each dropdown only offers values that still have students under the other filters.
   const { visible, options } = useMemo(() => {
@@ -75,18 +60,18 @@ function StudentWorkflowList() {
   const hasActiveFilters = search !== '' || FILTERS.some((f) => filters[f.key] !== ALL)
 
   function setFilter(key, value) {
-    setFilters((prev) => ({ ...prev, [key]: value }))
+    setParams((previous) => { const next = new URLSearchParams(previous); if (value === ALL) next.delete(key); else next.set(key, value); return next }, { replace: true })
   }
 
   function clearFilters() {
-    setSearch('')
-    setFilters(NO_FILTERS)
+    setParams({}, { replace: true })
   }
 
   return (
-    <main className="sw-page">
+    <section className="sw-page">
       <header className="sw-header">
-        <h1>Student Scheduling Workflow</h1>
+        <p className="portal-eyebrow">STUDENT MANAGEMENT</p>
+        <h1>Student workflows</h1>
         <p>All GUC students and where each one is in the scheduling workflow. Select a student to open their details.</p>
       </header>
 
@@ -128,7 +113,7 @@ function StudentWorkflowList() {
           <StudentTable students={visible} emptyMessage="No students match these filters." />
         </>
       )}
-    </main>
+    </section>
   )
 }
 

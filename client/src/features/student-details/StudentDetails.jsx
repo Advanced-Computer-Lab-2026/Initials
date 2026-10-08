@@ -1,35 +1,39 @@
 import { useEffect, useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { fetchStudentDetails } from '../student-workflow/studentWorkflowApi.js'
 import { formatDate } from '../student-workflow/studentFormat.js'
 import '../student-workflow/studentWorkflow.css'
 import './studentDetails.css'
 
-const studentId = new URLSearchParams(window.location.search).get('id')
-
-// Goes back to the list or search results the student was opened from, keeping their filters.
-function goBack() {
-  if (document.referrer.startsWith(window.location.origin)) {
-    window.history.back()
-  } else {
-    window.location.assign('/student-workflow.html')
-  }
-}
-
 function StudentDetails() {
+  const { id: studentId } = useParams()
+  const location = useLocation()
+  const base = location.pathname.startsWith('/admin') ? '/admin' : ''
+  const returnTo = location.state?.returnTo
+  const backUrl = returnTo && (returnTo.split('?')[0] === base + '/students' || returnTo.split('?')[0] === base + '/student-search') ? returnTo : base + '/students'
   const [student, setStudent] = useState(null)
   const [loading, setLoading] = useState(Boolean(studentId))
   const [error, setError] = useState(studentId ? '' : 'No student selected')
 
   useEffect(() => {
     if (!studentId) return
-    fetchStudentDetails(studentId)
-      .then((data) => {
-        setStudent(data)
-        document.title = `${data.fullName} · Student Details`
-      })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false))
-  }, [])
+    let cancelled = false
+    async function loadStudent() {
+      await Promise.resolve()
+      if (cancelled) return
+      setStudent(null); setLoading(true); setError('')
+      try {
+        const data = await fetchStudentDetails(studentId)
+        if (!cancelled) { setStudent(data); document.title = data.fullName + ' · Student Details' }
+      } catch (err) {
+        if (!cancelled) setError(err.message)
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+    loadStudent()
+    return () => { cancelled = true }
+  }, [studentId])
 
   const fields = student && [
     ['GUC email', student.gucEmail],
@@ -48,10 +52,10 @@ function StudentDetails() {
   ]
 
   return (
-    <main className="sw-page">
-      <button type="button" className="sw-button-secondary sd-back" onClick={goBack}>
+    <section className="sw-page">
+      <Link to={backUrl} className="sw-button-secondary sd-back">
         ← Back to students
-      </button>
+      </Link>
 
       {loading && <p className="sw-message">Loading student…</p>}
       {error && <p className="sw-message sw-error">Could not load student: {error}</p>}
@@ -111,7 +115,7 @@ function StudentDetails() {
           </section>
         </>
       )}
-    </main>
+    </section>
   )
 }
 
