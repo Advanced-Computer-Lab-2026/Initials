@@ -27,8 +27,17 @@ export default function AdminLayout() {
       { name: 'Student profiles', path: base + '/students', icon: 'students' },
     ] : []),
     ...(user.role === 'advisor' && user.inAdvisingSystem ? [{ name: 'Advising students', path: '/advisor/students', icon: 'students' }] : []),
-    ...(user.role === 'coordinator' ? [{ name: 'Advisor management', path: '/advisors', icon: 'profile' }] : []),
-    ...(user.role === 'student' ? [{ name: 'My advisor', path: '/my-advisor', icon: 'profile' }] : []),
+    ...(user.role === 'coordinator' ? [
+      { name: 'Advisor management', path: '/advisors', icon: 'profile' },
+      { name: 'Schedule groups', path: '/coordinator/groups', icon: 'terms' },
+      { name: 'Assign students', path: '/coordinator/assign', icon: 'students' },
+    ] : []),
+    ...(user.role === 'student' ? [
+      { name: 'My schedule', path: '/student/schedule', icon: 'terms' },
+      { name: 'Registered courses', path: '/student/courses', icon: 'catalog' },
+      { name: 'Swap groups', path: '/student/swap-groups', icon: 'students' },
+      { name: 'My advisor', path: '/my-advisor', icon: 'profile' },
+    ] : []),
   ]
   const accountLinks = [
     { name: 'Notifications', path: base + '/notifications', icon: 'notifications' },

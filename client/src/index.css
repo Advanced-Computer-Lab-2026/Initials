@@ -1,5 +1,28 @@
 @import "tailwindcss";
 
+/* Colours for the schedule screens, taken from the portal's green palette.
+   Session types are told apart by shade and always carry a text label too. */
+@theme {
+  --color-ink: #163b32;
+  --color-muted: #527264;
+  --color-line: #b6d3bd;
+  --color-paper: #f6faf5;
+  --color-brand: #236347;
+  --color-brand-soft: #daf1de;
+
+  --color-lecture: #0b2926;
+  --color-lecture-soft: #c9e4cf;
+  --color-tutorial: #236347;
+  --color-tutorial-soft: #e3f2e5;
+  --color-lab: #4f7f63;
+  --color-lab-soft: #f1f8f0;
+
+  --color-danger: #a12d2d;
+  --color-danger-soft: #fff3f1;
+  --color-success: #236347;
+  --color-success-soft: #f1f8f0;
+}
+
 :root {
   --palette-deepest: #051f20;
   --palette-dark: #0b2c25;
@@ -81,4 +104,47 @@ button, input, select, textarea { font: inherit; }
 
 ::-webkit-scrollbar-thumb:hover {
   background: #9EC898;
+}
+
+/* Hatched background for days with no classes on the weekly schedule. */
+.day-off {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 9px,
+    rgb(22 59 50 / 0.07) 9px 10px
+  );
+}
+
+/* Req 49: printing the schedule. Landscape so the whole week fits,
+   keep the session colours on paper and leave the portal chrome off the page. */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  body {
+    background: white;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .portal-sidebar,
+  .portal-topbar,
+  .portal-overlay {
+    display: none !important;
+  }
+
+  .portal-content {
+    padding: 0;
+  }
+
+  /* Shrink the schedule page so all six days fit on one sheet. */
+  .print-fit {
+    zoom: 0.7;
+  }
+
+  .print-fit [data-day-row] {
+    break-inside: avoid;
+  }
 }

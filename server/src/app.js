@@ -21,7 +21,12 @@ app.get('/api/health', (_req, res) => res.json({ status: 'ok' }))
 app.use('/api/auth', authRoutes)
 app.use('/api/notifications', notificationRoutes)
 app.use('/api/advisor/students', advisorStudentRoutes)
+// Schedule routes share the /api/students prefix; unmatched paths fall through to studentRoutes.
+app.use('/api/students', require('../routes/studentScheduleRoutes'))
 app.use('/api/students', studentRoutes)
+app.use('/api/schedule-lookups', require('../routes/scheduleLookupRoutes'))
+app.use('/api/lecture-groups', require('../routes/lectureGroupRoutes'))
+app.use('/api/schedule-templates', require('../routes/scheduleTemplateRoutes'))
 app.use('/api/advisors', require('../routes/advisorRoutes'))
 const adminOnly = [protect, authorizeRoles('administrator')]
 app.use('/api/users', adminOnly, userRoutes)

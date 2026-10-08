@@ -116,6 +116,18 @@ slotSchema.virtual(
 });
 
 
+/*
+ The offering that lists this slot in its slots array.
+ Read-only: the link itself is stored on CourseOffering.
+*/
+slotSchema.virtual('courseOffering', {
+    ref: 'CourseOffering',
+    localField: '_id',
+    foreignField: 'slots',
+    justOne: true
+});
+
+
 const Slot = mongoose.model('Slot', slotSchema);
 
 module.exports = { Slot, DAYS, SLOT_TYPES };
