@@ -1,3 +1,4 @@
+import DataTable from '../../../components/DataTable'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { api } from '../api'
@@ -123,7 +124,7 @@ export default function GroupsPage() {
             const workweekOff = group.daysOff.filter((day) => day !== 'Friday');
 
             return (
-              <section key={group.id} className="overflow-hidden rounded-lg border border-line bg-white" aria-labelledby={`group-${group.id}`}>
+              <section key={group.id} className="panel overflow-hidden" aria-labelledby={`group-${group.id}`}>
                 <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line bg-paper/60 px-4 py-3">
                   <div>
                     <h2 id={`group-${group.id}`} className="text-lg font-bold">
@@ -157,7 +158,7 @@ export default function GroupsPage() {
                   </p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[520px] text-left text-sm">
+                    <DataTable flush>
                       <thead className="text-muted">
                         <tr>
                           <th scope="col" className="px-4 py-2 font-medium">Tutorial</th>
@@ -204,7 +205,7 @@ export default function GroupsPage() {
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </DataTable>
                   </div>
                 )}
               </section>

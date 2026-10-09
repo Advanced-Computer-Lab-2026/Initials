@@ -40,7 +40,7 @@ async function listAdvisingStudents(req, res, next) {
     if (advisor) {
       const advisorUser = advisor === 'me'
         ? req.user
-        : await User.findOne({ email: String(advisor).toLowerCase(), role: 'advisor' }).select('_id').lean()
+        : await User.findOne({ email: String(advisor).toLowerCase(), role: 'ta' }).select('_id').lean()
       // An unknown advisor matches no students.
       query.advisor = advisorUser ? advisorUser._id : { $in: [] }
     }

@@ -113,7 +113,7 @@ test('attended years are unique, newest first, and include a current year withou
 
 test('mandatory candidates include failed and earlier unattended required courses only', async t => {
   const data = fixture()
-  const get = await startApi(t, data, { role: 'advisor', active: true })
+  const get = await startApi(t, data, { role: 'ta', inAdvisingSystem: true, active: true })
   const response = await get(`${studentId}/mandatory-courses`)
   assert.equal(response.status, 200)
   assert.deepEqual(response.body.data.candidates.map(course => [course.id, course.reasons]), [
@@ -153,7 +153,7 @@ test('student academic endpoints reject another student before querying records'
 })
 
 test('missing identity, inactive accounts and unrelated roles cannot access records', async t => {
-  for (const [user, status] of [[null, 401], [{ role: 'advisor', active: false }, 401],
+  for (const [user, status] of [[null, 401], [{ role: 'ta', inAdvisingSystem: true, active: false }, 401],
     [{ role: 'normal-student', active: true }, 403], [{ role: 'administrator', active: true }, 403]]) {
     const data = fixture()
     const get = await startApi(t, data, user)
@@ -163,8 +163,8 @@ test('missing identity, inactive accounts and unrelated roles cannot access reco
 })
 
 test('advisors and coordinators can access any advising student, including unassigned students', async t => {
-  for (const role of ['advisor', 'coordinator']) {
-    const get = await startApi(t, fixture(), { role, active: true })
+  for (const staffUser of [{ role: 'ta', inAdvisingSystem: true }, { role: 'coordinator' }]) {
+    const get = await startApi(t, fixture(), { ...staffUser, active: true })
     for (const suffix of ['history', 'academic-years', 'transcripts/2024-2025', 'mandatory-courses']) {
       assert.equal((await get(`${otherStudentId}/${suffix}`)).status, 200)
     }
@@ -173,7 +173,7 @@ test('advisors and coordinators can access any advising student, including unass
 
 test('validates IDs and academic years, missing students, and advising student type', async t => {
   const data = fixture()
-  const get = await startApi(t, data, { role: 'advisor', active: true })
+  const get = await startApi(t, data, { role: 'ta', inAdvisingSystem: true, active: true })
   for (const path of ['invalid/history', `${studentId}/transcripts/2025-2025`, `${studentId}/transcripts/2025`, `${studentId}/transcripts/2025-2027`]) {
     assert.equal((await get(path)).status, 400)
   }
@@ -256,7 +256,7 @@ test('later repeat grades never replace the selected historical year or remove e
 test('a failed course remains mandatory when re-registered until an approved removal applies', async t => {
   const data = fixture()
   data.rows.Registration.push({ _id: oid(90), student: studentId, course: oid(12), term: oid(23), status: 'current' })
-  const get = await startApi(t, data, { role: 'advisor', active: true })
+  const get = await startApi(t, data, { role: 'ta', inAdvisingSystem: true, active: true })
   assert.ok((await get(`${studentId}/mandatory-courses`)).body.data.candidates.some(course => course.id === oid(12)))
   data.approvedMandatoryCourseIds = [oid(12)]
   assert.equal((await get(`${studentId}/mandatory-courses`)).body.data.candidates.some(course => course.id === oid(12)), false)
@@ -278,8 +278,8 @@ test('history returns verified staff permission independently of URL alias', asy
   for (const target of ['me', studentId]) {
     assert.equal((await own(`${target}/history`)).body.data.permissions.canViewMandatoryCourses, false)
   }
-  for (const role of ['advisor', 'coordinator']) {
-    const staff = await startApi(t, fixture(), { role, active: true, studentId })
+  for (const staffUser of [{ role: 'ta', inAdvisingSystem: true }, { role: 'coordinator' }]) {
+    const staff = await startApi(t, fixture(), { ...staffUser, active: true, studentId })
     for (const target of ['me', studentId, otherStudentId]) {
       assert.equal((await staff(`${target}/history`)).body.data.permissions.canViewMandatoryCourses, true)
     }
@@ -319,9 +319,9 @@ test('PDF endpoint downloads the authorized year with every makeup/repeated resu
 })
 
 test('PDF endpoint enforces active identity and roles, including staff access', async t => {
-  for (const [user, status] of [[null, 401], [{ active: false, role: 'advisor' }, 401],
+  for (const [user, status] of [[null, 401], [{ active: false, role: 'ta', inAdvisingSystem: true }, 401],
     [{ active: true, role: 'normal-student', studentId }, 403],
-    [{ active: true, role: 'advisor' }, 200], [{ active: true, role: 'coordinator' }, 200]]) {
+    [{ active: true, role: 'ta', inAdvisingSystem: true }, 200], [{ active: true, role: 'coordinator' }, 200]]) {
     const get = await startApi(t, fixture(), user)
     assert.equal((await get(`${studentId}/transcripts/2024-2025/pdf`)).status, status)
   }

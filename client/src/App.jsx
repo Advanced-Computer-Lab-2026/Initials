@@ -2,109 +2,131 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import Login from './pages/Login'
 import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
-import Dashboard from './pages/Dashboard'
+import Home from './pages/Home'
 import Profile from './pages/Profile'
 import Notifications from './pages/Notifications'
 import AdvisingStudents from './pages/AdvisingStudents'
+import AdvisorsPage from './pages/AdvisorsPage'
+import MyAdvisor from './pages/MyAdvisor'
+import MyCourses from './pages/MyCourses'
+import Wallet from './pages/Wallet'
+import SchedulingPreferences from './pages/SchedulingPreferences'
 import ProtectedRoute from './components/ProtectedRoute'
-import Layout from './components/Layout'
+import AppShell from './components/AppShell'
 import RoleHomeRedirect from './components/RoleHomeRedirect'
 import LegacyStudentRedirect from './components/LegacyStudentRedirect'
-import AdminLayout from './pages/admin/AdminLayout'
-import AdminDashboard from './pages/admin/AdminDashboard'
 import ManageTermsPage from './pages/admin/ManageTermsPage'
 import ManageCatalogPage from './pages/admin/ManageCatalogPage'
 import ManageOfferingsPage from './pages/admin/ManageOfferingsPage'
 import ManageUsersPage from './pages/admin/ManageUsersPage'
-import InstructorsPage from './pages/admin/InstructorsPage'
 import StudentWorkflowList from './features/student-workflow/StudentWorkflowList'
 import StudentSearch from './features/student-search/StudentSearch'
 import StudentDetails from './features/student-details/StudentDetails'
 import { useAuth } from './context/AuthContext'
-import AdvisorManagement from './components/AdvisorManagement'
-import AssignedAdvisor from './components/AssignedAdvisor'
 import { studentScheduleRoutes, coordinatorScheduleRoutes } from './features/schedule/routes.jsx'
 import AcademicRecordsHome from './features/academic/AcademicRecordsHome'
 import CourseProgressPage from './features/academic/CourseProgressPage'
 import YearlyTranscriptPage from './features/academic/YearlyTranscriptPage'
-import Wallet from './pages/Wallet'
-import SchedulingPreferences from './pages/SchedulingPreferences'
 
-function AccountRedirect({ page }) {
+// Administrators have their own copies of the account pages under /admin.
+function AccountPage({ page }) {
   const { user } = useAuth()
-  return user.role === 'administrator' ? <Navigate to={'/admin/' + page} replace /> : page === 'profile' ? <Profile /> : <Notifications />
+  if (user.role === 'administrator') return <Navigate to={'/admin/' + page} replace />
+  return page === 'profile' ? <Profile /> : <Notifications />
 }
-function DashboardHome() {
+function HomePage() {
   const { user } = useAuth()
-  return user.role === 'administrator' ? <Navigate to="/admin" replace /> : <Dashboard />
+  return user.role === 'administrator' ? <Navigate to="/admin" replace /> : <Home />
 }
-// Advisors removed from the advising system keep their account but not the advisor pages.
-function AdvisorStudentsHome() {
+// Only teaching assistants who are currently advisors get the advising pages.
+function AdvisingStudentsPage() {
   const { user } = useAuth()
   return user.inAdvisingSystem ? <AdvisingStudents /> : <Navigate to="/dashboard" replace />
 }
-// Only advising students have an advisor; a normal student is sent back to the dashboard.
-function MyAdvisorHome() {
+// Only advising students have an advisor or a wallet; a normal student is sent back to the home page.
+function AdvisingStudentOnly({ children }) {
   const { user } = useAuth()
-  return user.studentType === 'Advising' ? <AssignedAdvisor /> : <Navigate to="/dashboard" replace />
+  return user.studentType === 'Advising' ? children : <Navigate to="/dashboard" replace />
 }
+
 function App() {
-  return <Routes>
-    <Route path="/login" element={<Login />} />
-    <Route path="/forgot-password" element={<ForgotPassword />} />
-    <Route path="/reset-password" element={<ResetPassword />} />
-    <Route element={<ProtectedRoute />}>
-      <Route element={<Layout />}>
-        <Route path="/dashboard" element={<DashboardHome />} />
-        <Route path="/profile" element={<AccountRedirect page="profile" />} />
-        <Route path="/notifications" element={<AccountRedirect page="notifications" />} />
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+
+      <Route element={<ProtectedRoute />}>
+        <Route element={<AppShell />}>
+          <Route path="/dashboard" element={<HomePage />} />
+          <Route path="/profile" element={<AccountPage page="profile" />} />
+          <Route path="/notifications" element={<AccountPage page="notifications" />} />
+        </Route>
       </Route>
-    </Route>
-    <Route element={<ProtectedRoute roles={['advisor']} />}>
-      <Route element={<Layout />}><Route path="/advisor/students" element={<AdvisorStudentsHome />} /></Route>
-    </Route>
-    <Route element={<ProtectedRoute roles={['coordinator']} />}>
-      <Route element={<Layout />}><Route path="/advisors" element={<AdvisorManagement />} />{coordinatorScheduleRoutes}</Route>
-    </Route>
-    <Route element={<ProtectedRoute roles={['student']} />}>
-      <Route element={<Layout />}>
-        <Route path="/my-advisor" element={<MyAdvisorHome />} />
-        <Route path="/academic-records" element={<AcademicRecordsHome />} />
-        <Route path="/course-progress" element={<CourseProgressPage backHref="/academic-records" />} />
-        <Route path="/academic-history" element={<Navigate to="/course-progress" replace />} />
-        <Route path="/transcript" element={<YearlyTranscriptPage backHref="/academic-records" />} />
-        <Route path="/wallet" element={<Wallet />} />
-        <Route path="/scheduling-preferences" element={<SchedulingPreferences />} />
-        {studentScheduleRoutes}
+
+      <Route element={<ProtectedRoute roles={['ta']} />}>
+        <Route element={<AppShell />}>
+          <Route path="/advisor/students" element={<AdvisingStudentsPage />} />
+        </Route>
       </Route>
-    </Route>
-    <Route element={<ProtectedRoute roles={['coordinator', 'administrator']} />}>
-      <Route element={<Layout />}>
-        <Route path="/students" element={<StudentWorkflowList />} />
-        <Route path="/student-search" element={<StudentSearch />} />
-        <Route path="/students/:id" element={<StudentDetails />} />
+
+      <Route element={<ProtectedRoute roles={['ta', 'dr']} />}>
+        <Route element={<AppShell />}>
+          <Route path="/teaching" element={<MyCourses />} />
+        </Route>
       </Route>
-      <Route path="/student-workflow.html" element={<LegacyStudentRedirect page="workflow" />} />
-      <Route path="/student-search.html" element={<LegacyStudentRedirect page="search" />} />
-      <Route path="/student-details.html" element={<LegacyStudentRedirect page="details" />} />
-    </Route>
-    <Route element={<ProtectedRoute roles={['administrator']} />}>
-      <Route path="/admin" element={<AdminLayout />}>
-        <Route index element={<AdminDashboard />} />
-        <Route path="terms" element={<ManageTermsPage />} />
-        <Route path="catalog" element={<ManageCatalogPage />} />
-        <Route path="offerings" element={<ManageOfferingsPage />} />
-        <Route path="users" element={<ManageUsersPage />} />
-        <Route path="instructors" element={<InstructorsPage />} />
-        <Route path="students" element={<StudentWorkflowList />} />
-        <Route path="student-search" element={<StudentSearch />} />
-        <Route path="students/:id" element={<StudentDetails />} />
-        <Route path="profile" element={<Profile />} />
-        <Route path="notifications" element={<Notifications />} />
+
+      <Route element={<ProtectedRoute roles={['coordinator']} />}>
+        <Route element={<AppShell />}>
+          <Route path="/advisors" element={<AdvisorsPage />} />
+          {coordinatorScheduleRoutes}
+        </Route>
       </Route>
-    </Route>
-    <Route path="/" element={<RoleHomeRedirect />} />
-    <Route path="*" element={<RoleHomeRedirect />} />
-  </Routes>
+
+      <Route element={<ProtectedRoute roles={['student']} />}>
+        <Route element={<AppShell />}>
+          <Route path="/my-advisor" element={<AdvisingStudentOnly><MyAdvisor /></AdvisingStudentOnly>} />
+          <Route path="/academic-records" element={<AcademicRecordsHome />} />
+          <Route path="/course-progress" element={<CourseProgressPage backTo="/academic-records" />} />
+          <Route path="/academic-history" element={<Navigate to="/course-progress" replace />} />
+          <Route path="/transcript" element={<YearlyTranscriptPage backTo="/academic-records" />} />
+          <Route path="/wallet" element={<AdvisingStudentOnly><Wallet /></AdvisingStudentOnly>} />
+          <Route path="/scheduling-preferences" element={<SchedulingPreferences />} />
+          {studentScheduleRoutes}
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute roles={['coordinator', 'administrator']} />}>
+        <Route element={<AppShell />}>
+          <Route path="/students" element={<StudentWorkflowList />} />
+          <Route path="/student-search" element={<StudentSearch />} />
+          <Route path="/students/:id" element={<StudentDetails />} />
+        </Route>
+        {/* Old standalone pages, kept so saved links still land in the right place. */}
+        <Route path="/student-workflow.html" element={<LegacyStudentRedirect page="workflow" />} />
+        <Route path="/student-search.html" element={<LegacyStudentRedirect page="search" />} />
+        <Route path="/student-details.html" element={<LegacyStudentRedirect page="details" />} />
+      </Route>
+
+      <Route element={<ProtectedRoute roles={['administrator']} />}>
+        <Route path="/admin" element={<AppShell />}>
+          <Route index element={<Home />} />
+          <Route path="terms" element={<ManageTermsPage />} />
+          <Route path="catalog" element={<ManageCatalogPage />} />
+          <Route path="offerings" element={<ManageOfferingsPage />} />
+          <Route path="users" element={<ManageUsersPage />} />
+          <Route path="students" element={<StudentWorkflowList />} />
+          <Route path="student-search" element={<StudentSearch />} />
+          <Route path="students/:id" element={<StudentDetails />} />
+          <Route path="profile" element={<Profile />} />
+          <Route path="notifications" element={<Notifications />} />
+        </Route>
+      </Route>
+
+      <Route path="/" element={<RoleHomeRedirect />} />
+      <Route path="*" element={<RoleHomeRedirect />} />
+    </Routes>
+  )
 }
+
 export default App

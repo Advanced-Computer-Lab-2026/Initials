@@ -27,7 +27,7 @@ const seedUsers = [
   {
     fullName: 'Test Advisor',
     email: 'test.advisor@guc.edu.eg',
-    role: 'advisor',
+    role: 'ta',
     isActive: true,
     inAdvisingSystem: true,
   },

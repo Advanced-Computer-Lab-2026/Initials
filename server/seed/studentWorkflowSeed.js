@@ -65,7 +65,7 @@ async function seed() {
   for (const advisor of advisors) {
     let doc = await User.findOne({ email: advisor.email });
     if (!doc) {
-      doc = await User.create({ ...advisor, role: 'advisor', password: await newPassword(created, advisor.email, 'advisor') });
+      doc = await User.create({ ...advisor, role: 'ta', password: await newPassword(created, advisor.email, 'advisor') });
     }
     // Students are assigned to these advisors below, so they must be in the advising system.
     if (!doc.inAdvisingSystem) {

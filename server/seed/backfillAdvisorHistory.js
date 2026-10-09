@@ -23,7 +23,7 @@ async function backfill() {
 
   const withStudents = await Student.distinct('advisor', { advisor: { $ne: null } });
   const marked = await User.updateMany(
-    { _id: { $in: withStudents }, role: 'advisor', inAdvisingSystem: { $ne: true } },
+    { _id: { $in: withStudents }, role: 'ta', inAdvisingSystem: { $ne: true } },
     { $set: { inAdvisingSystem: true } }
   );
   console.log(`Marked ${marked.modifiedCount} advisors with students as in the advising system`);

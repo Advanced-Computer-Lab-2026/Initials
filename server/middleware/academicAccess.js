@@ -1,18 +1,19 @@
 const { academicError, validYear } = require('../services/academicService')
+const { isAdvisor } = require('../utils/roles')
 const objectIdPattern = /^[a-f\d]{24}$/i
 
 function requireAcademicUser(req, res, next) {
   // req.user MUST be set by verified shared authentication, never by request data.
   const active = req.user?.isActive ?? req.user?.active
   if (!req.user || active !== true) return next(academicError(401, 'UNAUTHENTICATED', 'Please sign in with an active account.'))
-  if (!['student', 'advising-student', 'advisor', 'coordinator'].includes(req.user.role)) {
+  if (!['student', 'advising-student', 'coordinator'].includes(req.user.role) && !isAdvisor(req.user)) {
     return next(academicError(403, 'FORBIDDEN', 'You do not have access to academic records.'))
   }
   next()
 }
 
 function requireAcademicStaff(req, res, next) {
-  if (!['advisor', 'coordinator'].includes(req.user?.role)) {
+  if (req.user?.role !== 'coordinator' && !isAdvisor(req.user)) {
     return next(academicError(403, 'FORBIDDEN', 'Only Advisors and Coordinators may view mandatory-course candidates.'))
   }
   next()

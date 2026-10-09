@@ -234,7 +234,7 @@ export default function LectureGroupEditorPage() {
   const identityLocked = readOnly || hasTutorials;
 
   return (
-    <form onSubmit={handleSave} noValidate className="pb-28">
+    <form onSubmit={handleSave} noValidate>
       <PageHeader
         title={isEdit ? `Group ${form.groupNumber}` : 'New group'}
         description="Pick the lectures and days off shared by every tutorial in this group."
@@ -271,7 +271,7 @@ export default function LectureGroupEditorPage() {
           <h2 id="group-details" className="mb-3 text-lg font-bold">
             Details
           </h2>
-          <div className="grid gap-4 rounded-lg border border-line bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 rounded-lg border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Term" htmlFor="term">
               <select id="term" className={inputClass} value={form.term} onChange={updateField('term')} disabled={identityLocked}>
                 <option value="">Choose a term</option>
@@ -332,7 +332,7 @@ export default function LectureGroupEditorPage() {
                   aria-pressed={off}
                   onClick={() => toggleDay(day)}
                   className={`rounded-md border px-3 py-1.5 text-sm font-medium ${
-                    off ? 'day-off border-ink/30 bg-paper text-ink' : 'border-line bg-white text-muted hover:border-brand'
+                    off ? 'day-off border-ink/30 bg-paper text-ink' : 'border-line bg-surface text-muted hover:border-brand'
                   }`}
                 >
                   {day}
@@ -375,14 +375,14 @@ export default function LectureGroupEditorPage() {
             <EmptyState title="No courses can be scheduled yet">
               {unavailable.length > 0
                 ? `None of the ${form.major} semester ${semester} courses has a published offering with lecture slots in this term. See what each one is missing below.`
-                : `The course catalogue has no ${form.major} semester ${semester} courses. An administrator adds them under Course catalogue.`}
+                : `The course catalog has no ${form.major} semester ${semester} courses. An administrator adds them under Course catalog.`}
             </EmptyState>
           ) : (
             <div className="grid gap-4 lg:grid-cols-2">
               {offerings.map((offering) => {
                 const chosen = offering.lectures.filter((slot) => selectedIds.has(slot.id)).length;
                 return (
-                  <article key={offering.id} className="rounded-lg border border-line bg-white">
+                  <article key={offering.id} className="rounded-lg border border-line bg-surface">
                     <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
                       <div>
                         <h3 className="text-sm font-bold">{offering.courseCode}</h3>
@@ -437,7 +437,7 @@ export default function LectureGroupEditorPage() {
           )}
 
           {unavailable.length > 0 && (
-            <div className="mt-4 rounded-lg border border-line bg-white">
+            <div className="mt-4 rounded-lg border border-line bg-surface">
               <h3 className="border-b border-line px-4 py-3 text-sm font-bold">
                 {form.major} semester {semester} courses that can't be scheduled yet
               </h3>
@@ -468,8 +468,8 @@ export default function LectureGroupEditorPage() {
       </section>
 
       {!readOnly && (
-        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-white/95 backdrop-blur">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="sticky bottom-0 z-10 mt-8 border-t border-line bg-page">
+          <div className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="min-w-0 flex-1 text-sm" aria-live="polite">
               {saveError ? (
                 <p className="font-medium text-danger">{saveError.message}</p>

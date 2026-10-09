@@ -1,4 +1,5 @@
 import { authHeader } from '../../api/axios'
+import { getErrorMessage, notifyFeedback } from '../../utils/feedback'
 
 // Small fetch wrapper for the schedule feature. Requests carry the signed-in user's token.
 // All paths are relative to /api (Vite proxies them to the Express server).
@@ -20,6 +21,7 @@ export class ApiError extends Error {
  * @param {AbortSignal} [options.signal]
  */
 export async function api(path, { method = 'GET', body, signal } = {}) {
+  const requestMethod = method.toUpperCase();
   const headers = { Accept: 'application/json', ...authHeader() };
 
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -28,14 +30,16 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
   let response;
   try {
     response = await fetch(`/api${path}`, {
-      method,
+      method: requestMethod,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal,
     });
   } catch (error) {
     if (error.name === 'AbortError') throw error;
-    throw new ApiError(0, 'Could not reach the server. Check that the backend is running.', null);
+    const networkError = new ApiError(0, 'Could not reach the server. Check that the backend is running.', null);
+    if (requestMethod !== 'GET') notifyFeedback({ type: 'error', title: 'That didn’t work', message: networkError.message, duration: 7000 });
+    throw networkError;
   }
 
   let data = null;
@@ -46,11 +50,23 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
   }
 
   if (!response.ok) {
-    throw new ApiError(
+    const requestError = new ApiError(
       response.status,
       data?.message || `Request failed with status ${response.status}`,
       data,
     );
+    requestError.message = getErrorMessage(requestError);
+    if (requestMethod !== 'GET') notifyFeedback({ type: 'error', title: 'That didn’t work', message: requestError.message, duration: 7000 });
+    throw requestError;
+  }
+
+  if (requestMethod !== 'GET') {
+    notifyFeedback({
+      type: 'success',
+      title: 'Done',
+      auto: true,
+      message: data?.message || (requestMethod === 'DELETE' ? 'Deleted successfully.' : 'Changes saved successfully.'),
+    });
   }
 
   return data;

@@ -15,7 +15,7 @@ test('account access and instructor identities', async (t) => {
   const password = await bcrypt.hash('1234', 4);
   const accounts = [
     { _id: '670000000000000000000001', fullName: 'Test Admin', email: 'admin@guc.edu.eg', role: 'administrator', isActive: true, password },
-    { _id: '670000000000000000000002', fullName: 'Test Advisor', email: 'advisor@guc.edu.eg', role: 'advisor', isActive: true, password },
+    { _id: '670000000000000000000002', fullName: 'Test Advisor', email: 'advisor@guc.edu.eg', role: 'ta', isActive: true, password },
     { _id: '670000000000000000000003', fullName: 'Test Student', email: 'student@student.guc.edu.eg', role: 'student', isActive: true, password, studentId: '64-12345', resetOtpHash: 'private-reset-hash' },
   ];
   const originals = Object.fromEntries(['find', 'findOne', 'findById', 'findOneAndUpdate'].map((name) => [name, User[name]]));
@@ -24,7 +24,7 @@ test('account access and instructor identities', async (t) => {
   User.findById = (id) => ({ select: async () => accounts.find((account) => account._id === String(id)) });
   User.findOne = async ({ email }) => accounts.find((account) => account.email === email);
   User.find = (filter) => ({ select(fields) {
-    assert(!fields.includes('password')); assert(!fields.includes('resetOtp'));
+    assert(!fields.includes('password')); assert(!fields.includes('resetCode'));
     // Other features also list users; only the user-management list must leave administrators out.
     const listed = filter?.role?.$ne === 'administrator' ? accounts.filter(notAdministrator(filter)) : accounts;
     return { sort: () => ({ lean: async () => listed.map(publicAccount) }) };
@@ -58,7 +58,7 @@ test('account access and instructor identities', async (t) => {
       assert.equal(data.users.length, 2);
       assert(data.users.every((user) => user.role !== 'administrator'));
       assert(!JSON.stringify(data).includes('password'));
-      assert(!JSON.stringify(data).includes('resetOtp'));
+      assert(!JSON.stringify(data).includes('resetCode'));
     });
     await t.test('deactivation blocks correct-password login and an existing token', async () => {
       const response = await request(`/api/users/${accounts[2]._id}/status`, adminToken, { isActive: false });

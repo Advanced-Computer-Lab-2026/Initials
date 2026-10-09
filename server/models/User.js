@@ -26,20 +26,24 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
-    // Advisors only: set by a coordinator adding them to or removing them from the advising system.
+    // Teaching assistants only: true while a coordinator has them in the advising system.
+    // That is what makes a TA an advisor; switching it off never touches the account or its history.
     inAdvisingSystem: {
       type: Boolean,
       default: false,
     },
-    resetOtpHash: {
+    // Password reset (requirement 2): a 6-digit one-time code is emailed and only its hash is
+    // stored. All three fields are cleared as soon as the code is used.
+    resetCodeHash: {
       type: String,
       select: false,
     },
-    resetOtpExpires: {
+    resetCodeExpires: {
       type: Date,
       select: false,
     },
-    resetOtpAttempts: {
+    // Wrong guesses so far; the code stops working after too many.
+    resetCodeAttempts: {
       type: Number,
       default: 0,
       select: false,

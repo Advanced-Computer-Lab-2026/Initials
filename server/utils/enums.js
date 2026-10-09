@@ -1,6 +1,7 @@
 // Fixed value lists shared by the models, controllers and seeds.
 
-const ROLES = ['student', 'advisor', 'coordinator', 'administrator'];
+// There is no 'advisor' role: an advisor is a 'ta' with inAdvisingSystem set (see utils/roles.js).
+const ROLES = ['student', 'ta', 'dr', 'coordinator', 'administrator'];
 
 // Normal or Advising is a type of student, not a separate model.
 const STUDENT_TYPES = ['Normal', 'Advising'];

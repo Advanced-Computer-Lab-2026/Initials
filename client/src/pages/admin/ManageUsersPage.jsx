@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import api from '../../api/axios'
-import PortalIcon from '../../components/PortalIcon'
-
-const roleLabel = (role) => ({ student: 'Student', advisor: 'Advisor', coordinator: 'Coordinator', administrator: 'Administrator' }[role] || role)
+import DataTable from '../../components/DataTable'
+import Icon from '../../components/Icon'
+import { AccountStatus, EmptyState, ErrorNotice, Loading, PageHeader, ROLE_LABELS } from '../../components/ui'
 
 export default function ManageUsersPage() {
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [query, setQuery] = useState('')
   const [role, setRole] = useState('')
   const [status, setStatus] = useState('')
@@ -19,10 +18,15 @@ export default function ManageUsersPage() {
     const controller = new AbortController()
     api.get('/users', { signal: controller.signal })
       .then(({ data }) => {
-        if (!Array.isArray(data.users)) throw new Error('The users service returned an unexpected response. Restart the backend and retry.')
+        if (!Array.isArray(data.users)) throw new Error('The server sent an unexpected response. Restart the backend, then try again.')
         setUsers(data.users); setError('')
       })
-      .catch((err) => { if (!controller.signal.aborted) setError(err.response?.status === 404 ? 'The users service is not available. Restart the backend to load the latest changes, then retry.' : err.response?.data?.message || err.message || 'Could not load users.') })
+      .catch((err) => {
+        if (controller.signal.aborted) return
+        setError(err.response?.status === 404
+          ? 'The user accounts service isn’t running. Restart the backend, then try again.'
+          : err.response?.data?.message || err.message || 'Check your connection and try again.')
+      })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [reload])
@@ -36,46 +40,66 @@ export default function ManageUsersPage() {
     )
   }, [users, query, role, status])
 
+  // The result is confirmed by the toast the API layer raises, so nothing extra is shown here.
   async function changeStatus(user) {
-    setBusyId(user._id); setError(''); setNotice('')
+    setBusyId(user._id)
     try {
       const { data } = await api.patch('/users/' + user._id + '/status', { isActive: !user.isActive })
       setUsers((previous) => previous.map((item) => item._id === data.user._id ? data.user : item))
-      setNotice((user.fullName || user.email) + (data.user.isActive ? ' has been activated.' : ' has been deactivated.'))
-    } catch (err) {
-      setError(err.response?.data?.message || 'Could not update account status.')
+    } catch {
+      // The failure toast already explains what went wrong.
     } finally {
       setBusyId('')
     }
   }
 
   return (
-    <div className="portal-page">
-      <header className="portal-page-heading">
-        <div><p className="portal-eyebrow">USER MANAGEMENT</p><h1>All users</h1><p>Manage access for students and staff. Deactivated accounts cannot log in.</p></div>
-        <span className="portal-role-badge">{users.length} accounts</span>
-      </header>
-      <div className="users-toolbar">
-        <label className="users-search"><PortalIcon name="search" /><input type="search" aria-label="Search users" placeholder="Search by name or GUC email" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-        <select aria-label="Filter users by role" value={role} onChange={(event) => setRole(event.target.value)}><option value="">All roles</option>{['student', 'advisor', 'coordinator'].map((value) => <option key={value} value={value}>{roleLabel(value)}</option>)}</select>
-        <select aria-label="Filter users by status" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Deactivated</option></select>
+    <div className="page">
+      <PageHeader title="User accounts" description="Deactivating an account blocks sign-in but keeps all of its history. You can reactivate it at any time." />
+
+      <div className="toolbar">
+        <label className="search-field">
+          <Icon name="search" />
+          <input type="search" aria-label="Search users" placeholder="Search by name or email" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </label>
+        <select aria-label="Role" value={role} onChange={(event) => setRole(event.target.value)}>
+          <option value="">All roles</option>
+          {['student', 'ta', 'dr', 'coordinator'].map((value) => <option key={value} value={value}>{ROLE_LABELS[value]}</option>)}
+        </select>
+        <select aria-label="Account status" value={status} onChange={(event) => setStatus(event.target.value)}>
+          <option value="">Any status</option>
+          <option value="active">Active</option>
+          <option value="inactive">Deactivated</option>
+        </select>
       </div>
-      {error && <div className="portal-error" role="alert">{error}<button className="portal-button secondary" onClick={() => { setLoading(true); setReload((value) => value + 1) }} disabled={!!busyId || loading}>Retry</button></div>}
-      {notice && <p className="users-success" role="status">{notice}</p>}
-      {loading ? <div className="portal-card portal-state" role="status">Loading users…</div> : (
-        <div className="portal-card users-table-wrap">
-          <table className="users-table"><thead><tr><th>User</th><th>Role</th><th>Account status</th><th>Access</th></tr></thead>
-            <tbody>{visible.map((user) => <tr key={user._id}>
-              <td><strong>{user.fullName || 'Unnamed user'}</strong><small>{user.email}</small></td>
-              <td><span className="users-role">{roleLabel(user.role)}</span></td>
-              <td><span className={'users-status ' + (user.isActive ? 'active' : 'inactive')}><i />{user.isActive ? 'Active' : 'Deactivated'}</span></td>
-              <td><button className={'portal-button ' + (user.isActive ? 'users-deactivate' : '')} disabled={!!busyId} aria-label={(user.isActive ? 'Deactivate ' : 'Activate ') + (user.fullName || user.email)} onClick={() => changeStatus(user)}>{busyId === user._id ? 'Updating…' : user.isActive ? 'Deactivate' : 'Activate'}</button></td>
-            </tr>)}</tbody>
-          </table>
-          {visible.length === 0 && <div className="portal-state">No users match your search and filters.</div>}
-        </div>
-      )}
-      {!loading && <p className="users-result-count">Showing {visible.length} of {users.length} users</p>}
+
+      {loading ? <Loading label="Loading user accounts…" />
+        : error ? <ErrorNotice error={error} title="User accounts could not be loaded" onRetry={() => { setLoading(true); setReload((value) => value + 1) }} />
+        : visible.length === 0 ? (
+          <EmptyState title={users.length === 0 ? 'No user accounts yet' : 'No accounts match'}>
+            {users.length === 0 ? 'Accounts appear here once they are added to the database.' : 'Try a different search, role or status.'}
+          </EmptyState>
+        ) : (
+          <DataTable>
+            <thead><tr><th scope="col">User</th><th scope="col">Role</th><th scope="col">Account</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+            <tbody>{visible.map((user) => {
+              const name = user.fullName || user.email
+              return (
+                <tr key={user._id}>
+                  <td><span className="cell-title">{user.fullName || 'Unnamed user'}</span><span className="cell-sub">{user.email}</span></td>
+                  <td>{ROLE_LABELS[user.role] || user.role}</td>
+                  <td><AccountStatus active={user.isActive} /></td>
+                  <td className="num">
+                    <button type="button" className={'btn btn-sm ' + (user.isActive ? 'btn-danger' : 'btn-secondary')} disabled={!!busyId} aria-label={(user.isActive ? 'Deactivate ' : 'Activate ') + name} onClick={() => changeStatus(user)}>
+                      {busyId === user._id ? 'Saving…' : user.isActive ? 'Deactivate' : 'Activate'}
+                    </button>
+                  </td>
+                </tr>
+              )
+            })}</tbody>
+          </DataTable>
+        )}
+      {!loading && !error && <p className="count-note">Showing {visible.length} of {users.length} accounts</p>}
     </div>
   )
 }

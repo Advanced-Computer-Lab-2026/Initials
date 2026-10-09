@@ -1,4 +1,11 @@
-import NotificationBell from '../components/NotificationBell'
+import NotificationCenter from '../components/NotificationCenter'
+import { PageHeader } from '../components/ui'
+
 export default function Notifications() {
-  return <div className="portal-page"><header className="portal-page-heading"><div><p className="portal-eyebrow">MY ACCOUNT</p><h1>Notifications</h1><p>Your university updates, all in one place.</p></div></header><NotificationBell fullPage /></div>
+  return (
+    <div className="page page-narrow">
+      <PageHeader title="Notifications" description="Select a notification to mark it as read and open what it refers to." />
+      <NotificationCenter fullPage />
+    </div>
+  )
 }

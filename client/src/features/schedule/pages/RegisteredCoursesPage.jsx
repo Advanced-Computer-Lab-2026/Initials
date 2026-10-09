@@ -1,3 +1,4 @@
+import DataTable from '../../../components/DataTable'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useScheduleSession } from '../ScheduleSessionContext'
 import { useApiQuery } from '../hooks/useApiQuery'
@@ -24,7 +25,7 @@ function CourseDetails({ offeringId }) {
   if (!details) return null;
 
   return (
-    <article className="rounded-lg border border-line bg-white" aria-labelledby="course-details-title">
+    <article className="rounded-lg border border-line bg-surface" aria-labelledby="course-details-title">
       <header className="border-b border-line px-5 py-4">
         <p className="text-sm font-semibold text-brand">{details.courseCode}</p>
         <h2 id="course-details-title" className="text-lg font-bold text-ink">
@@ -40,7 +41,7 @@ function CourseDetails({ offeringId }) {
           const sessions = details.sessions?.[type] ?? [];
           return (
             <section key={type} className="px-5 py-4">
-              <h3 className={`border-l-4 pl-2 text-sm font-bold ${TYPE_ACCENT[type]}`}>{TYPE_LABEL[type]}</h3>
+              <h3 className={`text-sm font-bold ${TYPE_ACCENT[type]}`}>{TYPE_LABEL[type]}</h3>
 
               {sessions.length === 0 ? (
                 <p className="mt-2 text-sm text-muted">This course has no {TYPE_LABEL[type].toLowerCase()} sessions.</p>
@@ -107,8 +108,8 @@ export default function RegisteredCoursesPage() {
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="overflow-hidden rounded-lg border border-line bg-white">
-          <table className="w-full text-left text-sm">
+        <div className="overflow-hidden rounded-lg border border-line bg-surface">
+          <DataTable flush>
             <thead className="bg-paper/60 text-muted">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">Course</th>
@@ -150,7 +151,7 @@ export default function RegisteredCoursesPage() {
                 </td>
               </tr>
             </tfoot>
-          </table>
+          </DataTable>
         </div>
 
         <div>

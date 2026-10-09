@@ -1,25 +1,35 @@
+import DataTable from '../../components/DataTable'
+import { EmptyState } from '../../components/ui'
 import { useAcademicResource } from './useAcademicResource'
-import { ResourceStatus } from './AcademicShared'
+import { CourseCell, ResourceStatus } from './AcademicShared'
 
-const reasonLabels = { failed: 'Failed', unattended: 'Unattended' }
+const reasonLabels = { failed: 'Failed', unattended: 'Not attended' }
 
+// Requirement 61: required courses the student failed or has not attended, shown to staff only.
 export default function MandatoryCourseCandidates({ studentId, request }) {
   const path = `students/${encodeURIComponent(studentId)}/mandatory-courses`
   const resource = useAcademicResource(path, request)
-  return <section className="academic-section academic-mandatory-candidates" aria-labelledby="mandatory-candidates-heading">
-    <h2 id="mandatory-candidates-heading">Mandatory-course candidates</h2>
-    <p className="academic-help">Failed and previously unattended required courses, excluding approved removals.</p>
-    <ResourceStatus resource={resource} label="mandatory-course candidates" />
-    {resource.data && (resource.data.candidates.length === 0 ?
-      <p className="academic-empty">No mandatory-course candidates remain for this student.</p> :
-      <div className="academic-table-scroll"><table>
-        <caption>{resource.data.student.fullName}: mandatory-course candidates</caption>
-        <thead><tr><th scope="col">Course</th><th scope="col">Credit hours</th><th scope="col">Reason</th></tr></thead>
-        <tbody>{resource.data.candidates.map(course => <tr key={course.id}>
-          <td><strong>{course.code}</strong><span>{course.name}</span></td>
-          <td>{course.creditHours}</td>
-          <td>{course.reasons.map(reason => reasonLabels[reason] || reason).join(', ')}</td>
-        </tr>)}</tbody>
-      </table></div>)}
-  </section>
+  return (
+    <section className="panel" aria-labelledby="mandatory-candidates-heading">
+      <div className="panel-header">
+        <div><h2 id="mandatory-candidates-heading">Mandatory courses</h2><p>Required courses this student failed or has not attended yet. Approved removals are left out.</p></div>
+      </div>
+      <ResourceStatus resource={resource} label="mandatory courses" />
+      {resource.data && (resource.data.candidates.length === 0
+        ? <EmptyState boxed={false} title="No mandatory courses">This student has no failed or unattended required courses.</EmptyState>
+        : (
+          <DataTable flush>
+            <caption>{resource.data.student.fullName}: mandatory courses</caption>
+            <thead><tr><th scope="col">Course</th><th scope="col">Credit hours</th><th scope="col">Reason</th></tr></thead>
+            <tbody>{resource.data.candidates.map((course) => (
+              <tr key={course.id}>
+                <CourseCell course={course} />
+                <td>{course.creditHours}</td>
+                <td>{course.reasons.map((reason) => reasonLabels[reason] || reason).join(', ')}</td>
+              </tr>
+            ))}</tbody>
+          </DataTable>
+        ))}
+    </section>
+  )
 }

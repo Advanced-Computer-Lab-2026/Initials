@@ -1,7 +1,8 @@
 // Landing page for each account role.
 const ROLE_HOME = {
   administrator: '/admin',
-  advisor: '/advisor/students',
+  ta: '/dashboard',
+  dr: '/dashboard',
   coordinator: '/dashboard',
   student: '/dashboard',
 }
@@ -10,8 +11,8 @@ export function homePathForRole(role) {
   return ROLE_HOME[role] || '/dashboard'
 }
 
-// An advisor outside the advising system cannot open the advisor pages, so they land on the dashboard.
+// A teaching assistant who is an advisor starts on their advising students; everyone else on their home page.
 export function homePathForUser(user) {
-  if (user.role === 'advisor' && !user.inAdvisingSystem) return '/dashboard'
+  if (user.role === 'ta' && user.inAdvisingSystem) return '/advisor/students'
   return homePathForRole(user.role)
 }

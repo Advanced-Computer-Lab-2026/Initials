@@ -225,7 +225,7 @@ export default function TutorialEditorPage() {
   const workweekOff = daysOff.filter((day) => day !== 'Friday');
 
   return (
-    <form onSubmit={handleSave} noValidate className="pb-28">
+    <form onSubmit={handleSave} noValidate>
       <PageHeader
         title={isEdit ? `Tutorial ${tutorialNumber}` : `New tutorial in group ${group.groupNumber}`}
         description={`${group.major} semester ${group.semester}, ${group.term.name}. Group ${group.groupNumber} owns tutorials ${group.tutorialRange.from}–${group.tutorialRange.to}.`}
@@ -253,7 +253,7 @@ export default function TutorialEditorPage() {
       )}
 
       <fieldset disabled={readOnly} className="space-y-8">
-        <section aria-labelledby="tutorial-details" className="grid gap-4 rounded-lg border border-line bg-white p-4 sm:grid-cols-[14rem_1fr]">
+        <section aria-labelledby="tutorial-details" className="grid gap-4 rounded-lg border border-line bg-surface p-4 sm:grid-cols-[14rem_1fr]">
           <h2 id="tutorial-details" className="sr-only">
             Details
           </h2>
@@ -322,7 +322,7 @@ export default function TutorialEditorPage() {
                       : { text: 'Incomplete', className: 'text-danger' };
 
                 return (
-                  <article key={offering.id} className="rounded-lg border border-line bg-white">
+                  <article key={offering.id} className="rounded-lg border border-line bg-surface">
                     <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
                       <div>
                         <h3 className="text-sm font-bold">{offering.courseCode}</h3>
@@ -388,8 +388,8 @@ export default function TutorialEditorPage() {
       </section>
 
       {!readOnly && (
-        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-white/95 backdrop-blur">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="sticky bottom-0 z-10 mt-8 border-t border-line bg-page">
+          <div className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="min-w-0 flex-1 text-sm" aria-live="polite">
               {saveError ? (
                 <p className="font-medium text-danger">{saveError.message}</p>

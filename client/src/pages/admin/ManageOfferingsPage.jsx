@@ -1,4 +1,7 @@
+import DataTable from '../../components/DataTable'
 import React, { useEffect, useMemo, useState } from 'react';
+import { notifyFeedback } from '../../utils/feedback'
+import Icon from '../../components/Icon'
 import axios from 'axios';
 import academicOptions from '../../../../shared/academicOptions.json';
 const MAJORS = academicOptions.majors;
@@ -30,17 +33,17 @@ const EMPTY_SLOT = {
 };
 
 const inputCls = (err) =>
-  `w-full px-3 py-2 rounded-lg bg-white border text-[#051F20] focus:outline-none focus:ring-2 focus:ring-[#236347] transition ${
-    err ? 'border-red-500' : 'border-[#9EC898]'
+  `w-full px-3 py-2 rounded-lg bg-surface border text-ink transition ${
+    err ? 'border-danger' : 'border-line'
   }`;
 
 function Field({ label, error, children, hint }) {
   return (
     <label className="block">
-      <span className="block text-sm font-medium text-[#163B32] mb-1">{label}</span>
+      <span className="block text-sm font-medium text-ink mb-1">{label}</span>
       {children}
-      {hint && !error && <span className="block text-xs text-[#163B32]/60 mt-1">{hint}</span>}
-      {error && <span className="block text-xs text-red-700 mt-1">{error}</span>}
+      {hint && !error && <span className="block text-xs text-muted mt-1">{hint}</span>}
+      {error && <span className="block text-xs text-danger mt-1">{error}</span>}
     </label>
   );
 }
@@ -53,7 +56,7 @@ function Overlay({ onClose, children, label, side = false }) {
       aria-modal="true"
       aria-label={label}
     >
-      <div className="of-fade absolute inset-0 bg-[#051F20]/60" onClick={onClose} />
+      <div className="of-fade absolute inset-0 bg-overlay" onClick={onClose} />
       {children}
     </div>
   );
@@ -70,6 +73,12 @@ const termLabel = (term) => {
   if (typeof term === 'string') return term;
   return `${term.season || ''} ${term.academicYear || ''}`.trim() || term._id;
 };
+
+// Lectures go to instructors (Dr); tutorials and labs go to teaching assistants.
+const staffTypeForSlot = (slotType) => (slotType === 'lecture' ? 'dr' : 'ta');
+const STAFF_LABEL = { dr: 'Instructor', ta: 'Teaching assistant' };
+// Someone with no majors recorded can teach any major.
+const teachesMajor = (person, major) => !person?.majors?.length || person.majors.includes(major);
 
 const instructorLabel = (instructor) => {
   if (!instructor) return 'Unassigned';
@@ -130,11 +139,11 @@ function sectionPlan(slots, perWeek) {
 
 const badgeForType = (type) => {
   const styles = {
-    lecture: 'bg-[#163B32] text-white',
-    tutorial: 'bg-[#9EC898] text-[#051F20]',
-    lab: 'bg-[#DAF1DE] text-[#163B32] border border-[#9EC898]',
+    lecture: 'bg-brand text-on-brand',
+    tutorial: 'bg-brand-soft text-ink',
+    lab: 'bg-page text-ink border border-line',
   };
-  return styles[type] || 'bg-gray-100 text-gray-700';
+  return styles[type] || 'bg-paper text-muted';
 };
 
 export default function ManageOfferingsPage() {
@@ -145,7 +154,7 @@ export default function ManageOfferingsPage() {
   const displayInstructor = (value) => instructorLabel(instructors.find((item) => item._id === getId(value)) || value);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [toast, setToast] = useState('');
+  const setToast = (message) => notifyFeedback({ type: 'success', title: 'Done', message });
 
   const [termFilter, setTermFilter] = useState('all');
   const [publicationFilter, setPublicationFilter] = useState('all');
@@ -179,11 +188,6 @@ export default function ManageOfferingsPage() {
     loadAll();
   }, []);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(''), 3500);
-    return () => clearTimeout(timer);
-  }, [toast]);
 
   const loadAll = async () => {
     setLoading(true);
@@ -275,21 +279,21 @@ export default function ManageOfferingsPage() {
   const selectedInstructorIds = [...(offeringPanel?.instructors || []), ...(instructorInput ? [instructorInput] : [])];
   const selectedMajors = [...new Set([...(offeringPanel?.eligibleGroups || []).map((group) => group.major), ...(groupMajor ? [groupMajor] : [])])];
   const availableMajors = MAJORS.filter((major) => selectedInstructorIds.every((id) =>
-    instructors.find((instructor) => instructor._id === id)?.majors.includes(major)
+    teachesMajor(instructors.find((instructor) => instructor._id === id), major)
   ));
   const availableInstructors = instructors.filter((instructor) =>
-    !offeringPanel?.instructors.includes(instructor._id) && selectedMajors.every((major) => instructor.majors.includes(major))
+    !offeringPanel?.instructors.includes(instructor._id) && selectedMajors.every((major) => teachesMajor(instructor, major))
   );
 
   const validateOffering = (form) => {
     const errors = {};
     if (!editingOfferingId && !form.course) errors.course = 'Choose a course.';
     if (!editingOfferingId && !form.term) errors.term = 'Choose an academic term.';
-    if (!form.instructors.length) errors.instructors = 'Choose at least one instructor.';
+    if (!form.instructors.length) errors.instructors = 'Add at least one instructor or teaching assistant.';
     if (!form.eligibleGroups.length) errors.eligibleGroups = 'Add at least one eligible major/semester group.';
     if (form.instructors.some((id) => form.eligibleGroups.some((group) =>
-      !instructors.find((instructor) => instructor._id === id)?.majors.includes(group.major)
-    ))) errors.instructors = 'Each selected instructor must teach all selected majors. Remove incompatible instructors or major groups.';
+      !teachesMajor(instructors.find((instructor) => instructor._id === id), group.major)
+    ))) errors.instructors = 'Everyone on the teaching team must teach all the selected majors. Remove the person or the major group that does not fit.';
     return errors;
   };
 
@@ -489,7 +493,16 @@ export default function ManageOfferingsPage() {
   };
 
   const currentSlotOffering = offerings.find((o) => o._id === slotOfferingId);
-  const currentInstructors = currentSlotOffering?.instructors || [];
+  // Only the people who can teach this kind of slot: instructors for a lecture, teaching assistants otherwise.
+  const slotStaffType = staffTypeForSlot(slotPanel?.type);
+  const staffTypeOf = (value) => instructors.find((item) => item._id === getId(value))?.staffType || 'dr';
+  // Only people who teach this course: those on the offering's teaching team, or with the course
+  // listed against their name in the teaching directory.
+  const slotTeamIds = (currentSlotOffering?.instructors || []).map(getId);
+  const slotCourseName = String(currentSlotOffering?.course?.name || '').trim().toLowerCase();
+  const teachesSlotCourse = (person) => slotTeamIds.includes(person._id)
+    || (slotCourseName !== '' && (person.courseNames || []).some((name) => String(name).trim().toLowerCase() === slotCourseName));
+  const currentInstructors = instructors.filter((person) => (person.staffType || 'dr') === slotStaffType && teachesSlotCourse(person));
   const btn = 'px-4 py-2 rounded-lg font-semibold transition';
 
   // The offering the slot form is working on, and the numbers its hints show.
@@ -501,7 +514,7 @@ export default function ManageOfferingsPage() {
     : null;
 
   return (
-    <div className="max-w-6xl mx-auto text-[#051F20]">
+    <div className="page">
       <style>{`
         @keyframes ofFade { from { opacity: 0; } to { opacity: 1; } }
         @keyframes ofRise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -516,8 +529,8 @@ export default function ManageOfferingsPage() {
 
       <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-3xl font-bold text-[#163B32]">Course Offerings</h1>
-          <p className="text-[#163B32]/80 mt-1 max-w-2xl">
+          <h1 className="text-3xl font-bold text-ink">Course offerings</h1>
+          <p className="text-muted mt-1 max-w-2xl">
             Build term-specific offerings, manage lecture/tutorial/lab groups, and control publication before schedules can use them.
           </p>
         </div>
@@ -528,23 +541,23 @@ export default function ManageOfferingsPage() {
               setDuplicateResult(null);
               setDuplicateError('');
             }}
-            className={`${btn} border border-[#236347] text-[#236347] hover:bg-white`}
+            className={`${btn} border border-line text-brand hover:bg-paper`}
           >
             Duplicate term
           </button>
           <button
             onClick={openCreateOffering}
-            className={`${btn} bg-[#163B32] text-white shadow-md hover:bg-[#236347]`}
+            className={`${btn} bg-brand text-on-brand shadow-md hover:bg-brand-hover`}
           >
-            + New offering
+            New offering
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="bg-red-100 text-red-800 border border-red-300 p-3 mb-4 rounded-lg flex justify-between gap-3">
+        <div className="bg-danger-soft text-danger border border-danger p-3 mb-4 rounded-lg flex justify-between gap-3">
           <span>{error}</span>
-          <button onClick={() => setError('')} aria-label="Dismiss" className="font-bold">×</button>
+          <button onClick={() => setError('')} aria-label="Dismiss" className="font-bold"><Icon name="close" className="size-4" /></button>
         </div>
       )}
 
@@ -554,12 +567,12 @@ export default function ManageOfferingsPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by course code or name"
-            className="w-full sm:w-72 px-4 py-2 rounded-full bg-white border border-[#9EC898] focus:outline-none focus:ring-2 focus:ring-[#236347]"
+            className="w-full sm:w-72 px-4 py-2 rounded-full bg-surface border border-line"
           />
           <select
             value={termFilter}
             onChange={(e) => setTermFilter(e.target.value)}
-            className="px-4 py-2 rounded-full bg-white border border-[#9EC898] text-[#163B32] focus:outline-none focus:ring-2 focus:ring-[#236347]"
+            className="px-4 py-2 rounded-full bg-surface border border-line text-ink"
           >
             <option value="all">All terms</option>
             {terms.map((t) => (
@@ -579,8 +592,8 @@ export default function ManageOfferingsPage() {
               onClick={() => setPublicationFilter(value)}
               className={`px-3.5 py-1.5 rounded-full text-sm font-medium border transition ${
                 publicationFilter === value
-                  ? 'bg-[#163B32] text-white border-[#163B32]'
-                  : 'bg-white/60 text-[#163B32] border-[#9EC898] hover:bg-white'
+                  ? 'bg-brand text-on-brand border-brand'
+                  : 'bg-surface text-ink border-line hover:bg-paper'
               }`}
             >
               {label}
@@ -590,23 +603,23 @@ export default function ManageOfferingsPage() {
       </div>
 
       {selectedTerm && (
-        <div className="mb-4 rounded-xl border border-[#9EC898] bg-white/60 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span className="font-semibold text-[#163B32]">Viewing {termLabel(selectedTerm)}</span>
-          <span className="text-[#163B32]/70">{visible.length} offering{visible.length === 1 ? '' : 's'}</span>
+        <div className="mb-4 rounded-xl border border-line bg-surface px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span className="font-semibold text-ink">Viewing {termLabel(selectedTerm)}</span>
+          <span className="text-muted">{visible.length} offering{visible.length === 1 ? '' : 's'}</span>
         </div>
       )}
 
       {loading ? (
         <div className="space-y-3">
-          {[0, 1, 2].map((i) => <div key={i} className="h-24 bg-white/60 rounded-xl animate-pulse" />)}
+          {[0, 1, 2].map((i) => <div key={i} className="h-24 bg-surface rounded-xl animate-pulse" />)}
         </div>
       ) : visible.length === 0 ? (
-        <div className="bg-white/70 border border-dashed border-[#236347] rounded-xl p-12 text-center">
-          <p className="text-xl font-semibold text-[#163B32]">No course offerings found</p>
-          <p className="text-[#163B32]/80 mt-1 mb-5">
+        <div className="bg-surface border border-dashed border-line rounded-xl p-12 text-center">
+          <p className="text-xl font-semibold text-ink">No course offerings found</p>
+          <p className="text-muted mt-1 mb-5">
             {offerings.length ? 'Try another filter or create an offering for this term.' : 'Create the first course offering to start assigning slots.'}
           </p>
-          <button onClick={openCreateOffering} className={`${btn} bg-[#236347] text-white hover:bg-[#163B32]`}>
+          <button onClick={openCreateOffering} className={`${btn} bg-brand text-on-brand hover:bg-brand-hover`}>
             Create an offering
           </button>
         </div>
@@ -621,26 +634,26 @@ export default function ManageOfferingsPage() {
             return (
               <article
                 key={offering._id}
-                className="of-row bg-white rounded-xl border border-[#9EC898] shadow-sm overflow-hidden"
+                className="of-row bg-surface rounded-xl border border-line shadow-sm overflow-hidden transition-colors hover:border-brand hover:bg-brand-soft focus-within:border-brand"
                 style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}
               >
                 <div className="p-5">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <button
                       onClick={() => setExpanded(isOpen ? null : offering._id)}
-                      className="text-left flex-1 min-w-[240px]"
+                      className="offering-summary-toggle text-left flex-1 min-w-[240px]"
                     >
                       <div className="flex flex-wrap items-center gap-2 mb-1">
-                        <h2 className="text-xl font-bold text-[#163B32]">{courseLabel(offering.course)}</h2>
+                        <h2 className="text-xl font-bold text-ink">{courseLabel(offering.course)}</h2>
                         <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
                           offering.isPublished
-                            ? 'bg-[#236347] text-white'
-                            : 'bg-[#DAF1DE] text-[#163B32] border border-[#9EC898]'
+                            ? 'bg-brand text-on-brand'
+                            : 'bg-page text-ink border border-line'
                         }`}>
                           {offering.isPublished ? 'Published' : 'Draft'}
                         </span>
                       </div>
-                      <p className="text-sm text-[#163B32]/70">{termLabel(offering.term)}</p>
+                      <p className="text-sm text-muted">{termLabel(offering.term)}</p>
                     </button>
 
                     <div className="flex flex-wrap gap-2">
@@ -648,21 +661,21 @@ export default function ManageOfferingsPage() {
                         onClick={() => togglePublication(offering)}
                         className={`${btn} text-sm ${
                           offering.isPublished
-                            ? 'border border-[#236347] text-[#236347] hover:bg-[#DAF1DE]'
-                            : 'bg-[#236347] text-white hover:bg-[#163B32]'
+                            ? 'border border-line text-brand hover:bg-paper'
+                            : 'bg-brand text-on-brand hover:bg-brand-hover'
                         }`}
                       >
                         {offering.isPublished ? 'Unpublish' : 'Publish'}
                       </button>
                       <button
                         onClick={() => openEditOffering(offering)}
-                        className={`${btn} text-sm border border-[#236347] text-[#236347] hover:bg-[#236347] hover:text-white`}
+                        className={`${btn} text-sm border border-line text-brand hover:bg-brand hover:text-on-brand`}
                       >
                         Edit
                       </button>
                       <button
                         onClick={() => setDeleteTarget({ kind: 'offering', offering })}
-                        className={`${btn} text-sm border border-red-700 text-red-700 hover:bg-red-700 hover:text-white`}
+                        className={`${btn} text-sm border border-danger text-danger hover:bg-danger hover:text-on-danger`}
                       >
                         Delete
                       </button>
@@ -670,47 +683,47 @@ export default function ManageOfferingsPage() {
                   </div>
 
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4 text-sm">
-                    <div className="rounded-lg bg-[#DAF1DE]/60 px-3 py-2">
-                      <div className="text-xs text-[#163B32]/65">Instructors</div>
+                    <div className="rounded-lg bg-paper px-3 py-2">
+                      <div className="text-xs text-muted">Teaching team</div>
                       <div className="font-semibold">{offering.instructors?.length || 0}</div>
                     </div>
-                    <div className="rounded-lg bg-[#DAF1DE]/60 px-3 py-2">
-                      <div className="text-xs text-[#163B32]/65">Eligible groups</div>
+                    <div className="rounded-lg bg-paper px-3 py-2">
+                      <div className="text-xs text-muted">Eligible groups</div>
                       <div className="font-semibold">{offering.eligibleGroups?.length || 0}</div>
                     </div>
-                    <div className="rounded-lg bg-[#DAF1DE]/60 px-3 py-2">
-                      <div className="text-xs text-[#163B32]/65">Slots</div>
+                    <div className="rounded-lg bg-paper px-3 py-2">
+                      <div className="text-xs text-muted">Slots</div>
                       <div className="font-semibold">{slots.length}</div>
                     </div>
-                    <div className="rounded-lg bg-[#DAF1DE]/60 px-3 py-2">
-                      <div className="text-xs text-[#163B32]/65">Assigned / capacity</div>
+                    <div className="rounded-lg bg-paper px-3 py-2">
+                      <div className="text-xs text-muted">Assigned / capacity</div>
                       <div className="font-semibold">{assigned} / {totalCapacity}</div>
                     </div>
                   </div>
                 </div>
 
                 {isOpen && (
-                  <div className="of-pop border-t border-[#DAF1DE] bg-[#DAF1DE]/25 p-5 space-y-5">
+                  <div className="of-pop border-t border-line bg-paper p-5 space-y-5">
                     <div className="grid md:grid-cols-2 gap-5">
                       <section>
-                        <h3 className="font-semibold text-[#163B32] mb-2">Assigned instructors</h3>
+                        <h3 className="font-semibold text-ink mb-2">Teaching team</h3>
                         <div className="flex flex-wrap gap-2">
                           {(offering.instructors || []).length ? offering.instructors.map((ins) => (
-                            <span key={getId(ins)} className="px-3 py-1 rounded-full bg-white border border-[#9EC898] text-sm text-[#163B32]">
+                            <span key={getId(ins)} className="px-3 py-1 rounded-full bg-surface border border-line text-sm text-ink">
                               {displayInstructor(ins)}
                             </span>
-                          )) : <span className="text-sm text-[#163B32]/60">None</span>}
+                          )) : <span className="text-sm text-muted">None</span>}
                         </div>
                       </section>
 
                       <section>
-                        <h3 className="font-semibold text-[#163B32] mb-2">Eligible groups</h3>
+                        <h3 className="font-semibold text-ink mb-2">Eligible groups</h3>
                         <div className="flex flex-wrap gap-2">
                           {(offering.eligibleGroups || []).length ? offering.eligibleGroups.map((g, idx) => (
-                            <span key={`${g.major}-${g.semester}-${idx}`} className="px-3 py-1 rounded-full bg-white border border-[#9EC898] text-sm text-[#163B32]">
+                            <span key={`${g.major}-${g.semester}-${idx}`} className="px-3 py-1 rounded-full bg-surface border border-line text-sm text-ink">
                               {g.major} · Semester {g.semester}
                             </span>
-                          )) : <span className="text-sm text-[#163B32]/60">None</span>}
+                          )) : <span className="text-sm text-muted">None</span>}
                         </div>
                       </section>
                     </div>
@@ -718,8 +731,8 @@ export default function ManageOfferingsPage() {
                     <section>
                       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
                         <div>
-                          <h3 className="font-semibold text-[#163B32]">Lecture, tutorial & lab groups</h3>
-                          <p className="text-xs text-[#163B32]/65">
+                          <h3 className="font-semibold text-ink">Lecture, tutorial & lab groups</h3>
+                          <p className="text-xs text-muted">
                             {hasWeeklyHours(perWeekOf(offering.course))
                               ? `Each group attends ${typesFor(perWeekOf(offering.course)).map((type) => plural(perWeekOf(offering.course)[type], type)).join(', ')} per week. `
                               : ''}
@@ -728,14 +741,14 @@ export default function ManageOfferingsPage() {
                         </div>
                         <button
                           onClick={() => openCreateSlot(offering)}
-                          className={`${btn} bg-[#163B32] text-white hover:bg-[#236347] text-sm`}
+                          className={`${btn} bg-brand text-on-brand hover:bg-brand-hover text-sm`}
                         >
-                          + Add group
+                          Add slot
                         </button>
                       </div>
 
                       {sectionPlan(slots, perWeekOf(offering.course)).filter((plan) => plan.sections.length > 0).map((plan) => (
-                        <div key={plan.group} className="mb-3 rounded-xl border border-[#9EC898] bg-white p-4 text-sm text-[#163B32]">
+                        <div key={plan.group} className="mb-3 rounded-xl border border-line bg-surface p-4 text-sm text-ink">
                           <p className="font-semibold">Lecture group {plan.group}: {plural(plan.students, 'student')}</p>
                           <ul className="mt-1 space-y-1">
                             {plan.sections.map((section) => (
@@ -743,7 +756,7 @@ export default function ManageOfferingsPage() {
                                 {section.type[0].toUpperCase() + section.type.slice(1)}s: {section.recommended} recommended ({STUDENTS_PER_SECTION} students each), {section.created} created seating {section.seats}.{' '}
                                 {section.left > 0
                                   ? <strong>{plural(section.left, 'student')} still unseated: add {plural(section.toAdd, 'more group')}.</strong>
-                                  : <span className="text-[#236347] font-semibold">Every student has a seat.</span>}
+                                  : <span className="text-brand font-semibold">Every student has a seat.</span>}
                               </li>
                             ))}
                           </ul>
@@ -751,22 +764,22 @@ export default function ManageOfferingsPage() {
                       ))}
 
                       {slots.length === 0 ? (
-                        <div className="rounded-xl border border-dashed border-[#9EC898] bg-white/60 p-6 text-center text-sm text-[#163B32]/70">
+                        <div className="rounded-xl border border-dashed border-line bg-surface p-6 text-center text-sm text-muted">
                           No slots yet. Add at least one before publishing this offering.
                         </div>
                       ) : (
-                        <div className="overflow-x-auto rounded-xl border border-[#9EC898] bg-white">
-                          <table className="w-full text-sm text-left">
-                            <thead className="bg-[#163B32] text-white">
+                        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+                          <DataTable flush>
+                            <thead className="bg-paper text-muted">
                               <tr>
-                                {['Type', 'Group', 'Day', 'Time', 'Room', 'Instructor', 'Capacity', 'Remaining', ''].map((h) => (
+                                {['Type', 'No.', 'Day', 'Time', 'Room', 'Taught by', 'Capacity', 'Remaining', ''].map((h) => (
                                   <th key={h} className="px-3 py-3 font-semibold whitespace-nowrap">{h}</th>
                                 ))}
                               </tr>
                             </thead>
                             <tbody>
                               {slots.map((slot) => (
-                                <tr key={slot._id} className="border-t border-[#DAF1DE] hover:bg-[#DAF1DE]/35">
+                                <tr key={slot._id} className="border-t border-line hover:bg-paper">
                                   <td className="px-3 py-3">
                                     <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${badgeForType(slot.type)}`}>
                                       {slot.type}
@@ -778,19 +791,19 @@ export default function ManageOfferingsPage() {
                                   <td className="px-3 py-3">{slot.room}</td>
                                   <td className="px-3 py-3">{displayInstructor(slot.instructor)}</td>
                                   <td className="px-3 py-3">{slot.capacity}</td>
-                                  <td className="px-3 py-3 font-semibold text-[#236347]">
+                                  <td className="px-3 py-3 font-semibold text-brand">
                                     {slot.remainingCapacity ?? Number(slot.capacity || 0) - Number(slot.assignedCount || 0)}
                                   </td>
                                   <td className="px-3 py-3 text-right whitespace-nowrap">
                                     <button
                                       onClick={() => openEditSlot(offering, slot)}
-                                      className="px-3 py-1 rounded-lg border border-[#236347] text-[#236347] font-semibold hover:bg-[#236347] hover:text-white transition mr-2"
+                                      className="px-3 py-1 rounded-lg border border-line text-brand font-semibold hover:bg-brand hover:text-on-brand transition mr-2"
                                     >
                                       Edit
                                     </button>
                                     <button
                                       onClick={() => setDeleteTarget({ kind: 'slot', offeringId: offering._id, slot })}
-                                      className="px-3 py-1 rounded-lg border border-red-700 text-red-700 font-semibold hover:bg-red-700 hover:text-white transition"
+                                      className="px-3 py-1 rounded-lg border border-danger text-danger font-semibold hover:bg-danger hover:text-on-danger transition"
                                     >
                                       Delete
                                     </button>
@@ -798,7 +811,7 @@ export default function ManageOfferingsPage() {
                                 </tr>
                               ))}
                             </tbody>
-                          </table>
+                          </DataTable>
                         </div>
                       )}
                     </section>
@@ -812,17 +825,16 @@ export default function ManageOfferingsPage() {
 
       {offeringPanel && (
         <Overlay onClose={closeOfferingPanel} label={editingOfferingId ? 'Edit course offering' : 'New course offering'} side>
-          <form onSubmit={submitOffering} noValidate className="of-slide relative w-full max-w-xl h-full bg-[#DAF1DE] shadow-2xl flex flex-col">
-            <div className="bg-[#163B32] text-white px-6 py-5 flex items-start justify-between">
+          <form onSubmit={submitOffering} noValidate className="of-slide relative w-full max-w-xl h-full bg-page shadow-2xl flex flex-col">
+            <div className="border-b border-line bg-paper text-ink px-6 py-5 flex items-start justify-between">
               <div>
                 <h2 className="text-xl font-bold">{editingOfferingId ? 'Edit course offering' : 'New course offering'}</h2>
-                <p className="text-sm text-[#9EC898]">Req {editingOfferingId ? '25' : '22'}</p>
               </div>
-              <button type="button" onClick={closeOfferingPanel} className="text-2xl text-[#9EC898] hover:text-white" aria-label="Close">×</button>
+              <button type="button" onClick={closeOfferingPanel} className="grid size-9 place-items-center rounded-md text-muted hover:bg-brand-soft hover:text-ink" aria-label="Close"><Icon name="close" className="size-4" /></button>
             </div>
 
             <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
-              {offeringError && <div className="bg-red-100 text-red-800 border border-red-300 p-3 rounded-lg text-sm">{offeringError}</div>}
+              {offeringError && <div className="bg-danger-soft text-danger border border-danger p-3 rounded-lg text-sm">{offeringError}</div>}
 
               {!editingOfferingId && (
                 <section className="grid md:grid-cols-2 gap-3">
@@ -855,18 +867,24 @@ export default function ManageOfferingsPage() {
               )}
 
               <section>
-                <h3 className="font-semibold text-[#163B32] mb-2">Instructors</h3>
+                <h3 className="font-semibold text-ink mb-2">Teaching team</h3>
                 <Field
-                  label="Select instructor"
+                  label="Add an instructor or teaching assistant"
                   error={offeringErrors.instructors}
-                  hint="Only instructors who teach the selected majors are shown. Choose an instructor, then click Add."
+                  hint="Instructors give the lectures; teaching assistants give the tutorials and labs. Only people who teach the selected majors are listed."
                 >
                   <div className="flex gap-2">
-                    <select value={instructorInput} onChange={(event) => setInstructorInput(event.target.value)} className={inputCls(offeringErrors.instructors)} aria-label="Select instructor">
-                      <option value="">Choose an instructor</option>
-                      {availableInstructors.map((instructor) => <option key={instructor._id} value={instructor._id}>{instructor.fullName} ({instructor.majors.join(' / ')})</option>)}
+                    <select value={instructorInput} onChange={(event) => setInstructorInput(event.target.value)} className={inputCls(offeringErrors.instructors)} aria-label="Add an instructor or teaching assistant">
+                      <option value="">Choose a person</option>
+                      {['dr', 'ta'].map((type) => (
+                        <optgroup key={type} label={type === 'dr' ? 'Instructors' : 'Teaching assistants'}>
+                          {availableInstructors.filter((person) => (person.staffType || 'dr') === type).map((person) => (
+                            <option key={person._id} value={person._id}>{person.fullName}{person.majors?.length ? ` (${person.majors.join(' / ')})` : ''}</option>
+                          ))}
+                        </optgroup>
+                      ))}
                     </select>
-                    <button type="button" onClick={addInstructor} className="px-4 rounded-lg bg-[#236347] text-white font-semibold hover:bg-[#163B32] transition">
+                    <button type="button" onClick={addInstructor} className="px-4 rounded-lg bg-brand text-on-brand font-semibold hover:bg-brand-hover transition">
                       Add
                     </button>
                   </div>
@@ -874,23 +892,21 @@ export default function ManageOfferingsPage() {
 
                 <div className="flex flex-wrap gap-2 mt-3">
                   {offeringPanel.instructors.map((id) => (
-                    <span key={id} className="of-pop inline-flex items-center gap-2 pl-3 pr-2 py-1 rounded-full bg-white border border-[#9EC898] text-xs text-[#163B32] max-w-full">
+                    <span key={id} className="of-pop inline-flex items-center gap-2 pl-3 pr-2 py-1 rounded-full bg-surface border border-line text-xs text-ink max-w-full">
                       <span className="truncate max-w-[280px]">{displayInstructor(id)}</span>
                       <button
                         type="button"
                         onClick={() => setOfferingPanel((prev) => ({ ...prev, instructors: prev.instructors.filter((x) => x !== id) }))}
-                        className="text-lg leading-none hover:text-red-700"
+                        className="text-lg leading-none hover:text-danger"
                         aria-label="Remove instructor"
-                      >
-                        ×
-                      </button>
+                      ><Icon name="close" className="size-4" /></button>
                     </span>
                   ))}
                 </div>
               </section>
 
               <section>
-                <h3 className="font-semibold text-[#163B32] mb-2">Eligible major / semester groups</h3>
+                <h3 className="font-semibold text-ink mb-2">Eligible major / semester groups</h3>
                 <div className="grid grid-cols-[1fr_1fr_auto] gap-2 items-end">
                   <Field label="Major">
                     <select value={groupMajor} onChange={(e) => setGroupMajor(e.target.value)} className={inputCls()} aria-label="Eligible major"><option value="">Choose a major</option>{availableMajors.map((major) => <option key={major} value={major}>{major}</option>)}</select>
@@ -900,15 +916,15 @@ export default function ManageOfferingsPage() {
                       {SEMESTERS.map((s) => <option key={s} value={s}>Semester {s}</option>)}
                     </select>
                   </Field>
-                  <button type="button" onClick={addEligibleGroup} className="h-[42px] px-4 rounded-lg bg-[#236347] text-white font-semibold hover:bg-[#163B32] transition">
+                  <button type="button" onClick={addEligibleGroup} className="h-[42px] px-4 rounded-lg bg-brand text-on-brand font-semibold hover:bg-brand-hover transition">
                     Add
                   </button>
                 </div>
-                {offeringErrors.eligibleGroups && <p className="text-xs text-red-700 mt-1">{offeringErrors.eligibleGroups}</p>}
+                {offeringErrors.eligibleGroups && <p className="text-xs text-danger mt-1">{offeringErrors.eligibleGroups}</p>}
 
                 <div className="flex flex-wrap gap-2 mt-3">
                   {offeringPanel.eligibleGroups.map((g, idx) => (
-                    <span key={`${g.major}-${g.semester}-${idx}`} className="of-pop inline-flex items-center gap-2 pl-3 pr-2 py-1 rounded-full bg-white border border-[#9EC898] text-sm text-[#163B32]">
+                    <span key={`${g.major}-${g.semester}-${idx}`} className="of-pop inline-flex items-center gap-2 pl-3 pr-2 py-1 rounded-full bg-surface border border-line text-sm text-ink">
                       {g.major} · Semester {g.semester}
                       <button
                         type="button"
@@ -916,26 +932,24 @@ export default function ManageOfferingsPage() {
                           ...prev,
                           eligibleGroups: prev.eligibleGroups.filter((_, i) => i !== idx),
                         }))}
-                        className="text-lg leading-none hover:text-red-700"
+                        className="text-lg leading-none hover:text-danger"
                         aria-label="Remove eligible group"
-                      >
-                        ×
-                      </button>
+                      ><Icon name="close" className="size-4" /></button>
                     </span>
                   ))}
                 </div>
               </section>
 
               {!editingOfferingId && (
-                <div className="rounded-xl border border-[#9EC898] bg-white p-4 text-sm text-[#163B32]">
+                <div className="rounded-xl border border-line bg-surface p-4 text-sm text-ink">
                   <strong>Draft first:</strong> the offering will be created unpublished. Add its slots, review conflicts and capacities, then publish it from the offerings list.
                 </div>
               )}
             </div>
 
-            <div className="px-6 py-4 border-t border-[#9EC898] flex gap-3">
-              <button type="button" onClick={closeOfferingPanel} className={`${btn} border border-[#236347] text-[#236347] hover:bg-white`}>Cancel</button>
-              <button type="submit" disabled={savingOffering} className={`${btn} flex-1 bg-[#163B32] text-white hover:bg-[#236347] disabled:opacity-60`}>
+            <div className="px-6 py-4 border-t border-line flex gap-3">
+              <button type="button" onClick={closeOfferingPanel} className={`${btn} border border-line text-brand hover:bg-paper`}>Cancel</button>
+              <button type="submit" disabled={savingOffering} className={`${btn} flex-1 bg-brand text-on-brand hover:bg-brand-hover disabled:opacity-60`}>
                 {savingOffering ? 'Saving…' : editingOfferingId ? 'Update offering' : 'Create offering'}
               </button>
             </div>
@@ -945,38 +959,42 @@ export default function ManageOfferingsPage() {
 
       {slotPanel && (
         <Overlay onClose={closeSlotPanel} label={editingSlotId ? 'Edit slot' : 'Add slot'} side>
-          <form onSubmit={submitSlot} noValidate className="of-slide relative w-full max-w-lg h-full bg-[#DAF1DE] shadow-2xl flex flex-col">
-            <div className="bg-[#163B32] text-white px-6 py-5 flex items-start justify-between">
+          <form onSubmit={submitSlot} noValidate className="of-slide relative w-full max-w-lg h-full bg-page shadow-2xl flex flex-col">
+            <div className="border-b border-line bg-paper text-ink px-6 py-5 flex items-start justify-between">
               <div>
-                <h2 className="text-xl font-bold">{editingSlotId ? 'Edit slot' : 'Add lecture, tutorial or lab group'}</h2>
-                <p className="text-sm text-[#9EC898]">Req {editingSlotId ? '25' : '22'}</p>
+                <h2 className="text-xl font-bold">{editingSlotId ? 'Edit slot' : 'Add slot'}</h2>
               </div>
-              <button type="button" onClick={closeSlotPanel} className="text-2xl text-[#9EC898] hover:text-white" aria-label="Close">×</button>
+              <button type="button" onClick={closeSlotPanel} className="grid size-9 place-items-center rounded-md text-muted hover:bg-brand-soft hover:text-ink" aria-label="Close"><Icon name="close" className="size-4" /></button>
             </div>
 
             <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
-              {slotError && <div className="bg-red-100 text-red-800 border border-red-300 p-3 rounded-lg text-sm">{slotError}</div>}
+              {slotError && <div className="bg-danger-soft text-danger border border-danger p-3 rounded-lg text-sm">{slotError}</div>}
 
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Type">
                   <select
                     value={slotPanel.type}
                     disabled={Boolean(editingSlotId)}
-                    onChange={(e) => setSlotPanel({ ...slotPanel, type: e.target.value, sessions: sessionsFor(panelPerWeek, e.target.value) })}
-                    className={`${inputCls()} disabled:bg-[#DAF1DE] disabled:text-[#163B32]/60`}
+                    onChange={(e) => setSlotPanel({
+                      ...slotPanel,
+                      type: e.target.value,
+                      sessions: sessionsFor(panelPerWeek, e.target.value),
+                      instructor: staffTypeOf(slotPanel.instructor) === staffTypeForSlot(e.target.value) ? slotPanel.instructor : '',
+                    })}
+                    className={`${inputCls()} disabled:bg-page disabled:text-muted`}
                   >
                     {(editingSlotId ? SLOT_TYPES : typesFor(panelPerWeek)).map((type) => <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>)}
                   </select>
                 </Field>
 
-                <Field label="Group number" error={slotErrors.groupNumber}>
+                <Field label="No." error={slotErrors.groupNumber}>
                   <input
                     type="number"
                     min="1"
                     disabled={Boolean(editingSlotId)}
                     value={slotPanel.groupNumber}
                     onChange={(e) => setSlotPanel({ ...slotPanel, groupNumber: e.target.value })}
-                    className={`${inputCls(slotErrors.groupNumber)} disabled:bg-[#DAF1DE] disabled:text-[#163B32]/60`}
+                    className={`${inputCls(slotErrors.groupNumber)} disabled:bg-page disabled:text-muted`}
                   />
                 </Field>
               </div>
@@ -1004,7 +1022,7 @@ export default function ManageOfferingsPage() {
                 </>
               ) : (
                 <fieldset className="space-y-3">
-                  <legend className="text-sm font-medium text-[#163B32]">
+                  <legend className="text-sm font-medium text-ink">
                     {hasWeeklyHours(panelPerWeek)
                       ? `Weekly times: this course has ${plural(panelPerWeek[slotPanel.type], slotPanel.type)} per week, so choose ${plural(slotPanel.sessions.length, 'time')}`
                       : 'Weekly time'}
@@ -1012,8 +1030,8 @@ export default function ManageOfferingsPage() {
                   {slotPanel.sessions.map((row, index) => {
                     const setRow = (changes) => setSlotPanel({ ...slotPanel, sessions: slotPanel.sessions.map((item, i) => (i === index ? { ...item, ...changes } : item)) });
                     return (
-                      <div key={index} className="rounded-xl border border-[#9EC898] bg-white p-3 space-y-3">
-                        {slotPanel.sessions.length > 1 && <p className="text-xs font-semibold text-[#163B32]/70">Session {index + 1} of {slotPanel.sessions.length}</p>}
+                      <div key={index} className="rounded-xl border border-line bg-surface p-3 space-y-3">
+                        {slotPanel.sessions.length > 1 && <p className="text-xs font-semibold text-muted">Session {index + 1} of {slotPanel.sessions.length}</p>}
                         <div className="grid grid-cols-2 gap-3">
                           <Field label="Day">
                             <select value={row.day} onChange={(e) => setRow({ day: e.target.value })} className={inputCls()}>
@@ -1041,31 +1059,38 @@ export default function ManageOfferingsPage() {
               </Field>
 
               {!editingSlotId && slotPanel.type !== 'lecture' && (
-                <div className="rounded-xl border border-[#9EC898] bg-white p-4 text-sm text-[#163B32]" role="status">
+                <div className="rounded-xl border border-line bg-surface p-4 text-sm text-ink" role="status">
                   {panelSection
                     ? <>Lecture group {panelGroup} has <strong>{plural(panelSection.students, 'student')}</strong>. Its {slotPanel.type} groups seat {panelSection.seats} so far, leaving {plural(panelSection.left, 'student')}: <strong>{plural(panelSection.toAdd, `more ${slotPanel.type} group`)}</strong> recommended ({panelSection.recommended} in total at {STUDENTS_PER_SECTION} students each).</>
                     : <>{slotPanel.type[0].toUpperCase() + slotPanel.type.slice(1)} {slotPanel.groupNumber || '…'} belongs to lecture group {panelGroup || '…'}, which has no lecture yet. Add that lecture first to see how many {slotPanel.type} groups it needs.</>}
                 </div>
               )}
 
-              <Field label="Instructor" hint="Optional. It must be one of this offering's assigned instructors.">
+              <Field
+                label={STAFF_LABEL[slotStaffType]}
+                hint={currentInstructors.length
+                  ? (slotStaffType === 'dr' ? 'Optional. Only instructors who teach this course are listed.' : 'Optional. Only teaching assistants who teach this course are listed.')
+                  : (slotStaffType === 'dr'
+                    ? 'No instructor teaches this course yet. Edit the offering and add one to its teaching team.'
+                    : 'No teaching assistant teaches this course yet. Edit the offering and add one to its teaching team.')}
+              >
                 <select value={slotPanel.instructor} onChange={(e) => setSlotPanel({ ...slotPanel, instructor: e.target.value })} className={inputCls()}>
-                  <option value="">No instructor assigned</option>
+                  <option value="">{slotStaffType === 'dr' ? 'No instructor assigned' : 'No teaching assistant assigned'}</option>
                   {currentInstructors.map((ins) => (
                     <option key={getId(ins)} value={getId(ins)}>{displayInstructor(ins)}</option>
                   ))}
                 </select>
               </Field>
 
-              <div className="rounded-xl border border-[#9EC898] bg-white p-4 text-sm text-[#163B32]">
+              <div className="rounded-xl border border-line bg-surface p-4 text-sm text-ink">
                 The server will reject room or instructor clashes. When editing, it also prevents reducing capacity below the current assigned-student count.
               </div>
             </div>
 
-            <div className="px-6 py-4 border-t border-[#9EC898] flex gap-3">
-              <button type="button" onClick={closeSlotPanel} className={`${btn} border border-[#236347] text-[#236347] hover:bg-white`}>Cancel</button>
-              <button type="submit" disabled={savingSlot} className={`${btn} flex-1 bg-[#163B32] text-white hover:bg-[#236347] disabled:opacity-60`}>
-                {savingSlot ? 'Saving…' : editingSlotId ? 'Update slot' : 'Add group'}
+            <div className="px-6 py-4 border-t border-line flex gap-3">
+              <button type="button" onClick={closeSlotPanel} className={`${btn} border border-line text-brand hover:bg-paper`}>Cancel</button>
+              <button type="submit" disabled={savingSlot} className={`${btn} flex-1 bg-brand text-on-brand hover:bg-brand-hover disabled:opacity-60`}>
+                {savingSlot ? 'Saving…' : editingSlotId ? 'Update slot' : 'Add slot'}
               </button>
             </div>
           </form>
@@ -1074,18 +1099,18 @@ export default function ManageOfferingsPage() {
 
       {deleteTarget && (
         <Overlay onClose={() => setDeleteTarget(null)} label="Confirm delete">
-          <div className="of-pop relative bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md">
-            <h2 className="text-xl font-bold text-[#163B32]">
+          <div className="of-pop relative bg-surface rounded-2xl shadow-2xl p-6 w-full max-w-md">
+            <h2 className="text-xl font-bold text-ink">
               {deleteTarget.kind === 'slot' ? 'Delete this slot?' : 'Delete this course offering?'}
             </h2>
-            <p className="text-[#163B32]/80 mt-2">
+            <p className="text-muted mt-2">
               {deleteTarget.kind === 'slot'
                 ? 'The slot can only be deleted when no students are assigned to it.'
                 : 'The offering and all its slots will be removed. The server blocks deletion if students are assigned.'}
             </p>
             <div className="flex justify-end gap-3 mt-6">
-              <button onClick={() => setDeleteTarget(null)} className={`${btn} border border-[#236347] text-[#236347] hover:bg-[#DAF1DE]`}>Cancel</button>
-              <button onClick={confirmDelete} className={`${btn} bg-red-700 text-white hover:bg-red-800`}>Delete</button>
+              <button onClick={() => setDeleteTarget(null)} className={`${btn} border border-line text-brand hover:bg-paper`}>Cancel</button>
+              <button onClick={confirmDelete} className={`${btn} bg-danger text-on-danger hover:brightness-90`}>Delete</button>
             </div>
           </div>
         </Overlay>
@@ -1093,17 +1118,17 @@ export default function ManageOfferingsPage() {
 
       {duplicateOpen && (
         <Overlay onClose={() => !duplicating && setDuplicateOpen(false)} label="Duplicate course offerings">
-          <form onSubmit={runDuplicate} className="of-pop relative bg-[#DAF1DE] rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
-            <div className="bg-[#163B32] text-white px-6 py-5 flex items-start justify-between">
+          <form onSubmit={runDuplicate} className="of-pop relative bg-page rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+            <div className="border-b border-line bg-paper text-ink px-6 py-5 flex items-start justify-between">
               <div>
                 <h2 className="text-xl font-bold">Duplicate course offerings</h2>
-                <p className="text-sm text-[#9EC898]">Req 24</p>
+                <p className="text-sm text-muted">Copy published and draft offerings between terms</p>
               </div>
-              <button type="button" onClick={() => setDuplicateOpen(false)} className="text-2xl text-[#9EC898] hover:text-white" aria-label="Close">×</button>
+              <button type="button" onClick={() => setDuplicateOpen(false)} className="grid size-9 place-items-center rounded-md text-muted hover:bg-brand-soft hover:text-ink" aria-label="Close"><Icon name="close" className="size-4" /></button>
             </div>
 
             <div className="px-6 py-5 space-y-4">
-              {duplicateError && <div className="bg-red-100 text-red-800 border border-red-300 p-3 rounded-lg text-sm">{duplicateError}</div>}
+              {duplicateError && <div className="bg-danger-soft text-danger border border-danger p-3 rounded-lg text-sm">{duplicateError}</div>}
 
               <Field label="Source term">
                 <select
@@ -1127,7 +1152,7 @@ export default function ManageOfferingsPage() {
                 </select>
               </Field>
 
-              <div className="rounded-xl border border-[#9EC898] bg-white p-4 text-sm text-[#163B32]">
+              <div className="rounded-xl border border-line bg-surface p-4 text-sm text-ink">
                 Copies are created as unpublished drafts. Assigned students/counts are reset, existing target offerings are skipped, and room/instructor conflicts are reported.
               </div>
 
@@ -1139,9 +1164,9 @@ export default function ManageOfferingsPage() {
                       ['Skipped', duplicateResult.skippedCount ?? 0],
                       ['Conflicts', duplicateResult.conflictCount ?? 0],
                     ].map(([label, value]) => (
-                      <div key={label} className="bg-white rounded-xl border border-[#9EC898] py-3">
-                        <div className="text-2xl font-bold text-[#163B32]">{value}</div>
-                        <div className="text-xs text-[#163B32]/70">{label}</div>
+                      <div key={label} className="bg-surface rounded-xl border border-line py-3">
+                        <div className="text-2xl font-bold text-ink">{value}</div>
+                        <div className="text-xs text-muted">{label}</div>
                       </div>
                     ))}
                   </div>
@@ -1158,9 +1183,9 @@ export default function ManageOfferingsPage() {
               )}
             </div>
 
-            <div className="px-6 py-4 border-t border-[#9EC898] flex gap-3">
-              <button type="button" onClick={() => setDuplicateOpen(false)} className={`${btn} border border-[#236347] text-[#236347] hover:bg-white`}>Close</button>
-              <button type="submit" disabled={duplicating} className={`${btn} flex-1 bg-[#163B32] text-white hover:bg-[#236347] disabled:opacity-60`}>
+            <div className="px-6 py-4 border-t border-line flex gap-3">
+              <button type="button" onClick={() => setDuplicateOpen(false)} className={`${btn} border border-line text-brand hover:bg-paper`}>Close</button>
+              <button type="submit" disabled={duplicating} className={`${btn} flex-1 bg-brand text-on-brand hover:bg-brand-hover disabled:opacity-60`}>
                 {duplicating ? 'Duplicating…' : 'Duplicate offerings'}
               </button>
             </div>
@@ -1168,11 +1193,6 @@ export default function ManageOfferingsPage() {
         </Overlay>
       )}
 
-      {toast && (
-        <div className="of-pop fixed bottom-6 right-6 z-[60] bg-[#051F20] text-[#DAF1DE] px-5 py-3 rounded-lg shadow-xl border border-[#236347]" role="status">
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

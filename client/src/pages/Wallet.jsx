@@ -1,120 +1,80 @@
-import { useEffect, useState } from "react";
-import { getMyWallet } from "../api/wallet";
-import "./Wallet.css";
+import { useEffect, useState } from 'react'
+import { getMyWallet } from '../api/wallet'
+import DataTable from '../components/DataTable'
+import { EmptyState, ErrorNotice, Loading, PageHeader } from '../components/ui'
 
-const TYPE_LABELS = {
-  credit: "Refund credit",
-  debit: "Payment debit",
-};
+const TYPE_LABELS = { credit: 'Refund', debit: 'Payment' }
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const money = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-function formatMoney(value) {
-  return Number(value).toFixed(2);
-}
-
-function formatDate(value) {
-  return new Date(value).toLocaleString();
-}
-
-function Wallet() {
-  const [wallet, setWallet] = useState(null);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+export default function Wallet() {
+  const [wallet, setWallet] = useState(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [reload, setReload] = useState(0)
 
   useEffect(() => {
-    let cancelled = false;
-
+    let cancelled = false
     getMyWallet()
-      .then((data) => {
-        if (!cancelled) setWallet(data.wallet);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err.message);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+      .then((data) => { if (!cancelled) { setWallet(data.wallet); setError('') } })
+      .catch((err) => { if (!cancelled) setError(err.message) })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [reload])
 
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  if (loading) {
-    return (
-      <main className="wallet-page">
-        <p className="wallet-status">Loading your wallet...</p>
-      </main>
-    );
-  }
-
-  if (error) {
-    return (
-      <main className="wallet-page">
-        <p className="wallet-status wallet-error" role="alert">
-          {error}
-        </p>
-      </main>
-    );
-  }
-
-  const transactions = wallet.transactions || [];
+  const transactions = wallet?.transactions || []
 
   return (
-    <main className="wallet-page">
-      <h1>My Wallet</h1>
+    <div className="page page-narrow">
+      <PageHeader title="Wallet" description="Refunds are added to your balance and payments are taken from it." />
 
-      <section className="wallet-balance-card" aria-label="Current balance">
-        <span className="wallet-balance-label">Current balance</span>
-        <span className="wallet-balance-value">{formatMoney(wallet.balance)}</span>
-      </section>
+      {loading && <Loading label="Loading your wallet…" />}
+      {error && <ErrorNotice error={error} title="Your wallet could not be loaded" onRetry={() => { setLoading(true); setReload((value) => value + 1) }} />}
 
-      <h2>Transaction history</h2>
+      {wallet && !error && (
+        <div className="stack">
+          <section className="panel balance" aria-label="Current balance">
+            <div>
+              <p className="section-note" style={{ margin: 0 }}>Current balance</p>
+              <p className="balance-amount" style={{ margin: 0 }}>{money.format(wallet.balance)}</p>
+            </div>
+            <p className="muted" style={{ margin: 0 }}>{transactions.length} {transactions.length === 1 ? 'transaction' : 'transactions'}</p>
+          </section>
 
-      {transactions.length === 0 ? (
-        <p className="wallet-status">No transactions yet</p>
-      ) : (
-        <div className="wallet-table-wrap">
-          <table className="wallet-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Type</th>
-                <th>Related request or payment</th>
-                <th className="wallet-num">Amount</th>
-                <th className="wallet-num">Balance after</th>
-              </tr>
-            </thead>
-            <tbody>
-              {transactions.map((t, index) => {
-                const isCredit = t.type === "credit";
-                return (
-                  <tr key={t._id || index}>
-                    <td data-label="Date">{formatDate(t.createdAt)}</td>
-                    <td data-label="Type">{TYPE_LABELS[t.type] || t.type}</td>
-                    <td data-label="Related request or payment">
-                      {t.relatedRef || "-"}
-                    </td>
-                    <td
-                      data-label="Amount"
-                      className={`wallet-num ${
-                        isCredit ? "wallet-credit" : "wallet-debit"
-                      }`}
-                    >
-                      {isCredit ? "+" : "-"}
-                      {formatMoney(t.amount)}
-                    </td>
-                    <td data-label="Balance after" className="wallet-num">
-                      {formatMoney(t.balanceAfter)}
-                    </td>
+          <section aria-labelledby="wallet-history">
+            <h2 className="section-title" id="wallet-history" style={{ marginBottom: 12 }}>Transactions</h2>
+            {transactions.length === 0 ? (
+              <EmptyState title="No transactions yet">Refunds and payments will be listed here as they happen.</EmptyState>
+            ) : (
+              <DataTable>
+                <thead>
+                  <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Reference</th>
+                    <th scope="col" className="num">Amount</th>
+                    <th scope="col" className="num">Balance after</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                </thead>
+                <tbody>
+                  {transactions.map((transaction, index) => {
+                    const isCredit = transaction.type === 'credit'
+                    return (
+                      <tr key={transaction._id || index}>
+                        <td>{dateFormat.format(new Date(transaction.createdAt))}</td>
+                        <td>{TYPE_LABELS[transaction.type] || transaction.type}</td>
+                        <td>{transaction.relatedRef || '—'}</td>
+                        <td className={'num ' + (isCredit ? 'amount-in' : 'amount-out')}>{isCredit ? '+' : '−'}{money.format(transaction.amount)}</td>
+                        <td className="num">{money.format(transaction.balanceAfter)}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </DataTable>
+            )}
+          </section>
         </div>
       )}
-    </main>
-  );
+    </div>
+  )
 }
-
-export default Wallet;

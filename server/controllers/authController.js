@@ -4,13 +4,14 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Student = require('../models/Student');
 const { isGucEmail, emailMatchesRole } = require('../utils/emailRules');
-const { sendEmail } = require('../utils/sendEmail');
+const mail = require('../utils/sendEmail');
 const { getAdvisorHistory } = require('../services/advisorAssignment');
 const { getLatestActions } = require('../services/studentWorkflow');
 const { getWorkflowState } = require('../services/workflowStatus');
 
-const OTP_TTL_MS = 10 * 60 * 1000;
-const MAX_OTP_ATTEMPTS = 5;
+const RESET_CODE_MINUTES = 15;
+// A 6-digit code could be guessed by trying them all, so only a few wrong tries are allowed.
+const MAX_RESET_ATTEMPTS = 5;
 const MIN_PASSWORD_LENGTH = 8;
 
 async function login(req, res) {
@@ -90,19 +91,20 @@ async function forgotPassword(req, res) {
     const user = await User.findOne({ email: normalizedEmail });
 
     if (user && user.isActive) {
-      const otp = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+      const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
 
-      user.resetOtpHash = await bcrypt.hash(otp, 10);
-      user.resetOtpExpires = new Date(Date.now() + OTP_TTL_MS);
-      user.resetOtpAttempts = 0;
+      // Asking again replaces the previous code, so only the newest one works.
+      user.resetCodeHash = await bcrypt.hash(code, 10);
+      user.resetCodeExpires = new Date(Date.now() + RESET_CODE_MINUTES * 60 * 1000);
+      user.resetCodeAttempts = 0;
       await user.save();
 
-      await sendEmail({
-        to: user.email,
-        subject: 'Your password reset code',
-        text: `Your password reset code is ${otp}. It expires in 10 minutes. If you did not request this, you can ignore this email.`,
-        html: `<p>Your password reset code is <strong>${otp}</strong>.</p><p>It expires in 10 minutes. If you did not request this, you can ignore this email.</p>`,
-      });
+      // A failed email must not change the answer, or it would reveal that the account exists.
+      try {
+        await mail.sendPasswordResetEmail(user, code, RESET_CODE_MINUTES);
+      } catch (error) {
+        console.error(`Password reset email failed: ${error.message}`);
+      }
     }
 
     return res.status(200).json(genericResponse);
@@ -126,33 +128,40 @@ async function resetPassword(req, res) {
         .json({ message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` });
     }
 
-    const invalid = () => res.status(400).json({ message: 'Invalid or expired code' });
+    // One message for every failure, so a guesser learns nothing about the account or the code.
+    const invalid = () => res.status(400).json({ message: 'That code is wrong or has expired. Request a new one.' });
 
     const normalizedEmail = String(email).trim().toLowerCase();
     const user = await User.findOne({ email: normalizedEmail }).select(
-      '+resetOtpHash +resetOtpExpires +resetOtpAttempts'
+      '+resetCodeHash +resetCodeExpires +resetCodeAttempts'
     );
 
-    if (!user || !user.isActive || !user.resetOtpHash || !user.resetOtpExpires) {
+    if (!user || !user.isActive || !user.resetCodeHash || !user.resetCodeExpires) {
       return invalid();
     }
 
-    if (user.resetOtpExpires < new Date() || user.resetOtpAttempts >= MAX_OTP_ATTEMPTS) {
+    if (user.resetCodeExpires < new Date() || user.resetCodeAttempts >= MAX_RESET_ATTEMPTS) {
       return invalid();
     }
 
-    const otpMatches = await bcrypt.compare(String(otp), user.resetOtpHash);
-    if (!otpMatches) {
+    const codeMatches = await bcrypt.compare(String(otp).trim(), user.resetCodeHash);
+    if (!codeMatches) {
       // Atomic increment so parallel guesses cannot dodge the attempt limit.
-      await User.updateOne({ _id: user._id }, { $inc: { resetOtpAttempts: 1 } });
+      await User.updateOne({ _id: user._id }, { $inc: { resetCodeAttempts: 1 } });
       return invalid();
     }
 
-    user.password = await bcrypt.hash(String(newPassword), 10);
-    user.resetOtpHash = undefined;
-    user.resetOtpExpires = undefined;
-    user.resetOtpAttempts = 0;
-    await user.save();
+    const password = await bcrypt.hash(String(newPassword), 10);
+
+    // The update only applies while this exact code is still stored, so a code can never be used twice.
+    const result = await User.updateOne(
+      { _id: user._id, resetCodeHash: user.resetCodeHash },
+      { $set: { password, resetCodeAttempts: 0 }, $unset: { resetCodeHash: '', resetCodeExpires: '' } }
+    );
+
+    if (result.modifiedCount !== 1) {
+      return invalid();
+    }
 
     return res.status(200).json({ message: 'Password has been reset' });
   } catch (error) {
@@ -172,8 +181,8 @@ async function getMe(req, res) {
       const { status } = getWorkflowState(req.user.studentType, latest?.action);
       return res.status(200).json({ user: { ...req.user.toObject(), scheduleStatus: status || 'No schedule yet' } });
     }
-    // An advisor's profile also carries the students they have advised.
-    if (req.user.role === 'advisor') {
+    // A teaching assistant's profile carries the students they have advised, kept even after they stop advising.
+    if (req.user.role === 'ta') {
       const advisingHistory = await getAdvisorHistory(req.user._id);
       return res.status(200).json({ user: { ...req.user.toObject(), advisingHistory } });
     }

@@ -4,7 +4,8 @@ function requireAdvisor(req, res, next) {
     return res.status(401).json({ message: 'Authentication is required.' })
   }
 
-  if (req.user.role !== 'advisor') {
+  // Advisors are teaching assistants; no other role can be one.
+  if (req.user.role !== 'ta') {
     return res.status(403).json({ message: 'Advisor access is required.' })
   }
 

@@ -33,10 +33,8 @@ Student portal routes also include `/academic-records`, `/course-progress`, `/tr
 | `PORT` | `index.js` | server port (default `5000`) |
 | `MONGODB_URI` | `config/db.js`, seeds | MongoDB connection string (`MONGO_URI` is still read as a fallback) |
 | `JWT_SECRET` | `authController.login`, `authMiddleware.protect` | signs/verifies JWTs |
-| `EMAIL_HOST`, `EMAIL_PORT` (587), `EMAIL_USER`, `EMAIL_PASS` | `utils/sendEmail.js` | SMTP transport (`secure` only when port is 465) |
-| `EMAIL_FROM` | `utils/sendEmail.js` | sender; falls back to `EMAIL_USER` |
-| `EMAIL_DEV_REDIRECT` | `utils/sendEmail.js` | if set, ALL mail goes to this address and subject becomes `[original recipient] subject`. Leave unset in production |
-| `CLIENT_URL` | (documented, not used in code yet) | intended for CORS origin |
+| `EMAIL_USER` | `utils/sendEmail.js` | Gmail address that sends every email (shown as "Advising System") |
+| `EMAIL_APP_PASSWORD` | `utils/sendEmail.js` | Google App Password for that Gmail account, never the normal password |
 | `VITE_API_URL` | client `axios.js` | API base URL, default `/api` |
 
 Never commit `.env`. Never log secrets (`sendEmail` logs only recipient + message id).

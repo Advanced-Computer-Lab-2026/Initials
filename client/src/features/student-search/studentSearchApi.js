@@ -5,7 +5,7 @@ export async function searchStudents(query) {
   const res = await fetch(`${API_BASE_URL}/students/search?${params}`, { headers: authHeader() })
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new Error(body.message || `Request failed (${res.status})`)
+    throw new Error(body.message || "Check your connection and try again.")
   }
   return res.json()
 }

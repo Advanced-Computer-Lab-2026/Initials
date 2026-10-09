@@ -1,10 +1,11 @@
 const { buildTranscriptPdf } = require('../services/transcriptPdfService')
+const { isAdvisor } = require('../utils/roles')
 
 function createAcademicController(service) {
   return {
     history: async (req, res) => res.json({ data: {
       ...await service.history(req.academicStudent),
-      permissions: { canViewMandatoryCourses: ['advisor', 'coordinator'].includes(req.user.role) },
+      permissions: { canViewMandatoryCourses: req.user.role === 'coordinator' || isAdvisor(req.user) },
     } }),
     mandatoryCourses: async (req, res) => res.json({ data: await service.mandatoryCourses(req.academicStudent) }),
     academicYears: async (req, res) => res.json({ data: { academicYears: await service.academicYears(req.academicStudent) } }),

@@ -368,6 +368,70 @@ const validateSlot = (body) => {
 
 
 /* =========================================================
+   CHECK SLOT INSTRUCTOR MATCHES THE SLOT TYPE
+   ========================================================= */
+
+// Someone teaches a course when they are on the offering's teaching team,
+// or the course is listed against their name in the teaching directory.
+const teachesOffering = async (person, offering) => {
+
+    const onTeam = (offering.instructors || []).some(
+        (id) => String(id?._id || id) === String(person._id)
+    );
+
+    if (onTeam) {
+        return true;
+    }
+
+    const course = await Course
+        .findById(offering.course?._id || offering.course)
+        .select('name')
+        .lean();
+
+    const courseName = String(course?.name || '').trim().toLowerCase();
+
+    return Boolean(courseName) && (person.courseNames || []).some(
+        (name) => String(name).trim().toLowerCase() === courseName
+    );
+};
+
+
+const slotStaffProblem = async (slot, offering) => {
+
+    if (!slot.instructor) {
+        return null;
+    }
+
+    const person = await Instructor
+        .findById(slot.instructor)
+        .select('staffType courseNames')
+        .lean();
+
+    if (!person) {
+        return 'Choose the slot instructor from the teaching directory.';
+    }
+
+    const isTeachingAssistant = person.staffType === 'ta';
+
+    if (slot.type === 'lecture' && isTeachingAssistant) {
+        return 'A lecture must be given to an instructor (Dr), not a teaching assistant.';
+    }
+
+    if (slot.type !== 'lecture' && !isTeachingAssistant) {
+        return 'A tutorial or lab must be given to a teaching assistant, not an instructor (Dr).';
+    }
+
+    if (!(await teachesOffering(person, offering))) {
+        return isTeachingAssistant
+            ? 'This teaching assistant does not teach this course. Add them to the offering’s teaching team first.'
+            : 'This instructor does not teach this course. Add them to the offering’s teaching team first.';
+    }
+
+    return null;
+};
+
+
+/* =========================================================
    CHECK SLOT INSTRUCTOR BELONGS TO OFFERING
    ========================================================= */
 
@@ -751,8 +815,8 @@ const createOffering = async (
                 .populate('course')
                 .populate('term')
 
-                .populate('instructors', 'fullName email courseNames majors')
-                .populate({ path: 'slots', populate: { path: 'instructor', select: 'fullName email courseNames majors' } });
+                .populate('instructors', 'fullName email staffType courseNames majors')
+                .populate({ path: 'slots', populate: { path: 'instructor', select: 'fullName email staffType courseNames majors' } });
 
 
         return res
@@ -919,16 +983,29 @@ const createSlot = async (
            VALIDATE SLOT INSTRUCTOR
            ===================================================== */
 
+
+        /* A lecture is taught by an instructor (Dr); a tutorial or lab by a teaching assistant. */
+        const slotDataStaffProblem =
+            await slotStaffProblem(slotData, offering);
+
+        if (slotDataStaffProblem) {
+            return res.status(400).json({
+                message: slotDataStaffProblem
+            });
+        }
+
+        /* Whoever is given a slot joins this offering's teaching team automatically. */
         if (
             !instructorBelongsToOffering(
                 offering,
                 slotData.instructor
             )
         ) {
-            return res.status(400).json({
-                message:
-                    'The slot instructor must be one of the instructors assigned to this course offering.'
-            });
+            await CourseOffering.updateOne(
+                { _id: offering._id },
+                { $addToSet: { instructors: slotData.instructor } }
+            );
+            offering.instructors.push(slotData.instructor);
         }
 
 
@@ -1011,7 +1088,7 @@ const createSlot = async (
                             created.map((slot) => slot._id)
                     }
                 })
-                .populate('instructor', 'fullName email courseNames majors');
+                .populate('instructor', 'fullName email staffType courseNames majors');
 
 
         /*
@@ -1110,8 +1187,8 @@ const listOfferings = async (
 
 
 
-                .populate('instructors', 'fullName email courseNames majors')
-                .populate({ path: 'slots', populate: { path: 'instructor', select: 'fullName email courseNames majors' } })
+                .populate('instructors', 'fullName email staffType courseNames majors')
+                .populate({ path: 'slots', populate: { path: 'instructor', select: 'fullName email staffType courseNames majors' } })
 
                 .sort({
                     createdAt:
@@ -1186,8 +1263,8 @@ const getOffering = async (
 
 
 
-                .populate('instructors', 'fullName email courseNames majors')
-                .populate({ path: 'slots', populate: { path: 'instructor', select: 'fullName email courseNames majors' } });
+                .populate('instructors', 'fullName email staffType courseNames majors')
+                .populate({ path: 'slots', populate: { path: 'instructor', select: 'fullName email staffType courseNames majors' } });
 
 
         if (!offering) {
@@ -1808,8 +1885,8 @@ const updateOffering = async (
 
 
 
-                .populate('instructors', 'fullName email courseNames majors')
-                .populate({ path: 'slots', populate: { path: 'instructor', select: 'fullName email courseNames majors' } });
+                .populate('instructors', 'fullName email staffType courseNames majors')
+                .populate({ path: 'slots', populate: { path: 'instructor', select: 'fullName email staffType courseNames majors' } });
 
 
         return res
@@ -1994,16 +2071,29 @@ const updateSlot = async (
            INSTRUCTOR MUST BELONG TO OFFERING
            ===================================================== */
 
+
+        /* A lecture is taught by an instructor (Dr); a tutorial or lab by a teaching assistant. */
+        const newSlotStaffProblem =
+            await slotStaffProblem(newSlot, offering);
+
+        if (newSlotStaffProblem) {
+            return res.status(400).json({
+                message: newSlotStaffProblem
+            });
+        }
+
+        /* Whoever is given a slot joins this offering's teaching team automatically. */
         if (
             !instructorBelongsToOffering(
                 offering,
                 newSlot.instructor
             )
         ) {
-            return res.status(400).json({
-                message:
-                    'The slot instructor must be one of the instructors assigned to this course offering.'
-            });
+            await CourseOffering.updateOne(
+                { _id: offering._id },
+                { $addToSet: { instructors: newSlot.instructor } }
+            );
+            offering.instructors.push(newSlot.instructor);
         }
 
 
@@ -2057,7 +2147,7 @@ const updateSlot = async (
             await Slot
                 .findById(
                     slot._id
-                ).populate('instructor', 'fullName email courseNames majors');
+                ).populate('instructor', 'fullName email staffType courseNames majors');
 
 
         return res

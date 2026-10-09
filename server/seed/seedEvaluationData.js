@@ -17,11 +17,11 @@ const SALT_ROUNDS = 10;
 // Development only: every seeded account uses this fixed password.
 const SEED_PASSWORD = '1234';
 
-const REQUIRED = { advisor: 5, coordinator: 1, administrator: 1 };
+const REQUIRED = { ta: 5, coordinator: 1, administrator: 1 };
 
 // Used in order until each role reaches its required number.
 const STAFF = {
-  advisor: [
+  ta: [
     { fullName: 'Dr. Hala Mansour', email: 'hala.mansour@guc.edu.eg' },
     { fullName: 'Dr. Tamer Fouad', email: 'tamer.fouad@guc.edu.eg' },
     { fullName: 'Dr. Dina Sherif', email: 'dina.sherif@guc.edu.eg' },
@@ -59,15 +59,15 @@ async function seed() {
     for (const account of STAFF[role]) {
       if (missing <= 0) break;
       if (await User.exists({ email: account.email })) continue;
-      // New advisors join the advising system so students can be assigned to them.
-      await User.create({ ...account, role, password, isActive: true, inAdvisingSystem: role === 'advisor' });
+      // New teaching assistants join the advising system so students can be assigned to them.
+      await User.create({ ...account, role, password, isActive: true, inAdvisingSystem: role === 'ta' });
       created.push({ role, name: account.fullName, email: account.email });
       missing -= 1;
     }
   }
 
   // Spread the new students over the advisors who are in the advising system.
-  const advisors = await User.find({ role: 'advisor', isActive: true, inAdvisingSystem: true }).sort({ email: 1 });
+  const advisors = await User.find({ role: 'ta', isActive: true, inAdvisingSystem: true }).sort({ email: 1 });
 
   for (const [index, { isActive = true, ...fields }] of ADVISING_STUDENTS.entries()) {
     if (await Student.exists({ studentId: fields.studentId })) continue;

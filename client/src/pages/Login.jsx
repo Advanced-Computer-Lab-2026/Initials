@@ -1,77 +1,55 @@
-import { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { homePathForUser } from '../utils/roleHome';
-import './Login.css';
+import { useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
+import { homePathForUser } from '../utils/roleHome'
+import { Notice } from '../components/ui'
+import AuthLayout from './AuthLayout'
 
 export default function Login() {
-  const { login } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState(location.state?.message || '');
-  const [submitting, setSubmitting] = useState(false);
+  const { login } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState(location.state?.message || '')
+  const [submitting, setSubmitting] = useState(false)
 
   async function handleSubmit(event) {
-    event.preventDefault();
-    setError('');
-    setSubmitting(true);
+    event.preventDefault()
+    setError('')
+    setSubmitting(true)
     try {
-      const user = await login(email.trim(), password);
-      navigate(homePathForUser(user), { replace: true });
+      const user = await login(email.trim(), password)
+      navigate(homePathForUser(user), { replace: true })
     } catch (err) {
-      setError(err.response?.data?.message || 'Something went wrong. Please try again.');
+      // The server sends the same "Invalid credentials" for an unknown email and a wrong password.
+      setError(err.response?.data?.message || 'We couldn’t sign you in. Check your connection and try again.')
     } finally {
-      setSubmitting(false);
+      setSubmitting(false)
     }
   }
 
   return (
-    <main className="login-page">
-      <form className="login-card" onSubmit={handleSubmit} noValidate>
-        <h1 className="login-title">Sign in</h1>
+    <AuthLayout title="Sign in" intro="Use your GUC email address.">
+      <form className="stack" onSubmit={handleSubmit} noValidate>
+        {error && <Notice tone="error">{error}</Notice>}
 
-        {error && (
-          <p className="login-error" role="alert">
-            {error}
-          </p>
-        )}
+        <div className="field">
+          <label className="field-label" htmlFor="login-email">GUC email</label>
+          <input id="login-email" type="email" autoComplete="email" placeholder="name@student.guc.edu.eg" value={email} onChange={(event) => setEmail(event.target.value)} required />
+        </div>
 
-        <label className="login-label" htmlFor="login-email">
-          Email
-        </label>
-        <input
-          id="login-email"
-          className="login-input"
-          type="email"
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
+        <div className="field">
+          <label className="field-label" htmlFor="login-password">Password</label>
+          <input id="login-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+        </div>
 
-        <label className="login-label" htmlFor="login-password">
-          Password
-        </label>
-        <input
-          id="login-password"
-          className="login-input"
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
-
-        <button className="login-button" type="submit" disabled={submitting}>
+        <button className="btn btn-primary btn-block" type="submit" disabled={submitting}>
           {submitting ? 'Signing in…' : 'Sign in'}
         </button>
 
-        <Link className="login-link" to="/forgot-password">
-          Forgot password?
-        </Link>
+        <div className="auth-links"><Link to="/forgot-password">Forgot your password?</Link></div>
       </form>
-    </main>
-  );
+    </AuthLayout>
+  )
 }

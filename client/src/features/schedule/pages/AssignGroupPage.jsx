@@ -94,12 +94,12 @@ export default function AssignGroupPage() {
   return (
     <>
       <PageHeader
-        title="Assign tutorials"
+        title="Assign students"
         description={`Place a normal student in a published tutorial for ${term?.name ?? 'the selected term'}. They get the tutorial's sessions plus its group's lectures.`}
       />
 
       <div className="grid gap-6 lg:grid-cols-[21rem_minmax(0,1fr)]">
-        <div className="space-y-5 self-start rounded-lg border border-line bg-white p-4">
+        <div className="space-y-5 self-start rounded-lg border border-line bg-surface p-4">
           <Field label="Student" htmlFor="assign-student">
             <select id="assign-student" className={inputClass} value={studentId} onChange={chooseStudent}>
               <option value="">Choose a student</option>

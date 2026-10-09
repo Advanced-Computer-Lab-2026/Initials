@@ -52,7 +52,7 @@ try {
     }
 
     const staffRoles = [
-    "advisor", "coordinator", "administrator"
+    "ta", "coordinator", "administrator"
     ];
 
     const isStudent = viewer.role === "student";
@@ -89,7 +89,7 @@ try {
      * Other access can be extended when the team agrees its policy.
      */
     if (
-    ["advisor", "coordinator"].includes(viewer.role) &&
+    ["ta", "coordinator"].includes(viewer.role) &&
     student.studentType !== "Advising"
     ) {
     return res.status(403).json({
@@ -99,7 +99,7 @@ try {
     }
 
     // Advisors removed from the advising system keep their account but not the advisor work.
-    if (viewer.role === "advisor" && !viewer.inAdvisingSystem) {
+    if (viewer.role === "ta" && !viewer.inAdvisingSystem) {
     return res.status(403).json({
         message: "You are not in the advising system.",
     });

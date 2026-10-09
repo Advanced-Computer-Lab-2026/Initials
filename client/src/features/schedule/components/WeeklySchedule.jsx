@@ -15,9 +15,9 @@ const TYPE_STYLES = {
 };
 
 const SWATCH = {
-  lecture: 'bg-lecture',
-  tutorial: 'bg-tutorial',
-  lab: 'bg-lab',
+  lecture: 'bg-lecture-soft ring-1 ring-lecture',
+  tutorial: 'bg-tutorial-soft ring-1 ring-tutorial',
+  lab: 'bg-lab-soft ring-1 ring-lab',
 };
 
 // Friday is the GUC weekend; only show it if something is scheduled.
@@ -84,7 +84,7 @@ export function ScheduleLegend() {
 function SessionBlock({ session, style, conflict, onClick }) {
   const type = typeKey(session.type);
   const className =
-    `absolute overflow-hidden rounded-md border-l-4 px-2 py-1.5 text-left ${TYPE_STYLES[type] ?? ''} ` +
+    `absolute overflow-hidden rounded-md border px-2 py-1.5 text-left ${TYPE_STYLES[type] ?? ''} ` +
     (conflict ? 'ring-2 ring-danger ring-offset-1' : '') +
     (onClick ? ' cursor-pointer hover:brightness-95' : '');
 
@@ -133,7 +133,7 @@ export function WeeklyGrid({ sessions, conflictIds, onSessionClick, offDays }) {
   for (let minute = start; minute <= end; minute += 60) hours.push(minute);
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-line bg-white print:overflow-visible">
+    <div className="overflow-x-auto rounded-lg border border-line bg-surface print:overflow-visible">
       <div className="min-w-[780px] print:min-w-0">
         <div className="grid grid-cols-[7.5rem_1fr] border-b border-line bg-paper/60">
           <div className="border-r border-line px-4 py-2 text-xs font-medium text-muted">Day</div>
@@ -208,7 +208,7 @@ export function ScheduleAgenda({ sessions, conflictIds, offDays }) {
   const isOff = (day, daySessions) => (offDays ? offDays.includes(day) : daySessions.length === 0);
 
   return (
-    <ol className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-white">
+    <ol className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
       {days.map((day) => {
         const daySessions = sortSessions(sessions.filter((session) => session.day === day));
 
@@ -224,7 +224,7 @@ export function ScheduleAgenda({ sessions, conflictIds, offDays }) {
                   return (
                     <li
                       key={session.id}
-                      className={`rounded-md border-l-4 px-3 py-2 ${TYPE_STYLES[type] ?? ''} ${
+                      className={`rounded-md border px-3 py-2 ${TYPE_STYLES[type] ?? ''} ${
                         conflictIds?.has(session.id) ? 'ring-2 ring-danger' : ''
                       }`}
                     >

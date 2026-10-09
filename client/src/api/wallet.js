@@ -18,7 +18,7 @@ export async function getMyWallet() {
   }
 
   if (!response.ok) {
-    throw new Error(body?.message || `Request failed (${response.status})`);
+    throw new Error(body?.message || "Check your connection and try again.");
   }
   return body;
 }

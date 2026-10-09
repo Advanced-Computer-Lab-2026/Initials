@@ -13,9 +13,9 @@ test('advisor membership, assignment and access', async (t) => {
   process.env.JWT_SECRET = 'isolated-test-secret';
   const account = (id, fields) => ({ _id: `67000000000000000000000${id}`, isActive: true, inAdvisingSystem: false, async save() {}, ...fields });
   const coordinator = account(1, { fullName: 'Test Coordinator', email: 'coordinator@guc.edu.eg', role: 'coordinator' });
-  const newAdvisor = account(2, { fullName: 'New Advisor', email: 'new.advisor@guc.edu.eg', role: 'advisor' });
-  const busyAdvisor = account(3, { fullName: 'Busy Advisor', email: 'busy.advisor@guc.edu.eg', role: 'advisor', inAdvisingSystem: true });
-  const inactiveAdvisor = account(4, { fullName: 'Inactive Advisor', email: 'inactive.advisor@guc.edu.eg', role: 'advisor', isActive: false });
+  const newAdvisor = account(2, { fullName: 'New Advisor', email: 'new.advisor@guc.edu.eg', role: 'ta' });
+  const busyAdvisor = account(3, { fullName: 'Busy Advisor', email: 'busy.advisor@guc.edu.eg', role: 'ta', inAdvisingSystem: true });
+  const inactiveAdvisor = account(4, { fullName: 'Inactive Advisor', email: 'inactive.advisor@guc.edu.eg', role: 'ta', isActive: false });
   const accounts = [coordinator, newAdvisor, busyAdvisor, inactiveAdvisor];
   const assignedCount = { [busyAdvisor._id]: 2 };
   const student = { _id: '670000000000000000000009', fullName: 'Test Student', studentId: '64-12345', advisor: null, async save() {} };

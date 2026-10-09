@@ -2,6 +2,7 @@ const dns = require('dns')
 const app = require('./src/app')
 const connectDB = require('./config/db')
 const { seedInstructors } = require('./seed/seedInstructors')
+const { migrateStaffRoles, syncTeachingDirectory } = require('./services/teachingStaff')
 
 const port = process.env.PORT || 5000
 
@@ -45,6 +46,10 @@ async function startServer() {
   await pickDnsForMongo()
   await connectDB()
   await seedInstructors()
+  // Teaching assistants and instructors: bring older data up to date, then make sure
+  // each of their accounts can be chosen for a course offering.
+  await migrateStaffRoles()
+  await syncTeachingDirectory()
 
   app.listen(port, () => console.log(`Server listening on port ${port}`))
 }

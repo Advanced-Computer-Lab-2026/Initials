@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { attachFeedbackInterceptor } from '../utils/feedback.js';
 
 export const TOKEN_KEY = 'token';
 
@@ -31,14 +32,8 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-api.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      localStorage.removeItem(TOKEN_KEY);
-    }
-    return Promise.reject(error);
-  }
-);
+const clearInvalidSession = () => localStorage.removeItem(TOKEN_KEY);
+attachFeedbackInterceptor(axios, { onUnauthorized: clearInvalidSession });
+attachFeedbackInterceptor(api, { onUnauthorized: clearInvalidSession });
 
 export default api;

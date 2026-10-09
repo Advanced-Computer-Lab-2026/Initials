@@ -7,7 +7,7 @@ const User = require('../models/User');
 
 async function getFilterOptions(_req, res, next) {
   try {
-    const advisors = await User.find({ role: 'advisor' }).select('fullName').sort({ fullName: 1 }).lean();
+    const advisors = await User.find({ role: 'ta', inAdvisingSystem: true }).select('fullName').sort({ fullName: 1 }).lean();
     res.json({
       type: STUDENT_TYPES,
       advisor: ['No advisor', ...advisors.map((advisor) => advisor.fullName)],

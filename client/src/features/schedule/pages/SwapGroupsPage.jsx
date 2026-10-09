@@ -72,12 +72,12 @@ export default function SwapGroupsPage() {
                   onClick={() => setChosenGroup(group.studyGroup)}
                   className={`rounded-lg border px-4 py-2 text-left ${
                     active
-                      ? 'border-brand bg-brand text-white'
-                      : 'border-line bg-white text-ink hover:border-brand'
+                      ? 'border-brand bg-brand text-on-brand'
+                      : 'border-line bg-surface text-ink hover:border-brand'
                   }`}
                 >
                   <span className="block text-sm font-bold">Tutorial {group.studyGroup}</span>
-                  <span className={`block text-xs ${active ? 'text-white/80' : 'text-muted'}`}>
+                  <span className={`block text-xs ${active ? 'text-on-brand' : 'text-muted'}`}>
                     Group {groupForTutorial(group.studyGroup)}
                     {groupForTutorial(group.studyGroup) === groupForTutorial(result.currentGroup) ? ' (same lectures)' : ' (different lectures)'}
                   </span>
@@ -93,7 +93,7 @@ export default function SwapGroupsPage() {
           </section>
 
           {current.data?.schedule && (
-            <details className="group rounded-lg border border-line bg-white px-4 py-3">
+            <details className="group rounded-lg border border-line bg-surface px-4 py-3">
               <summary className="cursor-pointer text-sm font-semibold text-brand">
                 Compare with your current schedule (tutorial {result.currentGroup})
               </summary>

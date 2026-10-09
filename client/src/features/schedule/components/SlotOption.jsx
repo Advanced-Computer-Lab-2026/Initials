@@ -23,7 +23,7 @@ export default function SlotOption({ slot, selected, blockedReason, readOnly, on
           ? `${SELECTED[slot.type] ?? ''} ${blockedReason ? 'ring-2 ring-danger' : ''}`
           : blocked
             ? 'day-off border-line bg-paper text-muted'
-            : 'border-line bg-white hover:border-brand'
+            : 'border-line bg-surface hover:border-brand'
       }`}
     >
       <span className="flex justify-between gap-2">

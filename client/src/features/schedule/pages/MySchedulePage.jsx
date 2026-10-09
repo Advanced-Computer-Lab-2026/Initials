@@ -34,7 +34,7 @@ export default function MySchedulePage() {
   if (error?.status === 404) {
     return (
       <>
-        <PageHeader title="Weekly schedule" />
+        <PageHeader title="My schedule" />
         {user.studentType === 'Advising' ? (
           <EmptyState title="No schedule to review yet">
             Your schedule for {term?.name ?? 'this term'} appears here once your advisor marks it
@@ -75,7 +75,7 @@ export default function MySchedulePage() {
     // "print-fit" scales the page down when printing so the week fits on one sheet.
     <div className="print-fit">
       <PageHeader
-        title="Weekly schedule"
+        title="My schedule"
         description={`${schedule.student.fullName} (${schedule.student.studentId}), ${schedule.term.name}, ${placementLabel(schedule.studyGroup)}`}
         actions={
           canExport && (

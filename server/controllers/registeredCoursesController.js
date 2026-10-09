@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const Student = require('../models/Student');
+const { isAdvisor } = require('../utils/roles');
 const StudentSchedule = require('../models/StudentSchedule');
 
 // Register models used by populate().
@@ -36,9 +37,9 @@ async function getRegisteredCourses(req, res) {
       return res.status(401).json({ message: "Authentication required" });
     }
 
-    const staffRoles = ["advisor", "coordinator", "administrator"];
+    const staffRoles = ["coordinator", "administrator"];
     const isStudent = viewer.role === "student";
-    const isStaff = staffRoles.includes(viewer.role);
+    const isStaff = staffRoles.includes(viewer.role) || isAdvisor(viewer);
 
     if (!isStudent && !isStaff) {
       return res.status(403).json({

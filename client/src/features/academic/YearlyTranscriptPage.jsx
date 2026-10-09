@@ -1,14 +1,19 @@
+import { Link } from 'react-router-dom'
+import { PageHeader } from '../../components/ui'
 import AcademicTranscript from './AcademicTranscript'
-import './academic.css'
 
 // Requirement 55 page: attended-year selection and results, including makeup attempts.
-export default function YearlyTranscriptPage({ studentId = 'me', backHref = '/', backLabel = 'Back to records', request }) {
-  const progressHref = `/course-progress?studentId=${encodeURIComponent(studentId)}`
-  return <main className="academic-page academic-page--print-transcript">
-    <a className="academic-back" href={backHref}>&larr; {backLabel}</a>
-    <header className="academic-header"><div><p className="academic-eyebrow">University advising</p>
-      <h1>Yearly transcript</h1><p>Select an attended year to review your grades and recorded attempts.</p>
-    </div><a className="academic-link-button" href={progressHref}>Course progress &rarr;</a></header>
-    <AcademicTranscript studentId={studentId} request={request} />
-  </main>
+export default function YearlyTranscriptPage({ studentId = 'me', backTo = '/academic-records', backLabel = 'Back to academic records', request }) {
+  return (
+    <div className="page">
+      <PageHeader
+        backTo={backTo}
+        backLabel={backLabel}
+        title="Yearly transcript"
+        description="Choose an academic year to see your final grades for each term, then download them as a PDF."
+        actions={<Link to="/course-progress" className="btn btn-secondary">Course progress</Link>}
+      />
+      <AcademicTranscript studentId={studentId} request={request} />
+    </div>
+  )
 }

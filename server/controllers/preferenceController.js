@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const SchedulingPreference = require("../models/SchedulingPreference");
 const Term = require('../models/Term');
+const { isAdvisor } = require('../utils/roles');
 
 // The only fields a client is allowed to send. Anything else in the request
 // body (including a student id) is ignored.
@@ -20,10 +21,10 @@ function isAdvisingStudent(user) {
   return Boolean(user) && user.role === "student" && user.studentType === 'Advising';
 }
 
-// Adjust this if the role names differ (for example "academicAdvisor").
+// An advisor is a teaching assistant who is in the advising system.
 function isAdvisorOrCoordinator(user) {
   return (
-    Boolean(user) && (user.role === "advisor" || user.role === "coordinator")
+    Boolean(user) && (user.role === "coordinator" || isAdvisor(user))
   );
 }
 
