@@ -1,19 +1,18 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import api from '../api/axios'
 import AdvisorHistoryTable from '../components/AdvisorHistoryTable'
-import DataTable from '../components/DataTable'
-import Icon from '../components/Icon'
-import { AccountStatus, Badge, EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../components/ui'
+import { ErrorNotice, Loading, Notice, PageHeader } from '../components/ui'
 
-// Coordinator page. Advisors are chosen from the teaching assistants: adding one switches their
-// "Advisor" flag to yes, removing switches it back to no and keeps their account and history.
+// Coordinator page (requirements 11, 12 and 14). An advisor is added or removed by typing the
+// teaching assistant's GUC email: adding switches their "Advisor" flag to yes, removing switches
+// it back to no and keeps their account and history.
 export default function AdvisorsPage() {
+  // Every teaching assistant; used to recognise a typed email and to fill the advisor picker.
   const [advisors, setAdvisors] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [reload, setReload] = useState(0)
-  const [query, setQuery] = useState('')
-  // The advisor whose history is open, and that history once it has loaded.
+  // The teaching assistant whose history is open, and that history once it has loaded.
   const [historyEmail, setHistoryEmail] = useState('')
   const [history, setHistory] = useState(null)
   const [historyError, setHistoryError] = useState('')
@@ -22,8 +21,9 @@ export default function AdvisorsPage() {
   const [busy, setBusy] = useState(false)
   // Result of the last assignment, shown inside the assign form.
   const [assignNotice, setAssignNotice] = useState(null)
-  // Result of the last add or remove, shown under that teaching assistant's own row.
-  const [rowNotice, setRowNotice] = useState(null)
+  // The email typed into the add/remove form, and the result of the last add or remove.
+  const [memberEmail, setMemberEmail] = useState('')
+  const [memberNotice, setMemberNotice] = useState(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -34,39 +34,40 @@ export default function AdvisorsPage() {
     return () => controller.abort()
   }, [reload])
 
-  const visible = useMemo(() => {
-    const term = query.trim().toLowerCase()
-    return advisors.filter((advisor) => !term || [advisor.fullName, advisor.email].some((value) => value?.toLowerCase().includes(term)))
-  }, [advisors, query])
-
   // Only active teaching assistants who are advisors right now can be given students.
   const currentAdvisors = advisors.filter((advisor) => advisor.inAdvisingSystem && advisor.isActive)
+
+  // The teaching assistant whose email is typed in the form, once it matches one exactly.
+  const typedEmail = memberEmail.trim().toLowerCase()
+  const typedMatch = advisors.find((advisor) => advisor.email === typedEmail) || null
+  const historyOpen = Boolean(typedMatch) && historyEmail === typedMatch.email
 
   async function loadHistory(email) {
     const { data } = await api.get('/advisors/search', { params: { email } })
     setHistory(data.history || [])
   }
 
-  async function toggleHistory(advisor) {
-    if (historyEmail === advisor.email) { setHistoryEmail(''); return }
-    setHistoryEmail(advisor.email); setHistory(null); setHistoryError('')
+  async function toggleHistory() {
+    if (historyOpen) { setHistoryEmail(''); return }
+    setHistoryEmail(typedMatch.email); setHistory(null); setHistoryError('')
     setBusy(true)
-    try { await loadHistory(advisor.email) }
+    try { await loadHistory(typedMatch.email) }
     catch (err) { setHistoryError(err.response?.data?.message || 'Check your connection and try again.') }
     finally { setBusy(false) }
   }
 
-  async function changeMembership(advisor) {
-    setBusy(true); setRowNotice(null)
+  async function changeMembership(add) {
+    if (!typedEmail) { setMemberNotice({ ok: false, text: 'Enter the teaching assistant’s GUC email.' }); return }
+    setBusy(true); setMemberNotice(null)
     try {
-      const { data } = advisor.inAdvisingSystem
-        ? await api.patch('/advisors/remove', { email: advisor.email }, { feedback: false })
-        : await api.post('/advisors', { email: advisor.email }, { feedback: false })
+      const { data } = add
+        ? await api.post('/advisors', { email: typedEmail }, { feedback: false })
+        : await api.patch('/advisors/remove', { email: typedEmail }, { feedback: false })
       setAdvisors((previous) => previous.map((item) => item.email === data.advisor.email ? data.advisor : item))
       if (!data.advisor.inAdvisingSystem && advisorEmail === data.advisor.email) setAdvisorEmail('')
-      setRowNotice({ email: advisor.email, ok: true, text: data.message })
+      setMemberNotice({ ok: true, text: data.message })
     } catch (err) {
-      setRowNotice({ email: advisor.email, ok: false, text: err.response?.data?.message || 'That change could not be saved. Try again.' })
+      setMemberNotice({ ok: false, text: err.response?.data?.message || 'That change could not be saved. Try again.' })
     } finally { setBusy(false) }
   }
 
@@ -84,11 +85,46 @@ export default function AdvisorsPage() {
     } finally { setBusy(false) }
   }
 
+  if (loading) return <div className="page"><PageHeader title="Advisors" /><Loading label="Loading…" /></div>
+
   return (
     <div className="page">
-      <PageHeader title="Advisors" description="Advisors are teaching assistants you add here. Removing one only stops them advising: they stay a teaching assistant, keep their account and keep their advising history." />
+      <PageHeader title="Advisors" description="Advisors are teaching assistants you add by email. Removing one only stops them advising: they stay a teaching assistant and keep their account and advising history." />
 
       <div className="stack">
+        {loadError && <ErrorNotice error={loadError} title="Teaching assistants could not be loaded" onRetry={() => { setLoading(true); setReload((value) => value + 1) }} />}
+
+        <section className="panel" aria-labelledby="member-heading">
+          <div className="panel-header">
+            <div><h2 id="member-heading">Add or remove an advisor</h2><p>Type a teaching assistant’s GUC email. Their name appears once the email is recognised.</p></div>
+          </div>
+          <form className="panel-body" onSubmit={(event) => { event.preventDefault(); if (typedMatch && !typedMatch.inAdvisingSystem) changeMembership(true) }}>
+            <div className="field" style={{ maxWidth: 460 }}>
+              <label className="field-label" htmlFor="member-email">Teaching assistant’s GUC email</label>
+              <input id="member-email" type="email" autoComplete="off" aria-describedby="member-email-hint" value={memberEmail} onChange={(event) => { setMemberEmail(event.target.value); setMemberNotice(null) }} placeholder="name@guc.edu.eg" disabled={busy} />
+              <p className="field-hint" id="member-email-hint" role="status">
+                {typedMatch
+                  ? <><strong>{typedMatch.fullName || typedMatch.email}</strong> · {typedMatch.inAdvisingSystem ? 'currently an advisor' : 'not an advisor'}{!typedMatch.isActive && ' · account deactivated'}</>
+                  : typedEmail ? 'No teaching assistant has this email. Check the spelling.' : 'For example name@guc.edu.eg.'}
+              </p>
+            </div>
+            <div className="form-actions">
+              <button type="button" className="btn btn-primary" disabled={busy || !typedMatch || typedMatch.inAdvisingSystem} onClick={() => changeMembership(true)}>Add advisor</button>
+              <button type="button" className="btn btn-danger" disabled={busy || !typedMatch || !typedMatch.inAdvisingSystem} onClick={() => changeMembership(false)}>Remove advisor</button>
+              <button type="button" className="btn btn-ghost" disabled={busy || !typedMatch} aria-expanded={historyOpen} onClick={toggleHistory}>{historyOpen ? 'Hide advising history' : 'Show advising history'}</button>
+            </div>
+            {memberNotice && <div style={{ marginTop: 16 }}><Notice tone={memberNotice.ok ? 'success' : 'error'}>{memberNotice.text}</Notice></div>}
+          </form>
+
+          {historyOpen && (
+            <div style={{ borderTop: '1px solid var(--border-subtle)' }}>
+              {history ? <AdvisorHistoryTable history={history} emptyText="No students have been assigned to this teaching assistant." />
+                : historyError ? <div className="panel-body"><ErrorNotice error={historyError} title="The history could not be loaded" /></div>
+                : <Loading label="Loading history…" />}
+            </div>
+          )}
+        </section>
+
         <section className="panel" aria-labelledby="assign-heading">
           <div className="panel-header">
             <div><h2 id="assign-heading">Assign a student to an advisor</h2><p>Reassigning keeps the student’s schedules, requests and advisor history.</p></div>
@@ -105,63 +141,12 @@ export default function AdvisorsPage() {
                   <option value="">{currentAdvisors.length === 0 ? 'No advisors yet' : 'Choose an advisor'}</option>
                   {currentAdvisors.map((advisor) => <option key={advisor.email} value={advisor.email}>{advisor.fullName || advisor.email}</option>)}
                 </select>
-                {!loading && currentAdvisors.length === 0 && <p className="field-hint">Add a teaching assistant as an advisor below first.</p>}
+                {currentAdvisors.length === 0 && <p className="field-hint">Add a teaching assistant as an advisor above first.</p>}
               </div>
             </div>
             <div className="form-actions"><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Assign advisor'}</button></div>
             {assignNotice && <div style={{ marginTop: 16 }}><Notice tone={assignNotice.ok ? 'success' : 'error'}>{assignNotice.text}</Notice></div>}
           </form>
-        </section>
-
-        <section aria-labelledby="advisors-heading">
-          <h2 className="section-title" id="advisors-heading" style={{ marginBottom: 12 }}>Teaching assistants</h2>
-          <div className="toolbar">
-            <label className="search-field">
-              <Icon name="search" />
-              <input type="search" aria-label="Search teaching assistants" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by name or email" />
-            </label>
-          </div>
-
-          {loading ? <Loading label="Loading teaching assistants…" />
-            : loadError ? <ErrorNotice error={loadError} title="Teaching assistants could not be loaded" onRetry={() => { setLoading(true); setReload((value) => value + 1) }} />
-            : visible.length === 0 ? (
-              <EmptyState title={advisors.length === 0 ? 'No teaching assistants yet' : 'No teaching assistants match your search'}>
-                {advisors.length === 0 ? 'Teaching assistant accounts are created by an administrator. Once they exist, you can add them as advisors here.' : 'Try a different name or email.'}
-              </EmptyState>
-            ) : (
-              <DataTable>
-                <thead><tr><th scope="col">Teaching assistant</th><th scope="col">Advisor</th><th scope="col">Account</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
-                <tbody>{visible.map((advisor) => {
-                  const name = advisor.fullName || advisor.email
-                  const historyOpen = historyEmail === advisor.email
-                  return (
-                    <Fragment key={advisor.email}>
-                      <tr>
-                        <td><span className="cell-title">{advisor.fullName || 'Unnamed teaching assistant'}</span><span className="cell-sub">{advisor.email}</span></td>
-                        <td><Badge tone={advisor.inAdvisingSystem ? 'success' : 'neutral'}>{advisor.inAdvisingSystem ? 'Yes' : 'No'}</Badge></td>
-                        <td><AccountStatus active={advisor.isActive} /></td>
-                        <td>
-                          <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
-                            <button type="button" className="btn btn-ghost btn-sm" aria-expanded={historyOpen} aria-label={(historyOpen ? 'Hide history of ' : 'Show history of ') + name} onClick={() => toggleHistory(advisor)} disabled={busy}>{historyOpen ? 'Hide history' : 'History'}</button>
-                            <button type="button" className={'btn btn-sm ' + (advisor.inAdvisingSystem ? 'btn-danger' : 'btn-secondary')} aria-label={advisor.inAdvisingSystem ? 'Remove ' + name + ' as an advisor' : 'Add ' + name + ' as an advisor'} onClick={() => changeMembership(advisor)} disabled={busy}>{advisor.inAdvisingSystem ? 'Remove advisor' : 'Add as advisor'}</button>
-                          </div>
-                        </td>
-                      </tr>
-                      {rowNotice?.email === advisor.email && <tr><td colSpan={4} className="is-nested"><Notice tone={rowNotice.ok ? 'success' : 'error'}>{rowNotice.text}</Notice></td></tr>}
-                      {historyOpen && (
-                        <tr><td colSpan={4} className="is-nested">
-                          <h3 className="section-title" style={{ marginBottom: 12 }}>Students advised by {name}</h3>
-                          {history ? <div className="panel"><AdvisorHistoryTable history={history} emptyText="No students have been assigned to this teaching assistant." /></div>
-                            : historyError ? <ErrorNotice error={historyError} title="The history could not be loaded" />
-                            : <Loading label="Loading history…" />}
-                        </td></tr>
-                      )}
-                    </Fragment>
-                  )
-                })}</tbody>
-              </DataTable>
-            )}
-          {!loading && !loadError && <p className="count-note">Showing {visible.length} of {advisors.length} teaching assistants, {currentAdvisors.length} of them advisors</p>}
         </section>
       </div>
     </div>

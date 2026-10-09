@@ -17,7 +17,7 @@ import {
   buttonSecondary,
   inputClass,
 } from '../components/ui'
-import { STUDY_DAYS, tutorialRange } from '../utils/groups'
+import { STUDY_DAYS, seasonForSemester, semesterFitsSeason, tutorialRange } from '../utils/groups'
 import { findConflicts } from '../utils/time'
 
 const EMPTY_FORM = { term: '', major: 'CS', semester: '', groupNumber: '' };
@@ -133,6 +133,11 @@ export default function LectureGroupEditorPage() {
     const list = [];
     if (!form.term) list.push('Choose a term.');
     if (!semester) list.push('Enter a semester of 1 or more.');
+    // Odd semesters are taught in Winter and even semesters in Spring; summer rounds take any semester.
+    const chosenTerm = terms.find((item) => item.id === form.term);
+    if (semester && chosenTerm && !semesterFitsSeason(semester, chosenTerm.season)) {
+      list.push(`Semester ${semester} is taught in ${seasonForSemester(semester)}: choose a ${seasonForSemester(semester)} term or a summer round.`);
+    }
     if (!groupNumber) list.push('Enter a group number of 1 or more.');
     if (daysOff.length >= STUDY_DAYS.length) list.push('Leave at least one study day.');
     if (sessions.length === 0) list.push('Select at least one lecture.');
@@ -154,7 +159,7 @@ export default function LectureGroupEditorPage() {
       list.push(`${first.courseCode} and ${second.courseCode} lectures overlap on ${first.day}.`);
     }
     return list;
-  }, [form.term, semester, groupNumber, daysOff, sessions, offerings, selectedIds, conflicts]);
+  }, [form.term, terms, semester, groupNumber, daysOff, sessions, offerings, selectedIds, conflicts]);
 
   function updateField(field) {
     return (event) => setForm((current) => ({ ...current, [field]: event.target.value }));

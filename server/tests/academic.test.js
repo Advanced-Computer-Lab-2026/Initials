@@ -22,7 +22,7 @@ function fixture() {
       courseType: 'core', prerequisites: number === 12 ? [oid(10)] : [], offeringSeasons: ['Winter'] })),
     Term: [{ _id: oid(20), academicYear: '2024-2025', season: 'Winter' },
       { _id: oid(21), academicYear: '2024-2025', season: 'Spring' },
-      { _id: oid(22), academicYear: '2024-2025', season: 'Summer' },
+      { _id: oid(22), academicYear: '2024-2025', season: 'Summer Round 1' },
       { _id: oid(23), academicYear: '2025-2026', season: 'Winter' }],
     Curriculum: [{ _id: oid(4), requirements: [
       ...[10, 11, 12].map(number => ({ key: `core-${number}`, label: `Core ${number}`, requiredCount: 1, courseIds: [oid(number)] })),
@@ -97,7 +97,7 @@ test('transcript filters year/student and includes every season and makeup resul
   const response = await get('me/transcripts/2024-2025')
   assert.equal(response.status, 200)
   assert.equal(response.cache, 'private, no-store')
-  assert.deepEqual(response.body.data.terms.map(term => term.season), ['Winter', 'Spring', 'Summer'])
+  assert.deepEqual(response.body.data.terms.map(term => term.season), ['Winter', 'Spring', 'Summer Round 1'])
   const results = response.body.data.terms.flatMap(term => term.results)
   assert.equal(results.length, 5)
   assert.deepEqual(results.slice(0, 3).map(row => row.examType), ['regular', 'first-makeup', 'second-makeup'])
@@ -308,7 +308,7 @@ test('PDF endpoint downloads the authorized year with every makeup/repeated resu
   assert.equal(response.cache, 'private, no-store')
   assert.equal(response.body.subarray(0, 5).toString(), '%PDF-')
   const text = pdfText(response.body)
-  for (const expected of ['64-12345', '2024-2025', 'Winter', 'Spring', 'Summer', 'First makeup', 'Second makeup', 'Attempt: 2']) assert.ok(text.includes(expected), expected)
+  for (const expected of ['64-12345', '2024-2025', 'Winter', 'Spring', 'Summer Round 1', 'First makeup', 'Second makeup', 'Attempt: 2']) assert.ok(text.includes(expected), expected)
   assert.equal(text.includes('TEST 14'), false)
   assert.equal(text.includes('2025-2026'), false)
   assert.equal((await get('me/transcripts/2023-2024/pdf')).status, 404)

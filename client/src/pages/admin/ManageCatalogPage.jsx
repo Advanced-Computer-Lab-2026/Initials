@@ -14,7 +14,8 @@ const TYPES = [
   { value: 'elective', label: 'Elective' },
   { value: 'huma', label: 'Humanities' },
 ];
-const SEASONS = ['Winter', 'Spring', 'Summer'];
+// Winter, Spring and the two summer rounds.
+const SEASONS = academicOptions.seasons;
 const SEMESTERS = Array.from({ length: 10 }, (_, i) => i + 1);
 const EMPTY = {
   courseCode: '',
@@ -135,7 +136,7 @@ function validateImport(text, existing) {
     if (!facultyMajors.length) errs.push('At least one faculty/major is required');
     if (!Number.isInteger(sem) || sem < 1 || sem > 10) errs.push('Recommended semester must be 1 to 10');
     if (!rawSeasons.length) errs.push('At least one offering season is required');
-    else if (seasons.length !== rawSeasons.length) errs.push('Offering seasons must be Winter, Spring or Summer');
+    else if (seasons.length !== rawSeasons.length) errs.push('Offering seasons must be Winter, Spring, Summer Round 1 or Summer Round 2');
     prereqs.forEach((p) => {
       if (p.toLowerCase() === code.toLowerCase()) errs.push('A course cannot be its own prerequisite');
       else if (!known.has(p.toLowerCase()) && !fileCodes.has(p.toLowerCase())) errs.push(`Unknown prerequisite "${p}"`);

@@ -2,6 +2,9 @@ const User = require('../models/User');
 const Instructor = require('../models/Instructor');
 const CourseOffering = require('../models/CourseOffering');
 const { TEACHING_ROLES } = require('../utils/roles');
+const Term = require('../models/Term');
+const Course = require('../models/Course');
+const { SUMMER_ROUNDS } = require('../utils/termRules');
 require('../models/Course');
 require('../models/Term');
 require('../models/Slot');
@@ -21,6 +24,18 @@ async function migrateStaffRoles() {
     { $unset: { resetOtpHash: '', resetOtpExpires: '', resetOtpAttempts: '', resetTokenHash: '', resetTokenExpires: '' } }
   );
   return { usersUpdated: users.modifiedCount, directoryUpdated: directory.modifiedCount };
+}
+
+// Summer used to be one season; it is now two rounds. Safe to run on every start.
+// The driver is used directly because 'Summer' is no longer a value the models accept.
+async function migrateSummerRounds() {
+  // An existing Summer term becomes the first round.
+  const terms = await Term.collection.updateMany({ season: 'Summer' }, { $set: { season: SUMMER_ROUNDS[0] } });
+  // A course that was offered in Summer is offered in both rounds.
+  await Course.collection.updateMany({ offeringSeason: { $type: 'string', $eq: 'Summer' } }, { $set: { offeringSeason: SUMMER_ROUNDS } });
+  const courses = await Course.collection.updateMany({ offeringSeason: 'Summer' }, { $addToSet: { offeringSeason: { $each: SUMMER_ROUNDS } } });
+  await Course.collection.updateMany({ offeringSeason: 'Summer' }, { $pull: { offeringSeason: 'Summer' } });
+  return { termsUpdated: terms.modifiedCount, coursesUpdated: courses.modifiedCount };
 }
 
 // Gives every 'dr' and 'ta' account an entry in the teaching directory, so they can be
@@ -72,4 +87,4 @@ async function getTeachingFor(user) {
     }));
 }
 
-module.exports = { migrateStaffRoles, syncTeachingDirectory, getTeachingFor };
+module.exports = { migrateStaffRoles, migrateSummerRounds, syncTeachingDirectory, getTeachingFor };

@@ -26,7 +26,8 @@ export function ScheduleSessionProvider({ children }) {
         setTerms(list);
         setLookupError(null);
         setTermId((current) =>
-          list.some((term) => term.id === current) ? current : (list[0]?.id ?? ''),
+          // Keep the term the user last chose; otherwise start on the current term.
+          list.some((term) => term.id === current) ? current : ((list.find((term) => term.isCurrent) ?? list[0])?.id ?? ''),
         );
         setTermsLoading(false);
       })

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { seasons: SEASONS } = require('../../shared/academicOptions.json');
 
 const termSchema = new mongoose.Schema({
     academicYear: {
@@ -7,7 +8,7 @@ const termSchema = new mongoose.Schema({
     },
     season: {
         type: String,
-        enum: ['Winter', 'Spring', 'Summer'], 
+        enum: SEASONS, // Winter, Spring, Summer Round 1, Summer Round 2
         required: true
     },
     termStart: {
@@ -33,6 +34,11 @@ const termSchema = new mongoose.Schema({
     scheduleSwapDeadline: {
         type: Date,
         required: true
+    },
+    // The one term everybody is in right now, set by an administrator. At most one term has it.
+    isCurrent: {
+        type: Boolean,
+        default: false
     }
 }, { timestamps: true });
 

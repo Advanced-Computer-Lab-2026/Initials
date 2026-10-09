@@ -18,4 +18,12 @@ const ADVISING_REASONS = [
   'Transfer',
 ];
 
-module.exports = { ROLES, STUDENT_TYPES, MAJORS, ACADEMIC_STANDINGS, ADVISING_REASONS };
+// The kinds of request an advising student can have waiting for a decision (req 52).
+const PENDING_REQUEST_TYPES = [
+  'Slot Change',
+  'Mandatory-Course Removal',
+  'Extra Hours',
+  'Exit Exam',
+];
+
+module.exports = { ROLES, STUDENT_TYPES, MAJORS, ACADEMIC_STANDINGS, ADVISING_REASONS, PENDING_REQUEST_TYPES };

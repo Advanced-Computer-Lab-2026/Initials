@@ -21,7 +21,7 @@ import { daysOffFor, slotToSession } from '../utils/time'
 // The tutorial decides their tutorials and labs; its group decides
 // their lectures and days off.
 export default function AssignGroupPage() {
-  const { termId, term, students, reloadStudents } = useScheduleSession();
+  const { students } = useScheduleSession();
 
   const [studentId, setStudentId] = useState('');
   const [templateId, setTemplateId] = useState('');
@@ -30,7 +30,17 @@ export default function AssignGroupPage() {
   const [saveError, setSaveError] = useState(null);
 
   const normalStudents = students.filter((student) => student.studentType === 'Normal');
-  const student = normalStudents.find((item) => item.id === studentId) ?? null;
+  const chosenStudent = normalStudents.find((item) => item.id === studentId) ?? null;
+
+  // The term is not chosen by hand: it is the current term, the same one for every student,
+  // which an administrator marks on the Academic terms page.
+  const currentTerm = useApiQuery(studentId ? `/schedule-lookups/students/${studentId}/current-term` : null);
+  const termReady = Boolean(studentId) && !currentTerm.loading && !currentTerm.error;
+  const term = termReady ? (currentTerm.data?.term ?? null) : null;
+  const termId = term?.id ?? '';
+  const student = chosenStudent
+    ? { ...chosenStudent, currentGroup: termReady ? (currentTerm.data?.currentGroup ?? null) : null }
+    : null;
 
   const groupsQuery = useApiQuery(
     student && termId
@@ -79,7 +89,7 @@ export default function AssignGroupPage() {
               response.schedule?.totalCreditHours ?? ''
             } credit hours registered.`,
       );
-      reloadStudents();
+      currentTerm.reload();
     } catch (requestError) {
       setSaveError(requestError);
     } finally {
@@ -95,7 +105,7 @@ export default function AssignGroupPage() {
     <>
       <PageHeader
         title="Assign students"
-        description={`Place a normal student in a published tutorial for ${term?.name ?? 'the selected term'}. They get the tutorial's sessions plus its group's lectures.`}
+        description="Place a normal student in a published tutorial for the current term. They get the tutorial’s sessions plus its group’s lectures."
       />
 
       <div className="grid gap-6 lg:grid-cols-[21rem_minmax(0,1fr)]">
@@ -118,12 +128,21 @@ export default function AssignGroupPage() {
               <dd className="font-medium">{student.major}</dd>
               <dt className="text-muted">Semester</dt>
               <dd className="font-medium">{student.currentSemester}</dd>
+              <dt className="text-muted">Term</dt>
+              <dd className="font-medium">{currentTerm.loading ? 'Loading…' : term ? term.name : 'None yet'}</dd>
               <dt className="text-muted">Currently in</dt>
               <dd className="font-medium">{student.currentGroup ? placementLabel(student.currentGroup) : 'Nothing yet'}</dd>
             </dl>
           )}
 
-          {student && (
+          {student && currentTerm.error && <ErrorNotice error={currentTerm.error} onRetry={currentTerm.reload} />}
+          {student && termReady && !term && (
+            <Notice tone="info">
+              No academic term is marked as current yet. An administrator needs to set one on the Academic terms page.
+            </Notice>
+          )}
+
+          {student && term && (
             <fieldset>
               <legend className="mb-2 text-sm font-medium">Tutorial</legend>
               {groupsQuery.loading && !groupsQuery.data ? (

@@ -1392,14 +1392,10 @@ const duplicateOfferings = async (
 
 
         /* =====================================================
-           WINTER / SPRING / SUMMER ONLY
+           KNOWN SEASONS ONLY
            ===================================================== */
 
-        const allowedSeasons = [
-            'Winter',
-            'Spring',
-            'Summer'
-        ];
+        const allowedSeasons = require('../../shared/academicOptions.json').seasons;
 
 
         if (
@@ -1409,7 +1405,7 @@ const duplicateOfferings = async (
         ) {
             return res.status(400).json({
                 message:
-                    'The source term must be Winter, Spring or Summer.'
+                    'The source term must be Winter, Spring or a summer round.'
             });
         }
 
@@ -1421,7 +1417,7 @@ const duplicateOfferings = async (
         ) {
             return res.status(400).json({
                 message:
-                    'The target term must be Winter, Spring or Summer.'
+                    'The target term must be Winter, Spring or a summer round.'
             });
         }
 

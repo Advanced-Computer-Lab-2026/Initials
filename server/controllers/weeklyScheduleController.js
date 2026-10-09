@@ -84,17 +84,17 @@ try {
     }
 
     /*
-     * Req 31 explicitly grants Advisors/Coordinators access to
-     * advising students' schedules.
-     * Other access can be extended when the team agrees its policy.
+     * Req 31: coordinators and administrators may view any student's schedule.
+     * An advisor (a teaching assistant in the advising system) may view
+     * advising students' schedules only.
      */
     if (
-    ["ta", "coordinator"].includes(viewer.role) &&
+    viewer.role === "ta" &&
     student.studentType !== "Advising"
     ) {
     return res.status(403).json({
         message:
-        "This endpoint permits Advisors and Coordinators to view advising students' schedules",
+        "Advisors can view the schedules of advising students only",
     });
     }
 

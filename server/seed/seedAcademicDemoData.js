@@ -43,7 +43,7 @@ const TERM_DATA = [
     advisingDeadline: '2025-02-02', scheduleSwapDeadline: '2025-03-02',
   },
   {
-    academicYear: '2024-2025', season: 'Summer',
+    academicYear: '2024-2025', season: 'Summer Round 1',
     termStart: '2025-07-06', termEnd: '2025-08-29',
     teachingStart: '2025-07-06', teachingEnd: '2025-08-15',
     advisingDeadline: '2025-06-29', scheduleSwapDeadline: '2025-07-13',
@@ -136,7 +136,7 @@ function preferencesFor(index) {
 async function seedStudent(student, index, courses, terms, curricula) {
   const winter = terms.get('2024-2025:Winter');
   const spring = terms.get('2024-2025:Spring');
-  const summer = terms.get('2024-2025:Summer');
+  const summer = terms.get('2024-2025:Summer Round 1');
   const current = terms.get('2026-2027:Winter');
 
   await upsertResult(student, courses.get('CSEN 102'), winter, 1, 'regular', 1.7, 'passed', true);

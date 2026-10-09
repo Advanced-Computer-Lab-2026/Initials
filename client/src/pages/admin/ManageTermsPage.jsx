@@ -3,7 +3,10 @@ import Icon from '../../components/Icon'
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 
-const SEASONS = ['Winter', 'Spring', 'Summer'];
+import academicOptions from '../../../../shared/academicOptions.json';
+
+// Winter, Spring and the two summer rounds.
+const SEASONS = academicOptions.seasons;
 const EMPTY = {
   academicYear: '', season: 'Winter', termStart: '', termEnd: '',
   teachingStart: '', teachingEnd: '', advisingDeadline: '', scheduleSwapDeadline: '',
@@ -124,6 +127,21 @@ export default function ManageTermsPage() {
 
   useEffect(() => { fetchTerms(); }, []);
 
+  // The current term is the one every student's schedule and assignment uses. Only one term has it.
+  const [settingCurrent, setSettingCurrent] = useState(false);
+  const makeCurrent = async (term) => {
+    setSettingCurrent(true);
+    setError('');
+    try {
+      await axios.patch(`/api/terms/${term._id}/current`);
+      await fetchTerms();
+    } catch (err) {
+      setError(err.response?.data?.message || 'The current term could not be changed. Try again.');
+    } finally {
+      setSettingCurrent(false);
+    }
+  };
+
   const fetchTerms = async () => {
     try {
       const res = await axios.get('/api/terms');
@@ -206,7 +224,7 @@ export default function ManageTermsPage() {
         <div>
           <h1 className="text-3xl font-bold text-ink">Academic terms</h1>
           <p className="text-muted mt-1 max-w-xl">
-            Define each term's teaching window and the deadlines that lock advising and schedule swaps.
+            Define each term's teaching window and deadlines, and mark the term everyone is in now as the current term.
             Actions are blocked automatically once a deadline passes.
           </p>
         </div>
@@ -275,7 +293,10 @@ export default function ManageTermsPage() {
                       Teaching {fmt(term.teachingStart)} to {fmt(term.teachingEnd)}
                     </p>
                   </div>
-                  <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${st.cls}`}>{st.label}</span>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    {term.isCurrent && <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-success-soft text-success">Current term</span>}
+                    <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${st.cls}`}>{st.label}</span>
+                  </div>
                 </div>
 
                 <TermTimeline term={term} />
@@ -291,7 +312,16 @@ export default function ManageTermsPage() {
                   </div>
                 </dl>
 
-                <div className="mt-4 flex justify-end">
+                <div className="mt-4 flex flex-wrap justify-end gap-2">
+                  {!term.isCurrent && (
+                    <button
+                      onClick={() => makeCurrent(term)}
+                      disabled={settingCurrent}
+                      className="px-4 py-1.5 rounded-lg border border-line text-ink text-sm font-semibold hover:bg-paper transition disabled:opacity-60"
+                    >
+                      Set as current term
+                    </button>
+                  )}
                   <button
                     onClick={() => handleEdit(term)}
                     className="px-4 py-1.5 rounded-lg border border-line text-brand text-sm font-semibold hover:bg-brand hover:text-on-brand transition"

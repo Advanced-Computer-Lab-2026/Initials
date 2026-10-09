@@ -92,7 +92,8 @@ function StudentView({ studentId, demoMode, onBack }) {
                 </dl>
               </div>
             </section>
-            {student._id && <StudentScheduleCard studentId={student._id} />}
+            {/* Advising schedules are not built yet, so this shows the same hardcoded sample the student sees. */}
+            {student._id && <StudentScheduleCard studentId={student._id} sampleFor={student} />}
             {student._id && <AdvisingStudentRecords studentId={student._id} />}
           </div>
         )}

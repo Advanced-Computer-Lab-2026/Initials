@@ -1,7 +1,7 @@
 const Course = require('../models/Course');
 
 const TYPES = ['core', 'elective', 'huma'];
-const SEASONS = ['Winter', 'Spring', 'Summer'];
+const { seasons: SEASONS } = require('../../shared/academicOptions.json');
 const MAX_ROWS = 2000;
 
 const clean = (s) => String(s ?? '').trim().replace(/\s+/g, ' ');
@@ -98,7 +98,7 @@ const importCourses = async (req, res) => {
       if (!requestedSeasons.length) {
         errs.push('At least one offering season is required');
       } else if (offeringSeason.length !== requestedSeasons.length) {
-        errs.push('Offering seasons must be Winter, Spring or Summer');
+        errs.push('Offering seasons must be Winter, Spring, Summer Round 1 or Summer Round 2');
       }
 
       prereqCodes.forEach((p) => {

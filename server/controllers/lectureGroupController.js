@@ -46,6 +46,8 @@ function termSummary(term) {
     : { id: term, name: "" };
 }
 
+const { semesterFitsSeason, seasonForSemester } = require('../utils/termRules');
+
 async function validateGroupPayload(body) {
   const { term, major, lectureSlots } = body || {};
   const semester = parsePositiveInt(body?.semester);
@@ -70,6 +72,14 @@ async function validateGroupPayload(body) {
 
   const academicTerm = await Term.findById(term);
   if (!academicTerm) return fail(404, "Academic term not found");
+
+  // Odd semesters are taught in Winter and even semesters in Spring; summer rounds take any semester.
+  if (!semesterFitsSeason(semester, academicTerm.season)) {
+    return fail(
+      400,
+      `Semester ${semester} is taught in ${seasonForSemester(semester)}, so its group cannot be created in a ${academicTerm.season} term. Choose a ${seasonForSemester(semester)} term or a summer round.`,
+    );
+  }
 
   const loaded = await loadSlots(lectureSlots);
   if (loaded.error) return loaded;

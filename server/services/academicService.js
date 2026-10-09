@@ -1,5 +1,5 @@
 // Models are supplied by the shared backend. No collections or schemas are created here.
-const SEASONS = ['Winter', 'Spring', 'Summer']
+const { seasons: SEASONS } = require('../../shared/academicOptions.json')
 const ATTEMPTS = ['regular', 'first-makeup', 'second-makeup']
 const id = value => String(value)
 

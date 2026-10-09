@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import { ScheduleSessionProvider, useScheduleSession } from '../ScheduleSessionContext'
 import { ErrorNotice } from './ui'
 
@@ -22,17 +22,19 @@ function TermPicker() {
       >
         {termsLoading && <option value="">Loading terms…</option>}
         {!termsLoading && terms.length === 0 && <option value="">No terms yet</option>}
-        {terms.map((term) => <option key={term.id} value={term.id}>{term.name}</option>)}
+        {terms.map((term) => <option key={term.id} value={term.id}>{term.name}{term.isCurrent ? ' (current)' : ''}</option>)}
       </select>
     </div>
   )
 }
 
 export default function ScheduleLayout() {
+  const { pathname } = useLocation()
   return (
     <ScheduleSessionProvider>
       <div className="page">
-        <TermPicker />
+        {/* Assign students always works in the current term, so it has no term to pick. */}
+        {pathname !== '/coordinator/assign' && <TermPicker />}
         <Outlet />
       </div>
     </ScheduleSessionProvider>

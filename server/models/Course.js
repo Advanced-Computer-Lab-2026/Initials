@@ -65,11 +65,7 @@ const courseSchema = new mongoose.Schema({
     offeringSeason: {
     type: [{
         type: String,
-        enum: [
-            'Winter',
-            'Spring',
-            'Summer'
-        ]
+        enum: require('../../shared/academicOptions.json').seasons
     }],
 
     required: true,

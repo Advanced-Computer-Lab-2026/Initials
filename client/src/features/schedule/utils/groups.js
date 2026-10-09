@@ -20,6 +20,16 @@ export function tutorialRange(groupNumber) {
   };
 }
 
+// Mirrors server/utils/termRules.js: odd semesters are taught in Winter, even semesters in Spring.
+// The summer rounds take any semester.
+export function seasonForSemester(semester) {
+  return Number(semester) % 2 === 1 ? 'Winter' : 'Spring';
+}
+
+export function semesterFitsSeason(semester, season) {
+  return String(season).startsWith('Summer') || seasonForSemester(semester) === season;
+}
+
 // "Group 1, tutorial 3"
 export function placementLabel(tutorialNumber) {
   const group = groupForTutorial(tutorialNumber);

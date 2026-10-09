@@ -131,11 +131,7 @@ const validateSeasons = (
         };
     }
 
-    const allowedSeasons = [
-        'Winter',
-        'Spring',
-        'Summer'
-    ];
+    const allowedSeasons = require('../../shared/academicOptions.json').seasons;
 
     const cleanedSeasons = [
         ...new Set(

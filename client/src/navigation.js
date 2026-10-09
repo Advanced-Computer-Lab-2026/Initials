@@ -36,7 +36,7 @@ export function navigationFor(user) {
       label: 'People',
       items: [
         { name: 'Students', path: '/students', icon: 'users', description: 'Find a student and follow their scheduling progress.' },
-        { name: 'Advisors', path: '/advisors', icon: 'advisor', description: 'Choose which teaching assistants advise, and assign students to them.' },
+        { name: 'Advisors', path: '/advisors', icon: 'advisor', description: 'Add or remove advisors by email, and assign students to them.' },
       ],
     })
   }

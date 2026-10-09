@@ -66,6 +66,24 @@ const updateTerm = async (req, res) => {
   }
 };
 
+// PATCH /api/terms/:id/current
+// Marks one term as the current term for every student and clears the mark from the others.
+const setCurrentTerm = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Invalid term ID.' });
+    const term = await Term.findById(req.params.id);
+    if (!term) return res.status(404).json({ message: 'Academic term not found.' });
+
+    await Term.updateMany({ _id: { $ne: term._id }, isCurrent: true }, { $set: { isCurrent: false } });
+    term.isCurrent = true;
+    await term.save();
+
+    res.status(200).json({ message: `${term.season} ${term.academicYear} is now the current term.`, term });
+  } catch (error) {
+    sendError(res, error, 'updating');
+  }
+};
+
 const getAllTerms = async (req, res) => {
   try {
     const terms = await Term.find().sort({ termStart: -1 });
@@ -75,4 +93,4 @@ const getAllTerms = async (req, res) => {
   }
 };
 
-module.exports = { createTerm, updateTerm, getAllTerms };
+module.exports = { createTerm, updateTerm, getAllTerms, setCurrentTerm };

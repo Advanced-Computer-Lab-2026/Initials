@@ -15,6 +15,8 @@ const CourseOffering = require('../models/CourseOffering');
 require('../models/Slot');
 const { requiredSessionsOf } = require('../utils/groupRules');
 const Course = require('../models/Course');
+const { pickCurrentTerm } = require('../utils/termRules');
+const { isAdvisor } = require('../utils/roles');
 
 const DAYS = [
   "Saturday",
@@ -46,6 +48,7 @@ async function listTerms(req, res) {
         academicYear: term.academicYear,
         season: term.season,
         name: `${term.season} ${term.academicYear}`,
+        isCurrent: !!term.isCurrent,
       })),
     });
   } catch (error) {
@@ -114,6 +117,49 @@ async function listStudents(req, res) {
   } catch (error) {
     console.error("List students failed:", error.name);
     return res.status(500).json({ message: "Could not retrieve students" });
+  }
+}
+
+// GET /api/schedule-lookups/students/:studentId/current-term
+// The current term (the same one for every student, whatever their semester) together with
+// this student's semester and their study group in that term, if they have one.
+async function getStudentCurrentTerm(req, res) {
+  try {
+    const { studentId } = req.params;
+    if (!validId(studentId)) {
+      return res.status(400).json({ message: "Invalid student ID" });
+    }
+
+    const viewer = req.user;
+    const isSelf = viewer.role === "student" && String(viewer._id) === studentId;
+    const isStaff = ["coordinator", "administrator"].includes(viewer.role) || isAdvisor(viewer);
+    if (!isSelf && !isStaff) {
+      return res.status(403).json({ message: "You cannot view this student's term" });
+    }
+
+    const student = await Student.findById(studentId).select("currentSemester").lean();
+    if (!student) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+
+    const term = pickCurrentTerm(await Term.find().lean());
+
+    if (!term) {
+      return res.status(200).json({ term: null, semester: student.currentSemester, currentGroup: null });
+    }
+
+    const schedule = await StudentSchedule.findOne({ term: term._id, student: student._id })
+      .select("studyGroup")
+      .lean();
+
+    return res.status(200).json({
+      term: { id: term._id, season: term.season, academicYear: term.academicYear, name: `${term.season} ${term.academicYear}` },
+      semester: student.currentSemester,
+      currentGroup: schedule?.studyGroup ?? null,
+    });
+  } catch (error) {
+    console.error("Current term lookup failed:", error.name);
+    return res.status(500).json({ message: "Could not work out the student's current term" });
   }
 }
 
@@ -238,4 +284,5 @@ module.exports = {
   listTerms,
   listStudents,
   listSchedulableOfferings,
+  getStudentCurrentTerm,
 };
