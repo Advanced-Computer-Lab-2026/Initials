@@ -59,6 +59,21 @@ const normalize = (c) => ({
 const cleanCode = (s) => String(s || '').trim().replace(/\s+/g, ' ');
 
 /* ---- CSV helpers (Req 128) ---- */
+// Turns the seasons written in a CSV cell into catalog seasons. Plain "Summer" means both
+// summer rounds, so files written before the rounds existed still import. Anything else that
+// is not a season is returned in `unknown` so the error can name it.
+function resolveSeasons(values) {
+  const seasons = [];
+  const unknown = [];
+  for (const value of values) {
+    const match = SEASONS.find((season) => season.toLowerCase() === value.toLowerCase());
+    if (match) seasons.push(match);
+    else if (value.toLowerCase() === 'summer') seasons.push(...SEASONS.filter((season) => season.startsWith('Summer')));
+    else unknown.push(value);
+  }
+  return { seasons: [...new Set(seasons)], unknown };
+}
+
 function parseCSV(text) {
   const rows = []; let row = [], cell = '', q = false;
   text = text.replace(/^\uFEFF/, '');
@@ -120,9 +135,7 @@ function validateImport(text, existing) {
         .map((s) => s.trim())
         .filter(Boolean)
     )];
-    const seasons = rawSeasons
-      .map((value) => SEASONS.find((s) => s.toLowerCase() === value.toLowerCase()))
-      .filter(Boolean);
+    const { seasons, unknown: unknownSeasons } = resolveSeasons(rawSeasons);
     const credits = Number(get('creditHours'));
     const sem = Number(get('recommendedSemester'));
     const prereqs = get('prerequisites').split(/[;|]/).map(cleanCode).filter(Boolean);
@@ -136,7 +149,7 @@ function validateImport(text, existing) {
     if (!facultyMajors.length) errs.push('At least one faculty/major is required');
     if (!Number.isInteger(sem) || sem < 1 || sem > 10) errs.push('Recommended semester must be 1 to 10');
     if (!rawSeasons.length) errs.push('At least one offering season is required');
-    else if (seasons.length !== rawSeasons.length) errs.push('Offering seasons must be Winter, Spring, Summer Round 1 or Summer Round 2');
+    else if (unknownSeasons.length) errs.push(`${unknownSeasons.map((value) => `"${value}"`).join(' and ')} ${unknownSeasons.length === 1 ? 'is not an offering season' : 'are not offering seasons'}. Use ${SEASONS.join(', ')}, or Summer for both rounds`);
     prereqs.forEach((p) => {
       if (p.toLowerCase() === code.toLowerCase()) errs.push('A course cannot be its own prerequisite');
       else if (!known.has(p.toLowerCase()) && !fileCodes.has(p.toLowerCase())) errs.push(`Unknown prerequisite "${p}"`);
@@ -668,7 +681,7 @@ export default function ManageCatalogPage() {
                 <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { onFile(e.target.files[0]); e.target.value = ''; }} />
                 <p className="font-semibold text-ink">{imp.fileName || 'Drop a CSV file here or click to browse'}</p>
                 <p className="text-sm text-muted mt-1">Columns: courseCode, name, creditHours, courseType, facultyMajor, recommendedSemester, offeringSeason, prerequisites</p>
-                <p className="text-xs text-muted mt-1">Use ; between multiple majors, seasons, or prerequisites. Example: CS;DMET and Winter;Spring.</p>
+                <p className="text-xs text-muted mt-1">Use ; between multiple majors, seasons or prerequisites, for example CS;DMET and Winter;Spring. Seasons are Winter, Spring, Summer Round 1 and Summer Round 2; plain Summer means both rounds.</p>
               </label>
               <button onClick={downloadTemplate} className="text-sm font-semibold text-brand underline hover:text-ink">Download a template</button>
 

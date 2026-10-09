@@ -55,13 +55,16 @@ const importCourses = async (req, res) => {
       const facultyMajor = toList(r.facultyMajor);
 
       const requestedSeasons = toList(r.offeringSeason);
-      const offeringSeason = requestedSeasons
-        .map((value) =>
-          SEASONS.find(
-            (season) => season.toLowerCase() === value.toLowerCase()
-          )
-        )
-        .filter(Boolean);
+      // Plain "Summer" means both summer rounds, so files written before the rounds existed
+      // still import. Anything else that is not a season is named in the error.
+      const unknownSeasons = [];
+      const offeringSeason = [...new Set(requestedSeasons.flatMap((value) => {
+        const match = SEASONS.find((season) => season.toLowerCase() === value.toLowerCase());
+        if (match) return [match];
+        if (value.toLowerCase() === 'summer') return SEASONS.filter((season) => season.startsWith('Summer'));
+        unknownSeasons.push(value);
+        return [];
+      }))];
 
       const prereqCodes = toList(r.prerequisites);
 
@@ -97,8 +100,8 @@ const importCourses = async (req, res) => {
 
       if (!requestedSeasons.length) {
         errs.push('At least one offering season is required');
-      } else if (offeringSeason.length !== requestedSeasons.length) {
-        errs.push('Offering seasons must be Winter, Spring, Summer Round 1 or Summer Round 2');
+      } else if (unknownSeasons.length) {
+        errs.push(`${unknownSeasons.map((value) => `"${value}"`).join(' and ')} ${unknownSeasons.length === 1 ? 'is not an offering season' : 'are not offering seasons'}. Use ${SEASONS.join(', ')}, or Summer for both rounds`);
       }
 
       prereqCodes.forEach((p) => {
