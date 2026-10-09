@@ -1,0 +1,13 @@
+# Ignore environment files in all folders
+.env
+.env.*
+
+# Allow a template containing no secrets
+!.env.example
+
+# Ignore installed Node.js dependencies
+node_modules/
+
+# Local-only fictional demo data, runner, and dependent tests
+/server/demo/
+/server/tests/demo.test.js

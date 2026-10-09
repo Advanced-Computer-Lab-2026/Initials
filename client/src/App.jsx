@@ -24,6 +24,11 @@ import { useAuth } from './context/AuthContext'
 import AdvisorManagement from './components/AdvisorManagement'
 import AssignedAdvisor from './components/AssignedAdvisor'
 import { studentScheduleRoutes, coordinatorScheduleRoutes } from './features/schedule/routes.jsx'
+import AcademicRecordsHome from './features/academic/AcademicRecordsHome'
+import CourseProgressPage from './features/academic/CourseProgressPage'
+import YearlyTranscriptPage from './features/academic/YearlyTranscriptPage'
+import Wallet from './pages/Wallet'
+import SchedulingPreferences from './pages/SchedulingPreferences'
 
 function AccountRedirect({ page }) {
   const { user } = useAuth()
@@ -62,7 +67,16 @@ function App() {
       <Route element={<Layout />}><Route path="/advisors" element={<AdvisorManagement />} />{coordinatorScheduleRoutes}</Route>
     </Route>
     <Route element={<ProtectedRoute roles={['student']} />}>
-      <Route element={<Layout />}><Route path="/my-advisor" element={<MyAdvisorHome />} />{studentScheduleRoutes}</Route>
+      <Route element={<Layout />}>
+        <Route path="/my-advisor" element={<MyAdvisorHome />} />
+        <Route path="/academic-records" element={<AcademicRecordsHome />} />
+        <Route path="/course-progress" element={<CourseProgressPage backHref="/academic-records" />} />
+        <Route path="/academic-history" element={<Navigate to="/course-progress" replace />} />
+        <Route path="/transcript" element={<YearlyTranscriptPage backHref="/academic-records" />} />
+        <Route path="/wallet" element={<Wallet />} />
+        <Route path="/scheduling-preferences" element={<SchedulingPreferences />} />
+        {studentScheduleRoutes}
+      </Route>
     </Route>
     <Route element={<ProtectedRoute roles={['coordinator', 'administrator']} />}>
       <Route element={<Layout />}>

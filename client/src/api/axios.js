@@ -2,11 +2,11 @@ import axios from 'axios';
 
 export const TOKEN_KEY = 'token';
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
+export const API_BASE_URL = import.meta.env?.VITE_API_URL || '/api';
 
 // For the fetch-based feature pages, which do not go through the axios instance.
 export function authHeader() {
-  const token = localStorage.getItem(TOKEN_KEY);
+  const token = typeof localStorage === 'undefined' ? null : localStorage.getItem(TOKEN_KEY);
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 

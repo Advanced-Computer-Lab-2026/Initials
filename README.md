@@ -22,6 +22,8 @@ npm run dev                 # vite
 Scripts — server: `start`, `dev`, `seed`. Client: `dev`, `build`, `lint` (oxlint), `preview`.
 Run `npm test` in `server/` for account access, activation/deactivation, and instructor serialization checks. These tests use mocked database queries and do not change MongoDB records.
 
+Student portal routes also include `/academic-records`, `/course-progress`, `/transcript`, `/wallet`, and `/scheduling-preferences`. Academic records and preferences are available to Advising students; wallet access is available to authenticated students. These APIs use the existing JWT authentication. Academic history is stored through `CourseResult`, `Registration`, and `Curriculum` models, and transcript PDFs require `pdfkit`.
+
 **Dev note:** the client calls `import.meta.env.VITE_API_URL || '/api'` (`API_BASE_URL` in `client/src/api/axios.js`) and `vite.config.js` proxies `/api` to `http://localhost:5000`. If you set `VITE_API_URL`, include the `/api` suffix (e.g. `http://localhost:5000/api`).
 
 ## Environment variables (`server/.env`, template in `server/.env.example`)

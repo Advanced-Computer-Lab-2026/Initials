@@ -1,0 +1,126 @@
+.wallet-page {
+  --text-h: #051f20;
+  --text: #426854;
+  --accent-border: #9ec898;
+  --accent-bg: #f1f8f0;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.wallet-page h1,
+.wallet-page h2 {
+  color: var(--text-h, #08060d);
+}
+
+.wallet-balance-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 24px;
+  margin: 16px 0 24px;
+  border: 1px solid var(--accent-border, #c9a0ff);
+  border-radius: 12px;
+  background: var(--accent-bg, rgba(170, 59, 255, 0.1));
+}
+
+.wallet-balance-label {
+  font-size: 0.9rem;
+  color: var(--text, #6b6375);
+}
+
+.wallet-balance-value {
+  font-size: 2.5rem;
+  font-weight: 600;
+  color: var(--text-h, #08060d);
+}
+
+.wallet-status {
+  padding: 16px 0;
+}
+
+.wallet-error {
+  color: #d93025;
+  font-weight: 500;
+}
+
+.wallet-table-wrap {
+  overflow-x: auto;
+}
+
+.wallet-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.wallet-table th,
+.wallet-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border, #e5e4e7);
+  text-align: left;
+}
+
+.wallet-table th {
+  color: var(--text-h, #08060d);
+  font-weight: 600;
+}
+
+.wallet-num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.wallet-credit {
+  color: #1e8e3e;
+  font-weight: 500;
+}
+
+.wallet-debit {
+  color: #d93025;
+  font-weight: 500;
+}
+
+/* Phone: turn each table row into a small card. */
+@media (max-width: 640px) {
+  .wallet-table thead {
+    position: absolute;
+    left: -9999px;
+  }
+
+  .wallet-table,
+  .wallet-table tbody,
+  .wallet-table tr,
+  .wallet-table td {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .wallet-table tr {
+    margin-bottom: 12px;
+    border: 1px solid var(--border, #e5e4e7);
+    border-radius: 8px;
+    padding: 4px 0;
+  }
+
+  .wallet-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: none;
+    text-align: right;
+  }
+
+  .wallet-table td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--text-h, #08060d);
+    text-align: left;
+  }
+
+  .wallet-balance-value {
+    font-size: 2rem;
+  }
+}

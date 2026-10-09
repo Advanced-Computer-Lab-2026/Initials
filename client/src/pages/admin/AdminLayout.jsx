@@ -35,6 +35,11 @@ export default function AdminLayout() {
     ...(user.role === 'student' ? [
       { name: 'My schedule', path: '/student/schedule', icon: 'terms' },
       { name: 'Registered courses', path: '/student/courses', icon: 'catalog' },
+      { name: 'Wallet', path: '/wallet', icon: 'profile' },
+      ...(user.studentType === 'Advising' ? [
+        { name: 'Academic records', path: '/academic-records', icon: 'catalog' },
+        { name: 'Scheduling preferences', path: '/scheduling-preferences', icon: 'dashboard' },
+      ] : []),
       // Whole-schedule swaps are for normal students only (req 34).
       ...(user.studentType === 'Advising' ? [] : [{ name: 'Swap groups', path: '/student/swap-groups', icon: 'students' }]),
       // Only advising students have an advisor (req 15).

@@ -23,6 +23,8 @@ const studentSchema = new mongoose.Schema({
   faculty: { type: String, default: 'MET', trim: true },
   // GUC scale: 0.7 is the best grade and 5.0 the worst.
   gpa: { type: Number, min: 0.7, max: 5 },
+  completedHours: { type: Number, min: 0, default: 0 },
+  curriculum: { type: mongoose.Schema.Types.ObjectId, ref: 'Curriculum', default: null },
   academicStanding: {
     type: String,
     enum: ACADEMIC_STANDINGS,

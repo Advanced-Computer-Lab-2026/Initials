@@ -12,6 +12,16 @@ const courseRoutes = require('../routes/courseRoutes')
 const offeringRoutes = require('../routes/offeringRoutes')
 const userRoutes = require('../routes/userRoutes')
 const instructorRoutes = require('../routes/instructorRoutes')
+const { createAcademicRouter } = require('../routes/academicRoutes')
+const academicModels = {
+  Student: require('../models/Student'),
+  User: require('../models/User'),
+  Course: require('../models/Course'),
+  Term: require('../models/Term'),
+  CourseResult: require('../models/CourseResult'),
+  Registration: require('../models/Registration'),
+  Curriculum: require('../models/Curriculum'),
+}
 
 const app = express()
 
@@ -28,6 +38,13 @@ app.use('/api/schedule-lookups', require('../routes/scheduleLookupRoutes'))
 app.use('/api/lecture-groups', require('../routes/lectureGroupRoutes'))
 app.use('/api/schedule-templates', require('../routes/scheduleTemplateRoutes'))
 app.use('/api/advisors', require('../routes/advisorRoutes'))
+app.use('/api/wallet', require('../routes/walletRoutes'))
+app.use('/api/preferences', require('../routes/preferenceRoutes'))
+app.use('/api/academic', createAcademicRouter({
+  models: academicModels,
+  authenticate: protect,
+  getApprovedMandatoryCourseIds: async () => [],
+}))
 const adminOnly = [protect, authorizeRoles('administrator')]
 app.use('/api/users', adminOnly, userRoutes)
 app.use('/api/instructors', adminOnly, instructorRoutes)
