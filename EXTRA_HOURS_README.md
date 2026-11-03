@@ -11,11 +11,12 @@ Read this before you edit any extra-hours file. It lists every constant, attribu
 | Part | Status |
 |---|---|
 | Foundation: config, model, rules service, empty route (commit `e01d15b`) | ✅ Done and pushed |
-| Req 83: advisor creates an extra-hours request (`POST /api/extra-hours`) | ⏸ On hold, see [section 8](#8-open-questions-must-be-answered-before-req-83) |
-| Reqs 84, 85, 86, 87, 88, 90, 96, 97 | ⏳ Not started |
+| Req 83: advisor creates an extra-hours request (`POST /api/extra-hours`) | ⏸ On hold, see [section 9](#9-open-questions-must-be-answered-before-req-83) |
+| Req 85: coordinator searches requests by student ID (`GET /api/extra-hours/search`) | ✅ Backend done, see [section 7](#7-api-endpoints). No frontend yet |
+| Reqs 84, 86, 87, 88, 90, 96, 97 | ⏳ Not started |
 | Frontend | ⏳ Not started (no extra-hours page exists yet) |
 
-There are **no user-facing endpoints yet**. `/api/extra-hours` is mounted, but the router is empty, so every request to it returns 404.
+Because req 83 is on hold, there is no API to create requests yet, so the database has no real extra-hours requests.
 
 ---
 
@@ -26,8 +27,9 @@ There are **no user-facing endpoints yet**. `/api/extra-hours` is mounted, but t
 | `server/config/extraHours.js` | Every fixed number of the feature (limits, prices, allowance table) |
 | `server/models/ExtraHoursRequest.js` | The Mongoose model for one extra-hours request |
 | `server/services/extraHoursRules.js` | Pure rule functions (no database calls) |
-| `server/controllers/extraHoursController.js` | Empty for now: `module.exports = {}` |
-| `server/routes/extraHoursRoutes.js` | Empty Express router |
+| `server/services/extraHoursService.js` | Database work (search by student ID) and the response shape |
+| `server/controllers/extraHoursController.js` | Thin handlers: `searchByStudentId` |
+| `server/routes/extraHoursRoutes.js` | Routes with auth and role checks |
 | `server/src/app.js` | Mounts the router: `app.use('/api/extra-hours', extraHoursRoutes)` |
 
 No npm packages were added.
@@ -58,7 +60,7 @@ From the CMS requirements sheet. **Do not change them.**
 | `PRICE_REPEAT` | `1000` (EGP per hour) | Req 83 |
 | `PRICE_NEW` | `800` (EGP per hour) | Req 83 |
 | `PROBATION_GPA` | `3.7` | Req 59 |
-| `PROBATION_REDUCTION` | `0.25` | Req 59. **Defined but not used yet**, see [section 8](#8-open-questions-must-be-answered-before-req-83) |
+| `PROBATION_REDUCTION` | `0.25` | Req 59. **Defined but not used yet**, see [section 9](#9-open-questions-must-be-answered-before-req-83) |
 | `STANDARD_ALLOWANCE` | table below | Req 59 |
 
 `STANDARD_ALLOWANCE` is a frozen array of rows `{ fromSemester, toSemester, hours }`:
@@ -219,7 +221,57 @@ Any code that counts a student's usable hours must use this function.
 
 ---
 
-## 7. Rules for anyone continuing this code
+## 7. API endpoints
+
+All routes are mounted at `/api/extra-hours` and need `Authorization: Bearer <token>` from `POST /api/auth/login`.
+
+### `GET /api/extra-hours/search?studentId=64-12345` (req 85)
+
+Coordinator searches every extra-hours request of one student by their student ID.
+
+- **Who:** `coordinator` only (`protect` + `authorizeRoles('coordinator')`).
+- **Input:** `studentId` query parameter. Spaces around it are trimmed. It must match `^\d{2}-\d{4,5}$`, the same format as `Student.studentId`. It is an **exact match**, not a partial search.
+- **Order:** newest request first.
+- **Service:** `searchRequestsByStudentId(studentId)` in `extraHoursService.js`.
+
+| Case | Status | Body |
+|---|---|---|
+| Found (with or without requests) | 200 | `{ student, requests }` |
+| `studentId` missing, empty or sent twice | 400 | `{ "message": "Enter a student ID, for example 64-12345." }` |
+| Wrong format | 400 | `{ "message": "Student ID must look like 64-12345." }` |
+| No student with that ID | 404 | `{ "message": "No student found with this ID." }` |
+| No or invalid token | 401 | `{ "message": "Not authorized, ..." }` |
+| Role is not coordinator | 403 | `{ "message": "Access denied for this role" }` |
+
+Response shape (200):
+
+```json
+{
+  "student": { "id": "...", "studentId": "64-12345", "fullName": "...", "email": "...@student.guc.edu.eg", "studentType": "Advising", "currentSemester": 5 },
+  "requests": [
+    {
+      "id": "...",
+      "advisor": { "id": "...", "fullName": "...", "email": "...@guc.edu.eg" },
+      "term": null,
+      "courses": [{ "course": { "id": "..." }, "creditHours": 3, "isRepeat": true, "pricePerHour": 1000, "subtotal": 3000 }],
+      "totalHours": 3, "totalCost": 3000,
+      "eligibility": { "...": "snapshot, see section 5" },
+      "decision": "Pending", "decisionNote": null, "decidedBy": null, "decidedAt": null, "withdrawnAt": null,
+      "settlementOption": null, "settlementStatus": "NotApplicable", "settledAt": null,
+      "createdAt": "...", "updatedAt": "..."
+    }
+  ]
+}
+```
+
+Notes:
+
+- Users (`advisor`, `decidedBy`) are populated with `fullName` and `email` only, so passwords and reset codes can never be returned.
+- `course` gets `courseCode` and `name`, and `term` gets `academicYear` and `season`, **only when the `Course` and `Term` models are loaded**. They are not on this branch yet, so for now only `{ id }` is returned. This switches on by itself once those models are merged in.
+
+---
+
+## 8. Rules for anyone continuing this code
 
 1. **Branch:** work only on `feature/extra-hours-requests`. Never commit to `main`. Never use `git push --force`, `git reset --hard` or rebase.
 2. **Push:** only push when the owner asks, and only to `origin feature/extra-hours-requests`.
@@ -229,13 +281,13 @@ Any code that counts a student's usable hours must use this function.
 6. **Rule logic goes in `services/`.** Controllers stay thin: read input, call a service, send the response.
 7. **Response format** (same as the rest of the project): success returns plain JSON; errors return `{ message }` with the correct status code.
 8. **Auth:** use `protect` from `server/middleware/authMiddleware.js`. It sets `req.user` (password excluded). Never return passwords, hashes, OTPs or tokens.
-9. **Do not invent rules.** If the documents do not say something, ask the owner (see section 8).
+9. **Do not invent rules.** If the documents do not say something, ask the owner (see section 9).
 10. **No new npm packages** without asking the owner first.
 11. **Frontend colours** come only from CSS variables in `client/src/styles/theme.css`, never raw hex.
 
 ---
 
-## 8. Open questions (must be answered before req 83)
+## 9. Open questions (must be answered before req 83)
 
 These are **not specified by the course documents**. Ask the owner; do not guess.
 
@@ -259,7 +311,7 @@ On `main`, advisors have `role: 'advisor'`. On `origin/sprint1-final`, there is 
 
 ---
 
-## 9. How to check the rule functions
+## 10. How to check the rule functions
 
 There is no test framework in the project. From the `server` folder, run:
 
