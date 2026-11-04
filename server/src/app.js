@@ -31,6 +31,9 @@ app.get('/api/health', (_req, res) => res.json({ status: 'ok' }))
 app.use('/api/auth', authRoutes)
 app.use('/api/notifications', notificationRoutes)
 app.use('/api/mandatory-removals', require('../routes/mandatoryRemovalRoutes'))
+// NEW: Exit exams (Reqs 108, 109, 115). Must stay above the /api/students routers:
+// NEW: studentRoutes blocks every /api/students/* request that isn't a coordinator or admin.
+app.use('/api', require('../routes/exitExamRoutes')) // NEW
 app.use('/api/advisor/students', advisorStudentRoutes)
 // Schedule routes share the /api/students prefix; unmatched paths fall through to studentRoutes.
 app.use('/api/students', require('../routes/studentScheduleRoutes'))
