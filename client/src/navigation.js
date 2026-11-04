@@ -77,6 +77,7 @@ export function navigationFor(user) {
         ...(advising ? [{ name: 'Academic records', path: '/academic-records', icon: 'records', description: 'Course progress and yearly transcripts.' }] : []),
         // Only advising students have a wallet and an advisor (req 15).
         ...(advising ? [{ name: 'Wallet', path: '/wallet', icon: 'wallet', description: 'Your balance and every refund or payment.' }] : []),
+        ...(advising ? [{ name: 'Extra-hours payments', path: '/payments', icon: 'wallet', description: 'Pay approved extra hours or defer to your next installment.' }] : []),
         ...(advising ? [{ name: 'My advisor', path: '/my-advisor', icon: 'advisor', description: 'Who advises you and how to reach them.' }] : []),
       ],
     })

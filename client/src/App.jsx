@@ -10,6 +10,7 @@ import AdvisorsPage from './pages/AdvisorsPage'
 import MyAdvisor from './pages/MyAdvisor'
 import MyCourses from './pages/MyCourses'
 import Wallet from './pages/Wallet'
+import ExtraHoursPayments from './pages/ExtraHoursPayments'
 import SchedulingPreferences from './pages/SchedulingPreferences'
 import ProtectedRoute from './components/ProtectedRoute'
 import AppShell from './components/AppShell'
@@ -91,6 +92,7 @@ function App() {
           <Route path="/academic-history" element={<Navigate to="/course-progress" replace />} />
           <Route path="/transcript" element={<YearlyTranscriptPage backTo="/academic-records" />} />
           <Route path="/wallet" element={<AdvisingStudentOnly><Wallet /></AdvisingStudentOnly>} />
+          <Route path="/payments" element={<AdvisingStudentOnly><ExtraHoursPayments /></AdvisingStudentOnly>} />
           <Route path="/scheduling-preferences" element={<SchedulingPreferences />} />
           {studentScheduleRoutes}
         </Route>

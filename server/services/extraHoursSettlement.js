@@ -1,0 +1,135 @@
+const mongoose = require('mongoose');
+const crypto = require('node:crypto');
+const Approval = require('../models/ExtraHoursApproval');
+const Charge = require('../models/ExtraHoursCharge');
+const Attempt = require('../models/PaymentAttempt');
+const Deferred = require('../models/DeferredCharge');
+const Installment = require('../models/UniversityInstallment');
+const Wallet = require('../models/Wallet');
+const Registration = require('../models/Registration');
+const gateway = require('./paymentGateway');
+const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
+
+async function owned(student, id, session) {
+  if (!mongoose.isObjectIdOrHexString(id)) fail(400, 'Invalid charge reference.');
+  const charge = await Charge.findOne({ _id: id, student }).session(session || null);
+  if (!charge) fail(404, 'Payment charge not found.');
+  return charge;
+}
+async function approved(charge, session) {
+  const approval = await Approval.findOne({ _id: charge.approval, student: charge.student, status: 'approved' }).session(session || null);
+  if (!approval || approval.amountMinor !== charge.amountMinor || approval.currency !== charge.currency) fail(409, 'The approved request has changed. Contact your coordinator.');
+  return approval;
+}
+async function transaction(work) {
+  return mongoose.connection.transaction(work);
+}
+async function list(student) {
+  // Upstream approvals are trusted server records; students cannot supply prices or approvals.
+  const approvals = await Approval.find({ student, status: 'approved' });
+  for (const approval of approvals) {
+    try {
+      await Charge.updateOne({ approval: approval._id }, { $setOnInsert: { student, amountMinor: approval.amountMinor, currency: approval.currency } }, { upsert: true, runValidators: true });
+    } catch (error) { if (error.code !== 11000) throw error; }
+  }
+  const charges = await Charge.find({ student }).populate({ path: 'approval', populate: [{ path: 'courses', select: 'courseCode name' }, { path: 'term', select: 'academicYear season' }] }).sort({ createdAt: -1 }).lean();
+  const wallet = await Wallet.findOne({ student }).select('balance').lean();
+  const installment = await Installment.findOne({ student, status: 'outstanding', dueAt: { $gt: new Date() } }).sort({ dueAt: 1 }).lean();
+  return { charges, walletBalance: wallet?.balance || 0, installment, gatewayAvailable: Boolean(gateway.configured()) };
+}
+async function settle(student, id, method, verified) {
+  return transaction(async session => {
+    const charge = await owned(student, id, session);
+    if (['paid', 'deferred'].includes(charge.status)) return charge;
+    const approval = await approved(charge, session);
+    if (method === 'gateway') {
+      if (charge.status !== 'pending' || String(charge.activeAttempt) !== String(verified?.attempt)) fail(409, 'This payment attempt is no longer active.');
+    } else if (charge.status !== 'unpaid') fail(409, 'A gateway payment is pending. Check or cancel it before choosing another method.');
+    const now = new Date();
+    const reference = method === 'gateway' ? verified.reference : crypto.randomUUID();
+    if (method === 'wallet') {
+      const amount = charge.amountMinor / 100;
+      const wallet = await Wallet.findOneAndUpdate({ student, balance: { $gte: amount } }, { $inc: { balance: -amount } }, { session, returnDocument: 'after' });
+      if (!wallet) fail(409, 'Your wallet balance is insufficient. Choose the gateway or defer the full amount.');
+      wallet.balance = Math.round(wallet.balance * 100) / 100;
+      wallet.transactions.push({ type: 'debit', amount, relatedRef: `Extra hours ${charge._id} / ${reference}`, balanceAfter: wallet.balance, createdAt: now });
+      await wallet.save({ session });
+    } else if (method === 'installment') {
+      const installment = await Installment.findOne({ student, status: 'outstanding', dueAt: { $gt: now } }).sort({ dueAt: 1 }).session(session);
+      if (!installment) fail(409, 'No upcoming university installment is available. Contact your coordinator.');
+      // Touch the installment so simultaneous installment settlement conflicts safely.
+      await Installment.updateOne({ _id: installment._id }, { $set: { updatedAt: now } }, { session });
+      await Deferred.create([{ charge: charge._id, installment: installment._id, amountMinor: charge.amountMinor, confirmedAt: now }], { session });
+    }
+    charge.status = method === 'installment' ? 'deferred' : 'paid';
+    charge.method = method;
+    charge.reference = reference;
+    charge.settledAt = now;
+    await charge.save({ session });
+    approval.activatedAt = now;
+    await approval.save({ session });
+    for (const course of approval.courses) {
+      await Registration.updateOne({ student, course, term: approval.term }, { $setOnInsert: { status: 'current' } }, { upsert: true, session });
+    }
+    if (method === 'gateway') await Attempt.updateOne({ _id: verified.attempt }, { $set: { status: 'paid' } }, { session });
+    return charge;
+  });
+}
+async function start(student, id) {
+  if (!gateway.configured()) fail(503, 'Sandbox payments are not configured. Use your wallet or defer payment.');
+  const { charge, attempt } = await transaction(async session => {
+    const charge = await owned(student, id, session);
+    await approved(charge, session);
+    if (['paid', 'deferred'].includes(charge.status)) fail(409, 'This charge has already been settled.');
+    if (charge.status === 'pending') return { charge, attempt: await Attempt.findById(charge.activeAttempt).session(session) };
+    const [attempt] = await Attempt.create([{ charge: charge._id }], { session });
+    charge.activeAttempt = attempt._id;
+    charge.status = 'pending';
+    await charge.save({ session });
+    return { charge, attempt };
+  });
+  // Retain a pending attempt after network errors. The same idempotency key recovers it.
+  if (!attempt) fail(409, 'Payment attempt is missing. Contact support.');
+  if (attempt.checkoutUrl) return { url: attempt.checkoutUrl };
+  const checkout = await gateway.createCheckout(charge, attempt);
+  if (checkout.livemode !== false) fail(502, 'Only sandbox checkout is supported.');
+  await Attempt.updateOne({ _id: attempt._id, status: 'pending' }, { $set: { sessionId: checkout.id, checkoutUrl: checkout.url } });
+  return { url: checkout.url };
+}
+function verifyCheckout(charge, attempt, checkout) {
+  if (checkout.livemode !== false || checkout.client_reference_id !== String(attempt._id) || checkout.amount_total !== charge.amountMinor || checkout.currency !== charge.currency.toLowerCase()) fail(409, 'Payment verification failed. Contact support.');
+}
+async function sync(student, id, cancel = false) {
+  const charge = await owned(student, id);
+  if (charge.status !== 'pending') return charge;
+  let attempt = await Attempt.findById(charge.activeAttempt);
+  if (!attempt.sessionId) { await start(student, id); attempt = await Attempt.findById(charge.activeAttempt); }
+  let checkout = await gateway.retrieve(attempt.sessionId);
+  verifyCheckout(charge, attempt, checkout);
+  if (cancel && checkout.status === 'open') {
+    try { checkout = await gateway.expire(attempt.sessionId); }
+    catch { checkout = await gateway.retrieve(attempt.sessionId); }
+  }
+  if (checkout.payment_status === 'paid') return settle(student, id, 'gateway', { attempt: attempt._id, reference: checkout.payment_intent || checkout.id });
+  if (checkout.status === 'expired') {
+    await transaction(async session => {
+      const current = await owned(student, id, session);
+      if (current.status !== 'pending' || String(current.activeAttempt) !== String(attempt._id)) return;
+      await Attempt.updateOne({ _id: attempt._id }, { $set: { status: cancel ? 'cancelled' : 'failed' } }, { session });
+      current.status = 'unpaid';
+      await current.save({ session });
+    });
+  }
+  return owned(student, id);
+}
+async function receipt(student, id) {
+  const charge = await owned(student, id);
+  if (!['paid', 'deferred'].includes(charge.status)) fail(409, 'A receipt is available only after payment or confirmed deferral.');
+  const deferred = await Deferred.findOne({ charge: charge._id }).populate('installment').lean();
+  return { title: charge.status === 'paid' ? 'Payment receipt' : 'Deferred-payment confirmation — NOT PAID', charge, deferred };
+}
+// The draft scheduler can consume these paid/deferred entitlements when enforcing hour limits.
+async function activeEntitlements(student, term) {
+  return Approval.find({ student, term, status: 'approved', activatedAt: { $ne: null } }).select('hours courses activatedAt').lean();
+}
+module.exports = { list, owned, settle, start, sync, receipt, verifyCheckout, activeEntitlements };

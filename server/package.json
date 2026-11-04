@@ -10,6 +10,7 @@
     "seed:academic-demo": "node seed/seedAcademicDemoData.js",
     "seed:courses": "node seed/seedCourses.js",
     "seed:wallets": "node seed/seedWallets.js",
+    "seed:payments": "node seed/seedExtraHoursPayments.js",
     "seed:teaching": "node seed/seedTeachingAccounts.js",
     "email:test": "node seed/sendTestEmail.js",
     "test": "node --test tests/*.test.js"

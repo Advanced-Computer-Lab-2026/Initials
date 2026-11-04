@@ -26,7 +26,9 @@ const academicModels = {
 const app = express()
 
 app.use(cors())
+app.post('/api/payments/gateway/webhook', express.raw({ type: 'application/json' }), require('../routes/extraHoursPayments').webhook)
 app.use(express.json())
+app.use('/api/extra-hours/payments', require('../routes/extraHoursPayments').router)
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }))
 app.use('/api/auth', authRoutes)
 app.use('/api/notifications', notificationRoutes)

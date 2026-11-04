@@ -1,0 +1,118 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const jwt = require('jsonwebtoken');
+const gateway = require('../services/paymentGateway');
+const service = require('../services/extraHoursSettlement');
+const User = require('../models/User');
+const Approval = require('../models/ExtraHoursApproval');
+const app = require('../src/app');
+const mongoose = require('mongoose');
+const Charge = require('../models/ExtraHoursCharge');
+const Wallet = require('../models/Wallet');
+const Installment = require('../models/UniversityInstallment');
+const Deferred = require('../models/DeferredCharge');
+const Registration = require('../models/Registration');
+
+test('wallet and deferral settlement preserve ownership, amounts and single activation', async t => {
+  const student = '670000000000000000000003';
+  const id = '670000000000000000000004';
+  let deducted = 0; let registered = 0; let deferred = 0;
+  let balance = 200;
+  let charge;
+  let approval;
+  const reset = () => {
+    charge = { _id: id, student, approval: 'approval', amountMinor: 12550, currency: 'EGP', status: 'unpaid', save: async () => {} };
+    approval = { amountMinor: 12550, currency: 'EGP', term: 'term', courses: ['course'], save: async () => {} };
+  };
+  reset();
+  t.mock.method(mongoose.connection, 'transaction', async fn => fn({}));
+  t.mock.method(Charge, 'findOne', filter => ({ session: async () => filter.student === student ? charge : null }));
+  t.mock.method(Approval, 'findOne', () => ({ session: async () => approval }));
+  t.mock.method(Wallet, 'findOneAndUpdate', async (filter, update) => {
+    assert.equal(filter.student, student);
+    assert.equal(filter.balance.$gte, 125.5);
+    if (balance < 125.5) return null;
+    deducted += 1;
+    balance += update.$inc.balance;
+    return { balance, transactions: [], save: async function () {
+      assert.equal(this.transactions[0].amount, 125.5);
+      assert.equal(this.transactions[0].balanceAfter, 74.5);
+    } };
+  });
+  t.mock.method(Registration, 'updateOne', async filter => { assert.equal(filter.student, student); registered += 1; });
+  t.mock.method(Installment, 'findOne', () => ({ sort: () => ({ session: async () => ({ _id: 'installment' }) }) }));
+  t.mock.method(Installment, 'updateOne', async () => {});
+  t.mock.method(Deferred, 'create', async rows => { assert.equal(rows[0].amountMinor, 12550); assert.equal(rows[0].installment, 'installment'); deferred += 1; });
+  await assert.rejects(service.settle('another-student', id, 'wallet'), /not found/);
+  balance = 1;
+  await assert.rejects(service.settle(student, id, 'wallet'), /insufficient/);
+  assert.equal(approval.activatedAt, undefined);
+  assert.equal(deducted, 0);
+  balance = 200;
+  await service.settle(student, id, 'wallet');
+  await service.settle(student, id, 'wallet');
+  assert.equal(balance, 74.5);
+  assert.equal(deducted, 1);
+  assert.equal(registered, 1);
+  assert.equal(charge.status, 'paid');
+  assert.ok(approval.activatedAt);
+  reset();
+  await service.settle(student, id, 'installment');
+  await service.settle(student, id, 'installment');
+  assert.equal(deferred, 1);
+  assert.equal(deducted, 1);
+  assert.equal(charge.status, 'deferred');
+  reset(); charge.status = 'pending';
+  await assert.rejects(service.settle(student, id, 'wallet'), /pending/);
+  await assert.rejects(service.settle(student, id, 'installment'), /pending/);
+});
+
+test('gateway signatures reject tampering, stale events and absent signatures', () => {
+  const now = Date.now();
+  const timestamp = Math.floor(now / 1000);
+  const raw = Buffer.from(JSON.stringify({ livemode: false, type: 'checkout.session.completed' }));
+  const secret = 'test-webhook-secret';
+  const sig = crypto.createHmac('sha256', secret).update(`${timestamp}.`).update(raw).digest('hex');
+  assert.equal(gateway.verifyWebhook(raw, `t=${timestamp},v1=${sig}`, secret, now).livemode, false);
+  assert.throws(() => gateway.verifyWebhook(Buffer.from('{}'), `t=${timestamp},v1=${sig}`, secret, now));
+  assert.throws(() => gateway.verifyWebhook(raw, `t=${timestamp},v1=${sig}`, secret, now + 600000));
+  assert.throws(() => gateway.verifyWebhook(raw, '', secret, now));
+});
+test('checkout verification rejects wrong amount, currency, attempt and live payments', () => {
+  const charge = { amountMinor: 12000, currency: 'EGP' };
+  const attempt = { _id: 'attempt-1' };
+  const checkout = { amount_total: 12000, currency: 'egp', client_reference_id: 'attempt-1', livemode: false };
+  service.verifyCheckout(charge, attempt, checkout);
+  for (const change of [{ amount_total: 1 }, { currency: 'usd' }, { client_reference_id: 'other' }, { livemode: true }]) {
+    assert.throws(() => service.verifyCheckout(charge, attempt, { ...checkout, ...change }));
+  }
+});
+test('approval amounts must be positive integer minor units', async () => {
+  const approval = new Approval({ student: '670000000000000000000003', term: '670000000000000000000004', approvedBy: '670000000000000000000005', approvedAt: new Date(), hours: 3, courses: ['670000000000000000000006'], amountMinor: 10.5 });
+  await assert.rejects(approval.validate());
+  approval.amountMinor = 100;
+  await approval.validate();
+});
+test('payment routes enforce role and identity and ignore client prices', async t => {
+  const oldSecret = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = 'payment-tests';
+  let role = 'student'; let studentType = 'Advising';
+  const id = '670000000000000000000003';
+  t.mock.method(User, 'findById', () => ({ select: async () => ({ _id: id, role, studentType, isActive: true }) }));
+  t.mock.method(service, 'settle', async (...args) => {
+    assert.deepEqual(args, [id, '670000000000000000000004', 'wallet']);
+    return { status: 'paid' };
+  });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  t.after(() => { server.closeAllConnections(); server.close(); if (oldSecret === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = oldSecret; });
+  const url = `http://127.0.0.1:${server.address().port}/api/extra-hours/payments/670000000000000000000004/wallet`;
+  const headers = { Authorization: `Bearer ${jwt.sign({ id }, process.env.JWT_SECRET)}`, 'Content-Type': 'application/json' };
+  assert.equal((await fetch(url, { method: 'POST' })).status, 401);
+  assert.equal((await fetch(url, { method: 'POST', headers, body: JSON.stringify({ amountMinor: 1, student: 'other' }) })).status, 200);
+  studentType = 'Normal';
+  assert.equal((await fetch(url, { method: 'POST', headers })).status, 403);
+  role = 'administrator'; studentType = 'Advising';
+  assert.equal((await fetch(url, { method: 'POST', headers })).status, 403);
+});
