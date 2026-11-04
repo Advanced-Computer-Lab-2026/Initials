@@ -4,14 +4,29 @@ const { CASE_TYPES } = require('../models/MandatoryRemovalRequest');
 const Student = require('../models/Student');
 const Course = require('../models/Course');
 
-//Advisor creates a removal request.
+// The advisor can identify the student by student ID ("61-1004") or MongoDB _id.
+function findStudent(value) {
+const key = typeof value === 'string' ? value.trim() : '';
+if (!key) return null;
+return mongoose.isValidObjectId(key)
+    ? Student.findById(key)
+    : Student.findOne({ studentId: key });
+}
+
+// The course can be given by course code ("CSEN 301") or MongoDB _id.
+function findCourse(value) {
+const key = typeof value === 'string' ? value.trim() : '';
+if (!key) return null;
+return mongoose.isValidObjectId(key)
+    ? Course.findById(key)
+    : Course.findOne({ courseCode: key });
+}
+
+// Req 64: Advisor creates a removal request.
 exports.createRemovalRequest = async (req, res) => {
 try {
     const { studentId, courseId, caseType, reason } = req.body || {};
 
-    if (!mongoose.isValidObjectId(studentId) || !mongoose.isValidObjectId(courseId)) {
-    return res.status(400).json({ message: 'Choose a valid student and course' });
-    }
     if (!CASE_TYPES.includes(caseType)) {
     return res.status(400).json({ message: 'Choose a valid removal case' });
     }
@@ -19,13 +34,13 @@ try {
     return res.status(400).json({ message: 'Enter a reason for the removal' });
     }
 
-    const student = await Student.findById(studentId);
+    const student = await findStudent(studentId);
     if (!student) return res.status(404).json({ message: 'Student not found' });
     if (student.studentType !== 'Advising') {
     return res.status(400).json({ message: 'Only advising students can have mandatory courses removed' });
     }
 
-    const course = await Course.findById(courseId);
+    const course = await findCourse(courseId);
     if (!course) return res.status(404).json({ message: 'Course not found' });
 
     const pending = await MandatoryRemovalRequest.exists({
@@ -53,6 +68,7 @@ try {
 };
 
 // Reqs 65, 66, 67: Coordinator lists, searches and filters requests.
+// Query: ?q=<student ID, course code, advisor name or GUC email>&advisor=<id>&status=&from=&to=
 exports.listRemovalRequests = async (req, res) => {
 try {
     const { q = '', advisor, status, from, to } = req.query;
