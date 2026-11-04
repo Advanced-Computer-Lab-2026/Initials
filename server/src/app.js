@@ -31,6 +31,7 @@ app.get('/api/health', (_req, res) => res.json({ status: 'ok' }))
 app.use('/api/auth', authRoutes)
 app.use('/api/notifications', notificationRoutes)
 app.use('/api/advisor/students', advisorStudentRoutes)
+app.use('/api/advising-info', require('../routes/advisingInfoRoutes'))
 // Schedule routes share the /api/students prefix; unmatched paths fall through to studentRoutes.
 app.use('/api/students', require('../routes/studentScheduleRoutes'))
 app.use('/api/students', studentRoutes)
