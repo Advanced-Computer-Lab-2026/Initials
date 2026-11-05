@@ -1,0 +1,12 @@
+const router = require('express').Router();
+const { protect, authorizeRoles } = require('../middleware/authMiddleware');
+const { listAdvisors, findAdvisorByEmail, addAdvisor, removeAdvisor, assignAdvisor, getAssignedAdvisor } = require('../controllers/advisorController');
+router.use(protect);
+router.get('/me', authorizeRoles('student'), getAssignedAdvisor);
+router.use(authorizeRoles('coordinator'));
+router.get('/', listAdvisors);
+router.get('/search', findAdvisorByEmail);
+router.post('/', addAdvisor);
+router.patch('/remove', removeAdvisor);
+router.post('/assign', assignAdvisor);
+module.exports = router;

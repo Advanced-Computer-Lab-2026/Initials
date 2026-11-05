@@ -4,13 +4,17 @@ async function getJson(path) {
   const res = await fetch(`${API_BASE_URL}${path}`, { headers: authHeader() })
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new Error(body.message || `Request failed (${res.status})`)
+    throw new Error(body.message || "Check your connection and try again.")
   }
   return res.json()
 }
 
 export function fetchStudentWorkflowStatuses() {
   return getJson('/students/workflow-status')
+}
+
+export function fetchStudentFilterOptions() {
+  return getJson('/students/filter-options')
 }
 
 export function fetchStudentDetails(id) {

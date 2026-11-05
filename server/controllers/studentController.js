@@ -1,7 +1,25 @@
 const mongoose = require('mongoose');
 const Student = require('../models/Student');
 const WorkflowAction = require('../models/WorkflowAction');
-const { getWorkflowState } = require('../services/workflowStatus');
+const { getWorkflowState, getStatuses, getBlockingSteps } = require('../services/workflowStatus');
+const { STUDENT_TYPES, MAJORS, ACADEMIC_STANDINGS } = require('../utils/enums');
+const User = require('../models/User');
+
+async function getFilterOptions(_req, res, next) {
+  try {
+    const advisors = await User.find({ role: 'ta', inAdvisingSystem: true }).select('fullName').sort({ fullName: 1 }).lean();
+    res.json({
+      type: STUDENT_TYPES,
+      advisor: ['No advisor', ...advisors.map((advisor) => advisor.fullName)],
+      major: [...new Set([...MAJORS, ...require('../../shared/academicOptions.json').majors])],
+      semester: Array.from({ length: 10 }, (_, index) => String(index + 1)),
+      standing: [...ACADEMIC_STANDINGS, 'Not set'],
+      status: ['No schedule yet', ...new Set(STUDENT_TYPES.flatMap(getStatuses))],
+      blocking: getBlockingSteps(),
+      account: ['active', 'inactive'],
+    });
+  } catch (error) { next(error); }
+}
 const { getLatestActions } = require('../services/studentWorkflow');
 
 const ADVISOR_FIELDS = 'fullName email';
@@ -105,4 +123,4 @@ async function getStudentDetails(req, res) {
   }
 }
 
-module.exports = { listStudentWorkflowStatuses, searchStudents, getStudentDetails };
+module.exports = { listStudentWorkflowStatuses, searchStudents, getStudentDetails, getFilterOptions };

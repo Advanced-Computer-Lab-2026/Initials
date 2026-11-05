@@ -1,25 +1,86 @@
-/* Palette: raw colours. Components should use the semantic variables below. */
+/* Design tokens. Components use these variables only, never raw colours.
+   Dark is the default; the top bar switch sets data-theme="light" on <html>. */
 :root {
-  --green-950: #051F20;
-  --green-900: #0B2B26;
-  --green-800: #163832;
-  --green-700: #235347;
-  --green-300: #8EB69B;
-  --green-100: #DAF1DE;
+  color-scheme: dark;
 
-  /* Semantic variables */
-  --bg-page: var(--green-950);
-  --bg-surface: var(--green-900);
-  --bg-input: var(--green-800);
-  --border: var(--green-700);
-  --text: var(--green-100);
-  --text-muted: var(--green-300);
-  --accent: var(--green-300);
-  --accent-text: var(--green-950);
-  --danger: #E57373;
+  --bg-page: #051f20;
+  --bg-surface: #0b2b26;
+  --bg-raised: #10352f;
+  --bg-input: #163832;
+  --border: #235347;
+  --border-subtle: #1a4239;
+
+  --text: #daf1de;
+  --text-muted: #8eb69b;
+
+  --accent: #8eb69b;
+  --accent-hover: #a9cbb4;
+  --accent-soft: rgb(142 182 155 / 14%);
+  --on-accent: #051f20;
+
+  --danger: #e57373;
+  --danger-soft: rgb(229 115 115 / 13%);
+  --on-danger: #2a0b0b;
+  --success: #86d6a4;
+  --success-soft: rgb(134 214 164 / 13%);
+  --warning: #e2c275;
+  --warning-soft: rgb(226 194 117 / 13%);
+
+  --focus: #daf1de;
+  --overlay: rgb(2 12 12 / 68%);
+  --shadow-pop: 0 14px 34px rgb(0 0 0 / 38%);
+
+  /* Weekly schedule session types: told apart by shade, and always labelled in text too. */
+  --lecture: #daf1de;
+  --lecture-soft: #2b6253;
+  --tutorial: #b4dcc0;
+  --tutorial-soft: #1a4a3f;
+  --lab: #8eb69b;
+  --lab-soft: #0f332d;
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --sidebar-width: 256px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
-body {
-  background-color: var(--bg-page);
-  color: var(--text);
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-page: #f2f7f2;
+  --bg-surface: #ffffff;
+  --bg-raised: #e9f2ea;
+  --bg-input: #ffffff;
+  --border: #c3d8c7;
+  --border-subtle: #dce9de;
+
+  --text: #051f20;
+  --text-muted: #40665a;
+
+  --accent: #235347;
+  --accent-hover: #163832;
+  --accent-soft: rgb(35 83 71 / 9%);
+  --on-accent: #ffffff;
+
+  --danger: #b3261e;
+  --danger-soft: #fdecea;
+  --on-danger: #ffffff;
+  --success: #1e6b41;
+  --success-soft: #e6f4ea;
+  --warning: #855c00;
+  --warning-soft: #fbf1d9;
+
+  --focus: #235347;
+  --overlay: rgb(5 31 32 / 45%);
+  --shadow-pop: 0 14px 34px rgb(5 31 32 / 16%);
+
+  --lecture: #0b2b26;
+  --lecture-soft: #bfddc6;
+  --tutorial: #235347;
+  --tutorial-soft: #ddefe0;
+  --lab: #3f6b55;
+  --lab-soft: #f1f8f1;
 }

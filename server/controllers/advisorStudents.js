@@ -1,6 +1,7 @@
 const Student = require('../models/Student')
 const User = require('../models/User')
-const { getWorkflowState } = require('../services/workflowStatus')
+const { getWorkflowState, getStatuses } = require('../services/workflowStatus')
+const { ADVISING_REASONS, PENDING_REQUEST_TYPES } = require('../utils/enums')
 const { getLatestActions } = require('../services/studentWorkflow')
 
 const ADVISING = { studentType: 'Advising' }
@@ -24,7 +25,8 @@ function toAdvisingStudent(student, latest) {
     blockingStep: blockingStep || '',
     workflowUpdatedAt: latest?.completedAt ?? student.updatedAt,
     advisingReason: student.advisingReason || '',
-    scheduleStatus: student.scheduleStatus || '',
+    // The schedule status is the workflow status: it is derived from the latest action, never stored.
+    scheduleStatus: status,
     pendingRequestType: student.pendingRequestType || '',
   }
 }
@@ -40,37 +42,40 @@ async function listAdvisingStudents(req, res, next) {
     if (advisor) {
       const advisorUser = advisor === 'me'
         ? req.user
-        : await User.findOne({ email: String(advisor).toLowerCase(), role: 'advisor' }).select('_id').lean()
+        : await User.findOne({ email: String(advisor).toLowerCase(), role: 'ta' }).select('_id').lean()
       // An unknown advisor matches no students.
       query.advisor = advisorUser ? advisorUser._id : { $in: [] }
     }
     if (major) query.major = major
     if (advisingReason) query.advisingReason = advisingReason
-    if (scheduleStatus) query.scheduleStatus = scheduleStatus
     if (pendingRequestType) query.pendingRequestType = pendingRequestType
 
-    const [students, majors, advisingReasons, scheduleStatuses, pendingRequestTypes, advisorIds] = await Promise.all([
+    const [matching, majors, advisingReasons, pendingRequestTypes, advisorIds] = await Promise.all([
       Student.find(query).populate('advisor', ADVISOR_FIELDS).sort({ fullName: 1, studentId: 1 }).lean(),
       Student.distinct('major', ADVISING),
       Student.distinct('advisingReason', ADVISING),
-      Student.distinct('scheduleStatus', ADVISING),
       Student.distinct('pendingRequestType', ADVISING),
       Student.distinct('advisor', { ...ADVISING, advisor: { $ne: null } }),
     ])
     const [latestByStudent, advisors] = await Promise.all([
-      getLatestActions(students.map((student) => student._id)),
+      getLatestActions(matching.map((student) => student._id)),
       User.find({ _id: { $in: advisorIds } }).select(ADVISOR_FIELDS).sort({ fullName: 1, email: 1 }).lean(),
     ])
 
-    const clean = (values) => values.filter((value) => typeof value === 'string' && value.trim()).sort()
+    const clean = (values) => [...new Set(values.filter((value) => typeof value === 'string' && value.trim()))].sort()
+    // The schedule status is derived, so it is filtered here instead of in the database query.
+    const students = matching
+      .map((student) => toAdvisingStudent(student, latestByStudent.get(String(student._id))))
+      .filter((student) => !scheduleStatus || student.scheduleStatus === scheduleStatus)
+    // Every possible value is offered, not only the ones some student has today.
     return res.json({
-      students: students.map((student) => toAdvisingStudent(student, latestByStudent.get(String(student._id)))),
+      students,
       filterOptions: {
         advisors: advisors.map(({ fullName, email }) => ({ fullName, email })),
         majors: clean(majors),
-        advisingReasons: clean(advisingReasons),
-        scheduleStatuses: clean(scheduleStatuses),
-        pendingRequestTypes: clean(pendingRequestTypes),
+        advisingReasons: clean([...ADVISING_REASONS, ...advisingReasons]),
+        scheduleStatuses: getStatuses('Advising'),
+        pendingRequestTypes: clean([...PENDING_REQUEST_TYPES, ...pendingRequestTypes]),
       },
     })
   } catch (error) {

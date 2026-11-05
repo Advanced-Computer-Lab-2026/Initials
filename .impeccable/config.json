@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "createdAt": "2026-10-09T15:27:18.513Z",
+        "reason": "Claude decided: Arial is the fallback stack in the HTML email template (server/utils/sendEmail.js); mail clients such as Outlook do not load web fonts, so a system face is required there"
+      }
+    ]
+  }
+}

@@ -48,4 +48,10 @@ function getStatuses(studentType) {
   return [...new Set(statuses.filter(Boolean))];
 }
 
-module.exports = { STUDENT_TYPES, ALL_ACTIONS, isValidAction, getWorkflowState, getStatuses };
+function getBlockingSteps() {
+  return [...new Set(Object.values(WORKFLOWS).flatMap(({ initial, actions }) =>
+    [initial, ...Object.values(actions)].map((state) => state.blockingStep || 'None')
+  ))];
+}
+
+module.exports = { STUDENT_TYPES, ALL_ACTIONS, isValidAction, getWorkflowState, getStatuses, getBlockingSteps };

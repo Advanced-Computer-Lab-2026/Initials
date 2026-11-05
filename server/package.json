@@ -7,7 +7,12 @@
     "start": "node index.js",
     "dev": "nodemon index.js",
     "seed": "node seed/seedUsers.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "seed:academic-demo": "node seed/seedAcademicDemoData.js",
+    "seed:courses": "node seed/seedCourses.js",
+    "seed:wallets": "node seed/seedWallets.js",
+    "seed:teaching": "node seed/seedTeachingAccounts.js",
+    "email:test": "node seed/sendTestEmail.js",
+    "test": "node --test tests/*.test.js"
   },
   "keywords": [],
   "author": "",
@@ -21,7 +26,8 @@
     "googleapis": "^189.0.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.10.2",
-    "nodemailer": "^10.0.12"
+    "nodemailer": "^10.0.16",
+    "pdfkit": "^0.20.2"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"

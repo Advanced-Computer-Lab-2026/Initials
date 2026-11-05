@@ -1,0 +1,31 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
+const Term = require('../models/Term');
+const SchedulingPreference = require('../models/SchedulingPreference');
+const app = require('../src/app');
+
+test('an advising student saves scheduling preferences before the term deadline', async (t) => {
+  const previousSecret = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = 'preferences-test-secret';
+  const student = { _id: '670000000000000000000003', role: 'student', studentType: 'Advising', isActive: true };
+  let saved = null;
+  t.mock.method(User, 'findById', () => ({ select: async () => student }));
+  t.mock.method(Term, 'findOne', () => ({ sort: () => ({ lean: async () => ({ advisingDeadline: new Date('2099-01-01') }) }) }));
+  t.mock.method(SchedulingPreference, 'findOne', async () => saved);
+  t.mock.method(SchedulingPreference.prototype, 'save', async function () { await this.validate(); saved = this; return this; });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  t.after(() => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }));
+  t.after(() => { if (previousSecret === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = previousSecret; });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const headers = { Authorization: 'Bearer ' + jwt.sign({ id: student._id }, process.env.JWT_SECRET), 'Content-Type': 'application/json' };
+  assert.equal((await fetch(base + '/api/preferences/me')).status, 401);
+  const response = await fetch(base + '/api/preferences/me', { method: 'PUT', headers, body: JSON.stringify({ preferredDays: ['Monday'], note: 'Morning classes', student: '000000000000000000000099' }) });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(String(body.preferences.student), student._id);
+  assert.deepEqual(body.preferences.preferredDays, ['Monday']);
+  assert.equal(body.preferences.note, 'Morning classes');
+});

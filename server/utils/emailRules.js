@@ -1,6 +1,6 @@
 const STUDENT_DOMAIN = '@student.guc.edu.eg';
 const STAFF_DOMAIN = '@guc.edu.eg';
-const STAFF_ROLES = ['advisor', 'coordinator', 'administrator'];
+const STAFF_ROLES = ['ta', 'dr', 'coordinator', 'administrator'];
 
 // Something before the @ (no spaces, no second @), then exactly
 // @guc.edu.eg or @student.guc.edu.eg. The "i" flag ignores case.

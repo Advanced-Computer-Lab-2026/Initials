@@ -21,7 +21,7 @@ const notificationSchema = new mongoose.Schema(
     link: {
       type: String,
     },
-        isRead: {
+            isRead: {
       type: Boolean,
       default: false,
     },
@@ -38,7 +38,5 @@ notificationSchema.index(
   { recipient: 1, dedupeKey: 1 },
   { unique: true, partialFilterExpression: { dedupeKey: { $type: 'string' } } }
 );
-
-notificationSchema.index({ recipient: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Notification', notificationSchema);

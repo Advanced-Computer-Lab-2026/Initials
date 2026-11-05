@@ -1,26 +1,218 @@
-:root {
-  --palette-deepest: #051f20;
-  --palette-dark: #0b2c25;
-  --palette-pine: #16352f;
-  --palette-forest: #235347;
-  --palette-sage: #9ed6b0;
-  --palette-mint: #daf0de;
-  --page-bg: var(--palette-mint);
-  --surface: #f7fbf7;
-  --border: #b6d3bd;
-  --text: var(--palette-pine);
-  --muted: #527264;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: var(--text);
-  background: var(--page-bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  font-optical-sizing: auto;
-  font-weight: 400;
+@import "tailwindcss";
+@import "./styles/theme.css";
+@import "./styles/app.css" layer(components);
+
+/* Tailwind colour names used by the schedule and admin screens, mapped onto the theme tokens
+   so utilities such as text-ink or bg-surface follow the light and dark themes. */
+@theme inline {
+  --color-page: var(--bg-page);
+  --color-surface: var(--bg-surface);
+  --color-paper: var(--bg-raised);
+  --color-field: var(--bg-input);
+  --color-line: var(--border);
+  --color-ink: var(--text);
+  --color-muted: var(--text-muted);
+  --color-brand: var(--accent);
+  --color-brand-hover: var(--accent-hover);
+  --color-brand-soft: var(--accent-soft);
+  --color-on-brand: var(--on-accent);
+
+  --color-lecture: var(--lecture);
+  --color-lecture-soft: var(--lecture-soft);
+  --color-tutorial: var(--tutorial);
+  --color-tutorial-soft: var(--tutorial-soft);
+  --color-lab: var(--lab);
+  --color-lab-soft: var(--lab-soft);
+
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-on-danger: var(--on-danger);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-overlay: var(--overlay);
 }
 
-* { box-sizing: border-box; }
-body { min-width: 360px; min-height: 100vh; margin: 0; }
-button, input, select, textarea { font: inherit; }
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background: var(--bg-page);
+    color: var(--text);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  body {
+    min-width: 320px;
+    min-height: 100dvh;
+    margin: 0;
+    background: var(--bg-page);
+    color: var(--text);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+    letter-spacing: -0.015em;
+  }
+
+  a {
+    color: var(--accent);
+    text-underline-offset: 3px;
+  }
+
+  button, input, select, textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  button:not(:disabled), select:not(:disabled), summary, [role="button"], [role="tab"] {
+    cursor: pointer;
+  }
+
+  /* Plain form controls get the themed look; utility classes can still override it. */
+  input:where(:not([type="checkbox"], [type="radio"], [type="file"])), select, textarea {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-input);
+    color: var(--text);
+    caret-color: var(--accent);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  textarea {
+    min-height: 96px;
+    resize: vertical;
+  }
+
+  select option {
+    background: var(--bg-surface);
+    color: var(--text);
+  }
+
+  input:where(:not([type="checkbox"], [type="radio"])):hover:not(:disabled),
+  select:hover:not(:disabled),
+  textarea:hover:not(:disabled) {
+    border-color: var(--accent);
+  }
+
+  input:user-invalid, select:user-invalid, textarea:user-invalid {
+    border-color: var(--danger);
+  }
+
+  input[type="checkbox"], input[type="radio"], progress {
+    accent-color: var(--accent);
+  }
+
+  :disabled, [aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  ::placeholder {
+    color: var(--text-muted);
+    opacity: 0.8;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: var(--border);
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--accent);
+  }
+
+  [aria-busy="true"] {
+    cursor: progress;
+  }
+}
+
+/* Hatched background for days with no classes on the weekly schedule. */
+.day-off {
+  background-image: repeating-linear-gradient(135deg, transparent 0 9px, var(--accent-soft) 9px 10px);
+}
+
+/* Printing the weekly schedule and the transcript: landscape so the whole week fits,
+   light paper colours whichever theme is on screen, and no navigation on the page. */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  :root, :root[data-theme="light"] {
+    --bg-page: #ffffff;
+    --bg-surface: #ffffff;
+    --bg-raised: #f1f6f1;
+    --bg-input: #ffffff;
+    --border: #b9cdbd;
+    --border-subtle: #d9e6db;
+    --text: #051f20;
+    --text-muted: #40665a;
+    --accent: #235347;
+    --accent-soft: rgb(35 83 71 / 9%);
+    --lecture: #0b2b26;
+    --lecture-soft: #bfddc6;
+    --tutorial: #235347;
+    --tutorial-soft: #ddefe0;
+    --lab: #3f6b55;
+    --lab-soft: #f1f8f1;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .app-sidebar, .app-topbar, .app-scrim, .toast-stack {
+    display: none !important;
+  }
+
+  .app-content {
+    padding: 0 !important;
+  }
+
+  /* Shrink the schedule page so all six days fit on one sheet. */
+  .print-fit {
+    zoom: 0.7;
+  }
+
+  .print-fit [data-day-row] {
+    break-inside: avoid;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,6 +1,7 @@
 // Fixed value lists shared by the models, controllers and seeds.
 
-const ROLES = ['student', 'advisor', 'coordinator', 'administrator'];
+// There is no 'advisor' role: an advisor is a 'ta' with inAdvisingSystem set (see utils/roles.js).
+const ROLES = ['student', 'ta', 'dr', 'coordinator', 'administrator'];
 
 // Normal or Advising is a type of student, not a separate model.
 const STUDENT_TYPES = ['Normal', 'Advising'];
@@ -17,4 +18,12 @@ const ADVISING_REASONS = [
   'Transfer',
 ];
 
-module.exports = { ROLES, STUDENT_TYPES, MAJORS, ACADEMIC_STANDINGS, ADVISING_REASONS };
+// The kinds of request an advising student can have waiting for a decision (req 52).
+const PENDING_REQUEST_TYPES = [
+  'Slot Change',
+  'Mandatory-Course Removal',
+  'Extra Hours',
+  'Exit Exam',
+];
+
+module.exports = { ROLES, STUDENT_TYPES, MAJORS, ACADEMIC_STANDINGS, ADVISING_REASONS, PENDING_REQUEST_TYPES };

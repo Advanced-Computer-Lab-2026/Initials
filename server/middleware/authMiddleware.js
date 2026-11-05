@@ -21,7 +21,7 @@ async function protect(req, res, next) {
     // Checked on every request, so a deactivated user loses access
     // even if their token has not expired yet.
     if (!user.isActive) {
-      return res.status(401).json({ message: 'Account is inactive' });
+      return res.status(401).json({ message: 'Your account has been deactivated.' });
     }
 
     req.user = user;

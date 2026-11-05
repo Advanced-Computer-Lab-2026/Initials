@@ -20,7 +20,9 @@ npm run dev                 # vite
 ```
 
 Scripts — server: `start`, `dev`, `seed`. Client: `dev`, `build`, `lint` (oxlint), `preview`.
-No automated tests exist yet.
+Run `npm test` in `server/` for account access, activation/deactivation, and instructor serialization checks. These tests use mocked database queries and do not change MongoDB records.
+
+Student portal routes also include `/academic-records`, `/course-progress`, `/transcript`, `/wallet`, and `/scheduling-preferences`. Academic records and preferences are available to Advising students; wallet access is available to authenticated students. These APIs use the existing JWT authentication. Academic history is stored through `CourseResult`, `Registration`, and `Curriculum` models, and transcript PDFs require `pdfkit`.
 
 **Dev note:** the client calls `import.meta.env.VITE_API_URL || '/api'` (`API_BASE_URL` in `client/src/api/axios.js`) and `vite.config.js` proxies `/api` to `http://localhost:5000`. If you set `VITE_API_URL`, include the `/api` suffix (e.g. `http://localhost:5000/api`).
 
@@ -31,10 +33,8 @@ No automated tests exist yet.
 | `PORT` | `index.js` | server port (default `5000`) |
 | `MONGODB_URI` | `config/db.js`, seeds | MongoDB connection string (`MONGO_URI` is still read as a fallback) |
 | `JWT_SECRET` | `authController.login`, `authMiddleware.protect` | signs/verifies JWTs |
-| `EMAIL_HOST`, `EMAIL_PORT` (587), `EMAIL_USER`, `EMAIL_PASS` | `utils/sendEmail.js` | SMTP transport (`secure` only when port is 465) |
-| `EMAIL_FROM` | `utils/sendEmail.js` | sender; falls back to `EMAIL_USER` |
-| `EMAIL_DEV_REDIRECT` | `utils/sendEmail.js` | if set, ALL mail goes to this address and subject becomes `[original recipient] subject`. Leave unset in production |
-| `CLIENT_URL` | (documented, not used in code yet) | intended for CORS origin |
+| `EMAIL_USER` | `utils/sendEmail.js` | Gmail address that sends every email (shown as "Advising System") |
+| `EMAIL_APP_PASSWORD` | `utils/sendEmail.js` | Google App Password for that Gmail account, never the normal password |
 | `VITE_API_URL` | client `axios.js` | API base URL, default `/api` |
 
 Never commit `.env`. Never log secrets (`sendEmail` logs only recipient + message id).
@@ -128,9 +128,13 @@ pages/Profile.jsx
 styles/theme.css          CSS variables
 ```
 
-Routes: public `/login`, `/forgot-password`, `/reset-password`; protected (inside `Layout`) `/dashboard`, `/profile`; protected (own page chrome) `/advisor/students` (`pages/AdvisingStudents.jsx`); `/` redirects to `/dashboard`.
+Routes: public `/login`, `/forgot-password`, `/reset-password`. Administrators land at `/admin` after login, with sidebar and dashboard links for terms, course catalog, course offerings, All users (`/admin/users`), and Student profiles (`/admin/students`). Profile and notifications are accessed from the top bar. Student profiles includes search and a collapsible Filtering panel; the existing `/admin/student-search` route remains accessible for compatibility. Existing `/dashboard`, `/profile`, and `/notifications` links redirect administrators into that portal. Other roles keep their role-specific landing pages; coordinators access `/students`, `/student-search`, and `/students/:id` in the shared layout. The Advisor list remains at `/advisor/students`.
 
-The coordinator/administrator student pages are separate Vite entry points (`student-workflow.html`, `student-search.html`, `student-details.html`, code in `src/features/`). They read the same `localStorage['token']` through `authHeader()` from `api/axios.js`, so sign in at `/login` first.
+All users lets administrators activate or deactivate accounts. Deactivation blocks login and subsequent protected API requests with “Your account has been deactivated.” Restart the backend after adding API routes; a running `npm start` does not reload source changes. Student profiles opens a Filtering dialog with every supported option, independent of other selections; empty results show “No students available.”
+
+Course major dropdowns use MET and DMET. The separate `instructors` MongoDB collection stores teaching staff with multiple course names and majors; instructors are not login accounts. Startup inserts five missing sample records from `server/seed/seedInstructors.js` without replacing existing records. The `/admin/instructors` table and offering dropdown load `/api/instructors`; offerings and slots reference the Instructor model. Keep instructor IDs stable for saved assignments. Course names in the sample directory describe teaching subjects; actual term assignments are managed through course offerings, which support multiple instructors.
+
+Student workflow, search, and details are part of the protected React Router application. The old `student-workflow.html`, `student-search.html`, and `student-details.html` links remain in the production build and redirect to the appropriate portal routes with their query parameters intact. Search and filter state stays in the URL; opening details preserves the return location. Notifications have an inbox with All/Unread filters, individual and bulk read actions, plus a header preview. Profile and notifications use the same green portal styling as terms, courses, and offerings.
 
 Auth state: JWT in `localStorage['token']`; session restored on load via `GET /auth/me`. Logout is client-side only (removes token).
 

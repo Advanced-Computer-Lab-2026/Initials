@@ -1,10 +1,18 @@
 import { useEffect, useState } from 'react'
 import { API_BASE_URL, authHeader } from '../api/axios'
 import { demoStudents } from '../demoData'
-import './AdvisingStudents.css'
+import DataTable from '../components/DataTable'
+import FilterBar from '../components/FilterBar'
+import Icon from '../components/Icon'
+import { Badge, EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../components/ui'
+import StudentScheduleCard from '../features/student-details/StudentScheduleCard'
+import AdvisingStudentRecords from '../features/student-details/AdvisingStudentRecords'
 
 const emptyFilters = { advisor: '', major: '', advisingReason: '', scheduleStatus: '', pendingRequestType: '' }
+const emptyOptions = { advisors: [], majors: [], advisingReasons: [], scheduleStatuses: [], pendingRequestTypes: [] }
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
+// Sample data for previewing the page without a backend: open it with ?demo=1.
 function getDemoFilterOptions() {
   const unique = (values) => [...new Set(values.filter(Boolean))].sort()
   return {
@@ -19,53 +27,121 @@ function getDemoFilterOptions() {
 function formatUpdatedAt(value) {
   if (!value) return '—'
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+  return Number.isNaN(date.getTime()) ? '—' : dateFormat.format(date)
+}
+
+// One advising student in full: profile, weekly schedule and records.
+function StudentView({ studentId, demoMode, onBack }) {
+  const [student, setStudent] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [reload, setReload] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    async function loadDetails() {
+      setLoading(true); setError(''); setStudent(null)
+      try {
+        if (demoMode) {
+          setStudent(demoStudents.find((item) => item.studentId === studentId) || null)
+          return
+        }
+        const response = await fetch(`${API_BASE_URL}/advisor/students/${encodeURIComponent(studentId)}`, { headers: authHeader(), signal: controller.signal })
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(data.message || 'Check your connection and try again.')
+        setStudent(data.student)
+      } catch (loadError) {
+        if (loadError.name !== 'AbortError') setError(loadError.message)
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
+      }
+    }
+    loadDetails()
+    return () => controller.abort()
+  }, [studentId, demoMode, reload])
+
+  return (
+    <div className="page">
+      <button type="button" className="back-link" style={{ border: 0, background: 'none', padding: 0 }} onClick={onBack}>
+        <Icon name="arrow-left" />Back to advising students
+      </button>
+      <PageHeader
+        title={student?.fullName || 'Student'}
+        description={student && [student.studentId, student.major].filter(Boolean).join(' · ')}
+        actions={student && <Badge plain>{student.workflowStatus || 'No schedule yet'}</Badge>}
+      />
+
+      {loading ? <Loading label="Loading student…" />
+        : error ? <ErrorNotice error={error} title="This student could not be loaded" onRetry={() => setReload((value) => value + 1)} />
+        : !student ? <EmptyState title="Student not found">This student is no longer in the advising list.</EmptyState>
+        : (
+          <div className="stack">
+            <section className="panel">
+              <div className="panel-header"><h2>Profile</h2></div>
+              <div className="panel-body">
+                <dl className="detail-grid">
+                  <div><dt>Student ID</dt><dd>{student.studentId || '—'}</dd></div>
+                  <div><dt>GUC email</dt><dd>{student.email || '—'}</dd></div>
+                  <div><dt>Major</dt><dd>{student.major || '—'}</dd></div>
+                  <div><dt>Advisor</dt><dd>{student.assignedAdvisor?.fullName || 'Not assigned'}{student.assignedAdvisor?.email && <small>{student.assignedAdvisor.email}</small>}</dd></div>
+                  <div><dt>Advising reason</dt><dd>{student.advisingReason || '—'}</dd></div>
+                  <div><dt>Schedule status</dt><dd>{student.scheduleStatus || '—'}</dd></div>
+                  <div><dt>Pending request</dt><dd>{student.pendingRequestType || 'None'}</dd></div>
+                  <div><dt>Waiting on</dt><dd>{student.blockingStep || 'Nothing'}</dd></div>
+                  <div><dt>Last updated</dt><dd>{formatUpdatedAt(student.workflowUpdatedAt)}</dd></div>
+                </dl>
+              </div>
+            </section>
+            {/* Advising schedules are not built yet, so this shows the same hardcoded sample the student sees. */}
+            {student._id && <StudentScheduleCard studentId={student._id} sampleFor={student} />}
+            {student._id && <AdvisingStudentRecords studentId={student._id} />}
+          </div>
+        )}
+    </div>
+  )
 }
 
 function AdvisingStudents() {
   const demoMode = new URLSearchParams(window.location.search).get('demo') === '1'
-  const [advisingStudents, setAdvisingStudents] = useState([])
+  const [students, setStudents] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [studentSearchQuery, setStudentSearchQuery] = useState('')
-  const [studentFilters, setStudentFilters] = useState(emptyFilters)
-  const [filterOptions, setFilterOptions] = useState(() => demoMode ? getDemoFilterOptions() : { advisors: [], majors: [], advisingReasons: [], scheduleStatuses: [], pendingRequestTypes: [] })
-  const [selectedAdvisingStudentId, setSelectedAdvisingStudentId] = useState('')
-  const [selectedAdvisingStudent, setSelectedAdvisingStudent] = useState(null)
-  const [detailLoading, setDetailLoading] = useState(false)
-  const [detailError, setDetailError] = useState('')
+  const [reload, setReload] = useState(0)
+  const [search, setSearch] = useState('')
+  const [filters, setFilters] = useState(emptyFilters)
+  const [filterOptions, setFilterOptions] = useState(() => demoMode ? getDemoFilterOptions() : emptyOptions)
+  const [selectedId, setSelectedId] = useState('')
 
+  // The server does the searching and filtering; the page reloads the list whenever either changes.
   useEffect(() => {
     const controller = new AbortController()
     const params = new URLSearchParams()
-    if (studentSearchQuery.trim()) params.set('studentSearchQuery', studentSearchQuery.trim())
-    Object.entries(studentFilters).forEach(([key, value]) => { if (value.trim()) params.set(key, value.trim()) })
+    if (search.trim()) params.set('studentSearchQuery', search.trim())
+    Object.entries(filters).forEach(([key, value]) => { if (value.trim()) params.set(key, value.trim()) })
+
     async function loadStudents() {
-      setLoading(true)
-      setError('')
+      setLoading(true); setError('')
       try {
         if (demoMode) {
+          const query = search.trim().toLowerCase()
+          const includes = (value, wanted) => !wanted.trim() || value.toLowerCase().includes(wanted.trim().toLowerCase())
+          const advisor = filters.advisor.trim().toLowerCase()
           setFilterOptions(getDemoFilterOptions())
-          const matches = demoStudents.filter((student) => {
-            const query = studentSearchQuery.trim().toLowerCase()
-            const advisor = studentFilters.advisor.trim().toLowerCase()
-            return (!query || [student.studentId, student.fullName, student.email].some((value) => value.toLowerCase().includes(query)))
-              && (!advisor || (advisor === 'me' ? student.assignedAdvisor?.email === 'mohamed.sayed@guc.edu.eg' : student.assignedAdvisor?.email.toLowerCase().includes(advisor)))
-              && (!studentFilters.major.trim() || student.major.toLowerCase().includes(studentFilters.major.trim().toLowerCase()))
-              && (!studentFilters.advisingReason.trim() || student.advisingReason.toLowerCase().includes(studentFilters.advisingReason.trim().toLowerCase()))
-              && (!studentFilters.scheduleStatus.trim() || student.scheduleStatus.toLowerCase().includes(studentFilters.scheduleStatus.trim().toLowerCase()))
-              && (!studentFilters.pendingRequestType.trim() || student.pendingRequestType.toLowerCase().includes(studentFilters.pendingRequestType.trim().toLowerCase()))
-          })
-          setAdvisingStudents(matches)
+          setStudents(demoStudents.filter((student) =>
+            (!query || [student.studentId, student.fullName, student.email].some((value) => value.toLowerCase().includes(query)))
+            && (!advisor || (advisor === 'me' ? student.assignedAdvisor?.email === 'mohamed.sayed@guc.edu.eg' : student.assignedAdvisor?.email.toLowerCase().includes(advisor)))
+            && includes(student.major, filters.major)
+            && includes(student.advisingReason, filters.advisingReason)
+            && includes(student.scheduleStatus, filters.scheduleStatus)
+            && includes(student.pendingRequestType, filters.pendingRequestType)))
           return
         }
         const suffix = params.size ? `?${params.toString()}` : ''
         const response = await fetch(`${API_BASE_URL}/advisor/students${suffix}`, { headers: authHeader(), signal: controller.signal })
         const data = await response.json().catch(() => ({}))
-        if (!response.ok) throw new Error(data.message || 'Could not load advising students.')
-        setAdvisingStudents(data.students || [])
-        setFilterOptions(data.filterOptions || { advisors: [], majors: [], advisingReasons: [], scheduleStatuses: [], pendingRequestTypes: [] })
+        if (!response.ok) throw new Error(data.message || 'Check your connection and try again.')
+        setStudents(data.students || [])
+        setFilterOptions(data.filterOptions || emptyOptions)
       } catch (loadError) {
         if (loadError.name !== 'AbortError') setError(loadError.message)
       } finally {
@@ -74,85 +150,74 @@ function AdvisingStudents() {
     }
     loadStudents()
     return () => controller.abort()
-  }, [studentSearchQuery, studentFilters, demoMode])
+  }, [search, filters, demoMode, reload])
 
-  useEffect(() => {
-    if (!selectedAdvisingStudentId) return undefined
-    const controller = new AbortController()
-    async function loadDetails() {
-      setDetailLoading(true)
-      setDetailError('')
-      setSelectedAdvisingStudent(null)
-      try {
-        if (demoMode) {
-          setSelectedAdvisingStudent(demoStudents.find((student) => student.studentId === selectedAdvisingStudentId) || null)
-          return
-        }
-        const response = await fetch(`${API_BASE_URL}/advisor/students/${encodeURIComponent(selectedAdvisingStudentId)}`, { headers: authHeader(), signal: controller.signal })
-        const data = await response.json().catch(() => ({}))
-        if (!response.ok) throw new Error(data.message || 'Could not load student details.')
-        setSelectedAdvisingStudent(data.student)
-      } catch (loadError) {
-        if (loadError.name !== 'AbortError') setDetailError(loadError.message)
-      } finally {
-        if (!controller.signal.aborted) setDetailLoading(false)
-      }
-    }
-    loadDetails()
-    return () => controller.abort()
-  }, [selectedAdvisingStudentId, demoMode])
+  // The search and filters live in this component's state, so they are still set on the way back.
+  if (selectedId) return <StudentView studentId={selectedId} demoMode={demoMode} onBack={() => setSelectedId('')} />
 
-  const setFilter = (key, value) => setStudentFilters((current) => ({ ...current, [key]: value }))
+  const plain = (values) => values.map((value) => ({ value, text: value }))
+  const fields = [
+    { key: 'advisor', label: 'Advisor', all: 'All advisors', options: [{ value: 'me', text: 'My students' }, ...filterOptions.advisors.map((advisor) => ({ value: advisor.email, text: advisor.fullName || advisor.email }))] },
+    { key: 'major', label: 'Major', all: 'All majors', options: plain(filterOptions.majors) },
+    { key: 'advisingReason', label: 'Advising reason', all: 'All reasons', options: plain(filterOptions.advisingReasons) },
+    { key: 'scheduleStatus', label: 'Schedule status', all: 'All statuses', options: plain(filterOptions.scheduleStatuses) },
+    { key: 'pendingRequestType', label: 'Pending request', all: 'Any request', options: plain(filterOptions.pendingRequestTypes) },
+  ].map((field) => ({ ...field, value: filters[field.key] }))
+  const filtered = search !== '' || fields.some((field) => field.value !== '')
 
   return (
-    <main className="app-shell">
-      <header className="topbar">
-        <a className="brand" href="/" aria-label="GUC Advising home"><span className="brand-mark">G</span><span>GUC <b>Advising</b></span></a>
-        <div className="topbar-context"><span className="role-dot" /> Advisor workspace</div>
-      </header>
-      <section className="content">
-        <div className="eyebrow">{demoMode ? 'DEMO DATA · LOCAL PREVIEW' : 'STUDENT MANAGEMENT'}</div>
-        <div className="page-heading">
-          <div><h1>Advising students</h1><p className="subtitle">Search, filter, and review advising progress.</p></div>
-          {!loading && !error && <div className="student-count"><strong>{advisingStudents.length}</strong> {advisingStudents.length === 1 ? 'student' : 'students'}</div>}
-        </div>
-        <section className="list-card" aria-label="Advising students">
-          <div className="student-tools">
-            <label className="search-control">Search students<input value={studentSearchQuery} onChange={(event) => setStudentSearchQuery(event.target.value)} placeholder="Student ID, name, or GUC email" /></label>
-            <label className="filter-advisor">Advisor<select value={studentFilters.advisor} onChange={(event) => setFilter('advisor', event.target.value)}><option value="">Any advisor</option><option value="me">My assigned students</option>{filterOptions.advisors.map((advisor) => <option key={advisor.email} value={advisor.email}>{advisor.fullName ? `${advisor.fullName} · ` : ''}{advisor.email}</option>)}</select></label>
-            <label className="filter-major">Major<select value={studentFilters.major} onChange={(event) => setFilter('major', event.target.value)}><option value="">Any major</option>{filterOptions.majors.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-            <label className="filter-reason">Advising reason<select value={studentFilters.advisingReason} onChange={(event) => setFilter('advisingReason', event.target.value)}><option value="">Any reason</option>{filterOptions.advisingReasons.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-            <label className="filter-status">Schedule status<select value={studentFilters.scheduleStatus} onChange={(event) => setFilter('scheduleStatus', event.target.value)}><option value="">Any status</option>{filterOptions.scheduleStatuses.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-            <label className="filter-request">Pending request type<select value={studentFilters.pendingRequestType} onChange={(event) => setFilter('pendingRequestType', event.target.value)}><option value="">Any request</option>{filterOptions.pendingRequestTypes.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-            <div className="filter-actions"><button className="clear-filters" type="button" onClick={() => { setStudentSearchQuery(''); setStudentFilters(emptyFilters) }}>Clear filters</button></div>
-          </div>
-          {loading ? <div className="message-state" role="status"><span className="spinner" /> Loading students…</div>
-            : error ? <div className="message-state error-state" role="alert"><strong>Student list unavailable</strong><span>{error}</span></div>
-              : advisingStudents.length === 0 ? <div className="message-state empty-state"><div className="empty-icon" aria-hidden="true">◎</div><strong>No matching advising students</strong><span>Try changing or clearing your search and filters.</span></div>
-                : <div className="table-scroll"><table><thead><tr><th>Student</th><th>Major</th><th>Assigned advisor</th><th>Workflow status</th><th>Blocking step</th><th>Last updated</th><th>Details</th></tr></thead>
-                  <tbody>{advisingStudents.map((advisingStudent) => <tr key={advisingStudent._id || advisingStudent.studentId}>
-                    <td><div className="student-name">{advisingStudent.fullName}</div><div className="student-meta"><span>{advisingStudent.studentId}</span><span>{advisingStudent.email}</span></div></td>
-                    <td>{advisingStudent.major || '—'}</td>
-                    <td>{advisingStudent.assignedAdvisor?.fullName ? <><div className="advisor-name">{advisingStudent.assignedAdvisor.fullName}</div><div className="muted-text">{advisingStudent.assignedAdvisor.email}</div></> : <span className="muted-text">Unassigned</span>}</td>
-                    <td><span className="status-pill">{advisingStudent.workflowStatus}</span></td><td>{advisingStudent.blockingStep || <span className="muted-text">None</span>}</td>
-                    <td className="date-cell">{formatUpdatedAt(advisingStudent.workflowUpdatedAt)}</td>
-                    <td><button className="details-button" type="button" onClick={() => setSelectedAdvisingStudentId(advisingStudent.studentId)}>View details</button></td>
-                  </tr>)}</tbody></table></div>}
-        </section>
-        <p className="list-note">Advisors can view all advising students, including those assigned to other advisors.</p>
-      </section>
-      {selectedAdvisingStudentId && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedAdvisingStudentId('') }}>
-        <section className="details-panel" role="dialog" aria-modal="true" aria-labelledby="details-title">
-          <div className="details-heading"><div><div className="eyebrow">STUDENT DETAILS</div><h2 id="details-title">{selectedAdvisingStudent?.fullName || selectedAdvisingStudentId}</h2></div><button className="close-button" type="button" onClick={() => setSelectedAdvisingStudentId('')} aria-label="Close details">×</button></div>
-          {detailLoading ? <div className="message-state"><span className="spinner" /> Loading details…</div> : detailError ? <div className="message-state error-state" role="alert">{detailError}</div> : selectedAdvisingStudent && <dl className="details-grid">
-            <dt>Student ID</dt><dd>{selectedAdvisingStudent.studentId || '—'}</dd><dt>Email</dt><dd>{selectedAdvisingStudent.email || '—'}</dd><dt>Major</dt><dd>{selectedAdvisingStudent.major || '—'}</dd>
-            <dt>Assigned advisor</dt><dd>{selectedAdvisingStudent.assignedAdvisor?.fullName || 'Unassigned'}{selectedAdvisingStudent.assignedAdvisor?.email ? ` · ${selectedAdvisingStudent.assignedAdvisor.email}` : ''}</dd>
-            <dt>Workflow status</dt><dd>{selectedAdvisingStudent.workflowStatus || '—'}</dd><dt>Blocking step</dt><dd>{selectedAdvisingStudent.blockingStep || 'None'}</dd><dt>Last updated</dt><dd>{formatUpdatedAt(selectedAdvisingStudent.workflowUpdatedAt)}</dd>
-            <dt>Advising reason</dt><dd>{selectedAdvisingStudent.advisingReason || '—'}</dd><dt>Schedule status</dt><dd>{selectedAdvisingStudent.scheduleStatus || '—'}</dd><dt>Pending request</dt><dd>{selectedAdvisingStudent.pendingRequestType || '—'}</dd>
-          </dl>}
-        </section>
-      </div>}
-    </main>
+    <div className="page">
+      <PageHeader title="Advising students" description="Every advising student, including those assigned to other advisors. Select a student to see their profile, schedule and records." />
+
+      {demoMode && <div style={{ marginBottom: 16 }}><Notice title="Sample data">You’re previewing this page with made-up students. Remove ?demo=1 from the address to see real ones.</Notice></div>}
+
+      <FilterBar
+        search={search}
+        onSearch={setSearch}
+        placeholder="Search by name, email or student ID"
+        fields={fields}
+        onChange={(key, value) => setFilters((current) => ({ ...current, [key]: value }))}
+        onClear={() => { setSearch(''); setFilters(emptyFilters) }}
+      />
+
+      {loading && students.length === 0 ? <Loading label="Loading students…" />
+        : error ? <ErrorNotice error={error} title="Advising students could not be loaded" onRetry={() => setReload((value) => value + 1)} />
+        : students.length === 0 ? (
+          <EmptyState title={filtered ? 'No students match' : 'No advising students yet'}>
+            {filtered ? 'Try a different search, or remove a filter.' : 'Students appear here once they are marked as advising students.'}
+          </EmptyState>
+        ) : (
+          <DataTable>
+            <thead><tr><th scope="col">Student</th><th scope="col">Major</th><th scope="col">Advisor</th><th scope="col">Schedule status</th><th scope="col">Waiting on</th><th scope="col">Updated</th></tr></thead>
+            <tbody>{students.map((student) => (
+              <tr
+                key={student._id || student.studentId}
+                className="is-clickable"
+                tabIndex={0}
+                aria-label={`Open ${student.fullName}`}
+                onClick={() => setSelectedId(student.studentId)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    setSelectedId(student.studentId)
+                  }
+                }}
+              >
+                <td><span className="cell-title">{student.fullName}</span><span className="cell-sub">{student.studentId} · {student.email}</span></td>
+                <td>{student.major || '—'}</td>
+                <td>{student.assignedAdvisor?.fullName
+                  ? <><span className="cell-title">{student.assignedAdvisor.fullName}</span><span className="cell-sub">{student.assignedAdvisor.email}</span></>
+                  : <span className="muted">Not assigned</span>}</td>
+                <td><Badge plain>{student.workflowStatus || 'No schedule yet'}</Badge></td>
+                <td>{student.blockingStep || <span className="muted">Nothing</span>}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{formatUpdatedAt(student.workflowUpdatedAt)}</td>
+              </tr>
+            ))}</tbody>
+          </DataTable>
+        )}
+
+      {!loading && !error && <p className="count-note" role="status">{students.length} {students.length === 1 ? 'student' : 'students'}</p>}
+    </div>
   )
 }
 

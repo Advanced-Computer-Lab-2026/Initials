@@ -4,13 +4,13 @@
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
-const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const mongoose = require('mongoose');
 const connectDB = require('../config/db');
 const User = require('../models/User');
 const Student = require('../models/Student');
 const WorkflowAction = require('../models/WorkflowAction');
+const { setStudentAdvisor } = require('../services/advisorAssignment');
 
 const SALT_ROUNDS = 10;
 
@@ -47,9 +47,11 @@ const samples = [
   },
 ];
 
-// Passwords are generated at run time so no password is ever stored in code.
+// Development only: every seeded account uses this fixed password.
+const SEED_PASSWORD = '1234';
+
 async function newPassword(created, email, role) {
-  const plainPassword = crypto.randomBytes(9).toString('base64url');
+  const plainPassword = SEED_PASSWORD;
   created.push({ email, role, password: plainPassword });
   return bcrypt.hash(plainPassword, SALT_ROUNDS);
 }
@@ -63,13 +65,18 @@ async function seed() {
   for (const advisor of advisors) {
     let doc = await User.findOne({ email: advisor.email });
     if (!doc) {
-      doc = await User.create({ ...advisor, role: 'advisor', password: await newPassword(created, advisor.email, 'advisor') });
+      doc = await User.create({ ...advisor, role: 'ta', password: await newPassword(created, advisor.email, 'advisor') });
+    }
+    // Students are assigned to these advisors below, so they must be in the advising system.
+    if (!doc.inAdvisingSystem) {
+      doc.inAdvisingSystem = true;
+      await doc.save();
     }
     advisorIdByEmail.set(advisor.email, doc._id);
   }
 
   for (const { student, actions } of samples) {
-    const fields = { ...student, advisor: advisorIdByEmail.get(student.advisor) ?? null };
+    const { advisor, ...fields } = student;
 
     let doc = await Student.findOne({ studentId: student.studentId });
     if (doc) {
@@ -78,6 +85,8 @@ async function seed() {
     } else {
       doc = await Student.create({ ...fields, password: await newPassword(created, student.email, 'student') });
     }
+    // Sets Student.advisor and records the assignment in the advisor history.
+    await setStudentAdvisor(doc, advisorIdByEmail.get(advisor) ?? null);
 
     await WorkflowAction.deleteMany({ student: doc._id });
 
@@ -94,7 +103,7 @@ async function seed() {
 
   console.log(`Seeded ${advisors.length} advisors and ${samples.length} sample students`);
   if (created.length > 0) {
-    console.log('\nCreated accounts (passwords are shown only this once):');
+    console.log('\nCreated accounts (password for all: 1234):');
     console.table(created);
   }
 }
