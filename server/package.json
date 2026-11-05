@@ -9,6 +9,7 @@
     "seed": "node seed/seedUsers.js",
     "seed:academic-demo": "node seed/seedAcademicDemoData.js",
     "seed:courses": "node seed/seedCourses.js",
+    "seed:pending-work": "node seed/pendingWorkSeed.js",
     "seed:wallets": "node seed/seedWallets.js",
     "seed:teaching": "node seed/seedTeachingAccounts.js",
     "email:test": "node seed/sendTestEmail.js",

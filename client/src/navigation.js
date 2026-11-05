@@ -33,6 +33,12 @@ export function navigationFor(user) {
       ],
     })
     groups.push({
+      label: 'Oversight',
+      items: [
+        { name: 'Pending work', path: '/pending-work', icon: 'layers', description: 'See what is holding each student up and which requests need a decision.' },
+      ],
+    })
+    groups.push({
       label: 'People',
       items: [
         { name: 'Students', path: '/students', icon: 'users', description: 'Find a student and follow their scheduling progress.' },

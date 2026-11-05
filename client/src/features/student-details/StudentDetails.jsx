@@ -15,8 +15,9 @@ function StudentDetails() {
   const base = location.pathname.startsWith('/admin') ? '/admin' : ''
   // Go back to the list or search the user came from, with its filters intact.
   const returnTo = location.state?.returnTo
+  const cameFromPendingWork = returnTo?.split('?')[0] === '/pending-work'
   const cameFromList = returnTo && [base + '/students', base + '/student-search'].includes(returnTo.split('?')[0])
-  const backUrl = cameFromList ? returnTo : base + '/students'
+  const backUrl = cameFromList || cameFromPendingWork ? returnTo : base + '/students'
   const [student, setStudent] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -58,7 +59,7 @@ function StudentDetails() {
     <div className="page">
       <PageHeader
         backTo={backUrl}
-        backLabel="Back to students"
+        backLabel={cameFromPendingWork ? 'Back to pending work' : 'Back to students'}
         title={student ? student.fullName : 'Student'}
         description={student && `${student.studentId} · ${student.studentType} student`}
         actions={student && <Badge plain>{student.workflowStatus ?? 'No schedule yet'}</Badge>}

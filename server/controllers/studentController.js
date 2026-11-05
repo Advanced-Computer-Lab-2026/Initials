@@ -20,7 +20,8 @@ async function getFilterOptions(_req, res, next) {
     });
   } catch (error) { next(error); }
 }
-const { getLatestActions } = require('../services/studentWorkflow');
+const { getLatestActions, buildPendingWork } = require('../services/studentWorkflow');
+const { getPendingRequests } = require('../services/pendingRequests');
 
 const ADVISOR_FIELDS = 'fullName email';
 
@@ -62,6 +63,23 @@ async function listStudentWorkflowStatuses(req, res) {
   } catch (err) {
     console.error('Failed to list student workflow statuses:', err);
     res.status(500).json({ message: 'Failed to load students' });
+  }
+}
+
+// GET /api/students/pending-work
+async function getPendingWork(req, res) {
+  try {
+    const [students, latestByStudent, pending] = await Promise.all([
+      Student.find().populate('advisor', ADVISOR_FIELDS).sort({ fullName: 1 }).lean(),
+      getLatestActions(),
+      getPendingRequests(),
+    ]);
+
+    const rows = students.map((s) => toStudentRow(s, latestByStudent.get(String(s._id))));
+    res.json({ ...buildPendingWork(rows, pending.requests), unavailableRequestTypes: pending.failed });
+  } catch (err) {
+    console.error('Failed to load pending work:', err);
+    res.status(500).json({ message: 'Failed to load pending work' });
   }
 }
 
@@ -123,4 +141,4 @@ async function getStudentDetails(req, res) {
   }
 }
 
-module.exports = { listStudentWorkflowStatuses, searchStudents, getStudentDetails, getFilterOptions };
+module.exports = { listStudentWorkflowStatuses, getPendingWork, searchStudents, getStudentDetails, getFilterOptions };

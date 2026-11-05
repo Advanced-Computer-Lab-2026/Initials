@@ -20,6 +20,7 @@ import ManageCatalogPage from './pages/admin/ManageCatalogPage'
 import ManageOfferingsPage from './pages/admin/ManageOfferingsPage'
 import ManageUsersPage from './pages/admin/ManageUsersPage'
 import StudentWorkflowList from './features/student-workflow/StudentWorkflowList'
+import PendingWorkDashboard from './features/student-workflow/PendingWorkDashboard'
 import StudentSearch from './features/student-search/StudentSearch'
 import StudentDetails from './features/student-details/StudentDetails'
 import { useAuth } from './context/AuthContext'
@@ -79,6 +80,7 @@ function App() {
       <Route element={<ProtectedRoute roles={['coordinator']} />}>
         <Route element={<AppShell />}>
           <Route path="/advisors" element={<AdvisorsPage />} />
+          <Route path="/pending-work" element={<PendingWorkDashboard />} />
           {coordinatorScheduleRoutes}
         </Route>
       </Route>

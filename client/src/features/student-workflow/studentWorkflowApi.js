@@ -17,6 +17,10 @@ export function fetchStudentFilterOptions() {
   return getJson('/students/filter-options')
 }
 
+export function fetchPendingWork() {
+  return getJson('/students/pending-work')
+}
+
 export function fetchStudentDetails(id) {
   return getJson(`/students/${encodeURIComponent(id)}`)
 }
