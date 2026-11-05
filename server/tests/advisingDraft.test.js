@@ -28,16 +28,18 @@ test('Req 62 creates an open draft with optional preferences and preserves exist
   let actions = []
   let preferences = null
   let failAction = false
+  let latestAction = null
   const targets = [[User, 'findById'], [Student, 'findOne'], [Term, 'find'], [Term, 'findById'],
     [StudentSchedule, 'findOne'], [StudentSchedule, 'create'], [WorkflowAction, 'create'],
-    [SchedulingPreference, 'findOne'], [mongoose, 'startSession']]
+    [SchedulingPreference, 'findOne'], [mongoose, 'startSession'], [WorkflowAction, 'aggregate']]
   const originals = targets.map(([target, key]) => target[key])
   User.findById = userId => ({ select: async () => accounts.find(user => user._id === String(userId)) })
   Student.findOne = filter => ({ lean: async () => filter._id === student._id && student.role === filter.role && student.studentType === filter.studentType && student.isActive === filter.isActive ? student : null })
   Term.find = () => ({ sort: () => ({ lean: async () => [term] }) })
   Term.findById = termId => ({ lean: async () => termId === term._id ? term : null })
   StudentSchedule.findOne = () => ({ lean: async () => schedule, session: async () => schedule })
-  StudentSchedule.create = async rows => { schedule = { _id: id(30), ...rows[0] }; return [schedule] }
+  StudentSchedule.create = async rows => { schedule = { _id: id(30), ...rows[0], async save() { return this } }; return [schedule] }
+  WorkflowAction.aggregate = async () => latestAction ? [{ _id: student._id, action: latestAction }] : []
   WorkflowAction.create = async rows => {
     if (failAction) throw new Error('Simulated workflow failure')
     actions.push(...rows)
@@ -113,6 +115,37 @@ test('Req 62 creates an open draft with optional preferences and preserves exist
       student.isActive = false
       assert.equal((await request(accounts[0], 'POST', { termId: term._id })).status, 404)
       student.isActive = true
+    })
+    await t.test('Req 74 saves an incomplete draft and reloads its courses without requiring groups or times', async () => {
+      assert.equal((await request(accounts[0], 'PUT', { termId: term._id })).status, 404)
+      assert.equal((await request(accounts[0], 'PUT', { termId: 'invalid' })).status, 400)
+      assert.equal((await request(accounts[0], 'PUT', { termId: id(99) })).status, 404)
+      for (const user of accounts.slice(2)) assert.equal((await request(user, 'PUT', { termId: term._id })).status, 403)
+      assert.equal((await request(accounts[0], 'POST', { termId: term._id })).status, 201)
+      schedule.courses = [{ courseOffering: id(40), creditHours: 6, lectureSlots: [], tutorialSlots: [], labSlots: [] }]
+      schedule.totalCreditHours = 6
+      const coursesBefore = structuredClone(schedule.courses)
+      const response = await request(accounts[1], 'PUT', { termId: term._id, status: 'Processed', courses: [] })
+      assert.equal(response.status, 200)
+      assert.equal(response.data.schedule.status, 'Draft')
+      assert.deepEqual(response.data.schedule.courses, coursesBefore)
+      assert.ok(response.data.schedule.updatedAt)
+      assert.equal(actions.at(-1).action, 'DRAFT_SAVED')
+      student.currentSemester = 7
+      student.gpa = 2
+      const reloaded = await request(accounts[0])
+      assert.equal(reloaded.data.canEdit, true)
+      assert.equal(reloaded.data.creditHourAllowance.allowedHours, 28)
+      assert.deepEqual(reloaded.data.schedule.courses, coursesBefore)
+      latestAction = 'SENT_FOR_REVIEW'
+      assert.equal((await request(accounts[0])).data.canEdit, false)
+      assert.equal((await request(accounts[0], 'PUT', { termId: term._id })).status, 409)
+      latestAction = 'REOPENED'
+      assert.equal((await request(accounts[0], 'PUT', { termId: term._id })).status, 200)
+      schedule.status = 'Processed'
+      assert.equal((await request(accounts[0], 'PUT', { termId: term._id })).status, 409)
+      latestAction = null
+      schedule = null
     })
     await t.test('a workflow failure rolls back draft creation', async () => {
       failAction = true

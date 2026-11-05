@@ -4,7 +4,7 @@ import { Badge, ErrorNotice, Loading, Notice } from '../../components/ui'
 import './BachelorProjectCard.css'
 import { creditLimitMessage, focusError, readableError, readScheduleResponse } from './selectionFeedback'
 
-export default function BachelorProjectCard({ studentId, onSaved, onManageCourses }) {
+export default function BachelorProjectCard({ studentId, onSaved }) {
   const [data, setData] = useState(null)
   const [termId, setTermId] = useState('')
   const [error, setError] = useState('')
@@ -90,9 +90,9 @@ export default function BachelorProjectCard({ studentId, onSaved, onManageCourse
   const missingMandatory = (data?.mandatoryOfferingIds || []).filter(id => !offeringIds.includes(id))
   const hasOptional = offeringIds.some(id => !(data?.mandatoryOfferingIds || []).includes(id))
   const invalidSelection = unavailableIds.length > 0 || selected.some(offering => offering.unavailableReason) || (offeringIds.length > 0 && !data?.extraHoursAllowed)
-  return <section className="advising-workflow-section bachelor-panel" aria-labelledby="bachelor-title">
-    <div className="panel-header"><h2 id="bachelor-title">Bachelor project</h2>{data && <Badge tone={eligible === true && !data.projectRestriction ? 'success' : 'warning'}>{data.projectRestriction ? 'Cannot add another attempt' : eligible === true ? (hasProject ? 'Added to draft' : 'Eligible') : eligible === false ? 'Not eligible' : 'Academic records needed'}</Badge>}</div>
+  return <section className="advising-workflow-section bachelor-panel" aria-label="Bachelor project options">
     <div className="panel-body stack">
+      {data && <div><Badge tone={eligible === true && !data.projectRestriction ? 'success' : 'warning'}>{data.projectRestriction ? 'Cannot add another attempt' : eligible === true ? (hasProject ? 'Added to draft' : 'Eligible') : eligible === false ? 'Not eligible' : 'Academic records needed'}</Badge></div>}
       {error && <div ref={errorRef} tabIndex={-1}><ErrorNotice error={error} onRetry={() => setReload(value => value + 1)} /></div>}
       {message && <Notice tone="success">{message}</Notice>}
       {!data && !error && <Loading label="Loading bachelor project..." />}
@@ -117,7 +117,6 @@ export default function BachelorProjectCard({ studentId, onSaved, onManageCourse
           {hasProject && <p className="field-hint">The project is included in this term. Manage accompanying courses in the Schedule tab. Their hours follow the extra-hours approval and payment process.</p>}
         </>}
       </form>}
-      {data && <div><button type="button" className="btn btn-secondary btn-sm" onClick={onManageCourses}>Go to Schedule</button></div>}
     </div>
   </section>
 }

@@ -4,7 +4,7 @@ import { Badge, ErrorNotice, Loading, Notice } from '../../components/ui'
 import DataTable from '../../components/DataTable'
 import { creditLimitMessage, focusError, readableError } from './selectionFeedback'
 
-export default function EligibleCourseList({ studentId, termId, onChanged }) {
+export default function EligibleCourseList({ studentId, termId, onChanged, disabled = false }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -70,7 +70,7 @@ export default function EligibleCourseList({ studentId, termId, onChanged }) {
       <tbody>{courses.map(course => <tr key={course.offeringId}>
         <td><strong>{course.code}</strong><span className="cell-sub">{course.name}</span>{removing && !eligibleIds.has(course.offeringId) && <span className="cell-sub">No longer eligible for addition. You can remove it from this draft.</span>}</td>
         <td>{course.creditHours}</td>
-        <td><button type="button" className="btn btn-secondary btn-sm" disabled={!data.canEdit || Boolean(busy) || (removing ? !course.removable : data.missingMandatory > 0)} onClick={() => changeCourse(course, removing)} aria-label={`${removing ? 'Remove' : 'Add'} ${course.code}`}>
+        <td><button type="button" className="btn btn-secondary btn-sm" disabled={disabled || !data.canEdit || Boolean(busy) || (removing ? !course.removable : data.missingMandatory > 0)} onClick={() => changeCourse(course, removing)} aria-label={`${removing ? 'Remove' : 'Add'} ${course.code}`}>
           {busy === course.offeringId ? 'Saving...' : removing ? (course.removable ? 'Remove' : 'Needs review') : 'Add to draft'}
         </button></td>
       </tr>)}</tbody>

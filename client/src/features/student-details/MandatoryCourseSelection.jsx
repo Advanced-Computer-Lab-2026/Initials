@@ -4,7 +4,7 @@ import { Badge, ErrorNotice, Loading, Notice } from '../../components/ui'
 import { creditLimitMessage, focusError, readableError } from './selectionFeedback'
 import './BachelorProjectCard.css'
 
-export default function MandatoryCourseSelection({ studentId, termId, onSaved }) {
+export default function MandatoryCourseSelection({ studentId, termId, onSaved, onSelectionChange, disabled = false }) {
   const [data, setData] = useState(null)
   const [selectedIds, setSelectedIds] = useState([])
   const [error, setError] = useState('')
@@ -26,12 +26,14 @@ export default function MandatoryCourseSelection({ studentId, termId, onSaved })
         if (controller.signal.aborted) return
         setData(body)
         const saved = new Set((body.schedule?.courses || []).map(course => String(course.courseOffering)))
-        setSelectedIds(body.candidates.filter(course => saved.has(String(course.offeringId))).map(course => String(course.offeringId)))
+        const ids = body.candidates.filter(course => saved.has(String(course.offeringId))).map(course => String(course.offeringId))
+        setSelectedIds(ids)
+        onSelectionChange?.({ termId, offeringIds: ids, hours: (body.schedule?.courses || []).reduce((hours, course) => hours + course.creditHours, 0), dirty: false })
       } catch (err) { if (!controller.signal.aborted) setError(readableError(err)) }
     }
     load()
     return () => controller.abort()
-  }, [studentId, termId, reload])
+  }, [studentId, termId, reload, onSelectionChange])
 
   async function save(event) {
     event.preventDefault()
@@ -66,20 +68,23 @@ export default function MandatoryCourseSelection({ studentId, termId, onSaved })
       {error && <div ref={errorRef} tabIndex={-1}><ErrorNotice error={error} onRetry={() => setReload(value => value + 1)} /></div>}
       {message && <Notice tone="success">{message}</Notice>}
       {data && <form className="stack" onSubmit={save}>
-        <div className="selection-feedback" aria-live="polite"><div className="bachelor-counts"><span><strong>{data.allowedHours ?? '-'}</strong> Standard allowance</span><span><strong>{mandatoryHours}</strong> Required hours selected</span><span><strong>{total}</strong> Total selected hours</span><span><strong>{remaining === null ? '-' : Math.max(0, remaining)}</strong> Standard hours left</span></div>
+        <div aria-live="polite">
           {creditIssue ? <p className="selection-error" role="alert">{creditIssue}</p> : remaining !== null && remaining <= 0 && <p className="selection-help">The standard allowance is full. Additional courses require extra-hours approval.</p>}
         </div>
         {!data.candidates.length && <p className="field-hint">No failed or unattended mandatory courses remain.</p>}
         {data.candidates.map(course => <label key={course.id} className="bachelor-course">
-          <input type="checkbox" checked={selectedIds.includes(String(course.offeringId))} disabled={saving || data.schedule?.status !== 'Draft' || Boolean(course.unavailableReason)} onChange={() => {
+          <input type="checkbox" checked={selectedIds.includes(String(course.offeringId))} disabled={disabled || saving || data.schedule?.status !== 'Draft' || Boolean(course.unavailableReason)} onChange={() => {
             setError(''); setMessage('')
             const id = String(course.offeringId)
-            setSelectedIds(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id])
+            const next = selectedIds.includes(id) ? selectedIds.filter(value => value !== id) : [...selectedIds, id]
+            setSelectedIds(next)
+            const saved = data.candidates.filter(candidate => data.schedule.courses.some(assignment => String(assignment.courseOffering) === String(candidate.offeringId))).map(candidate => String(candidate.offeringId))
+            onSelectionChange?.({ termId, offeringIds: next, hours: otherHours + data.candidates.filter(candidate => next.includes(String(candidate.offeringId))).reduce((hours, candidate) => hours + candidate.creditHours, 0), dirty: next.length !== saved.length || next.some(value => !saved.includes(value)) })
           }} />
           <span><strong>{course.code} - {course.name}</strong><small style={{ display: 'block', color: 'var(--text-muted)' }}>{course.creditHours} hours - {course.reasons.map(reason => reason === 'failed' ? 'Failed' : 'Unattended').join(', ')}</small>{course.unavailableReason && <small style={{ display: 'block', color: 'var(--text-muted)' }}>{course.unavailableReason}</small>}</span>
           <Badge plain>Required</Badge>
         </label>)}
-        <button className="btn btn-primary" disabled={saving || data.schedule?.status !== 'Draft'} type="submit">{saving ? 'Saving...' : 'Save mandatory courses'}</button>
+        <button className="btn btn-primary" disabled={disabled || saving || data.schedule?.status !== 'Draft'} type="submit">{saving ? 'Saving...' : 'Save mandatory courses'}</button>
         {data.schedule?.status !== 'Draft' && <p className="field-hint">Create or reopen a draft before selecting mandatory courses.</p>}
       </form>}
     </div>

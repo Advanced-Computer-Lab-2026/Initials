@@ -19,6 +19,7 @@
 .advising-tabs [role="tab"]:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; border-radius: 4px; }
 .advising-workspace > [role="tabpanel"][hidden] { display: none; }
 .advising-workspace > [role="tabpanel"]:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+.advising-workspace > [role="tabpanel"] { padding-top: 16px; }
 .advising-workflow-section { border: 0; }
 .advising-preferences-tab .panel-body { display: grid; gap: 20px; justify-items: start; }
 .advising-preferences-tab .compact-preferences { width: 100%; max-width: 760px; }
@@ -36,7 +37,13 @@
 .draft-setup { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center; }
 .draft-setup > .field { width: 100%; flex: 1 1 260px; margin: 0; }
 .draft-setup > div:has(.notice), .draft-setup > .notice { flex-basis: 100%; }
-.draft-summary { margin: 0; font-variant-numeric: tabular-nums; }
+.draft-summary { margin: 0; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 10px; }
+.draft-hours-summary { border-top: 1px solid var(--border-subtle); padding-top: 20px; }
+.draft-hours-summary dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0 0 14px; }
+.draft-hours-summary dt { color: var(--text-muted); font-size: .8rem; }
+.draft-hours-summary dd { margin: 5px 0 0; color: var(--text); font-size: 1.6rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.draft-hours-summary dd small { color: var(--text-muted); font-size: .75rem; font-weight: 400; }
+.draft-hours-summary p { margin: 8px 0 0; }
 .draft-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-left: auto; }
 .draft-schedule-link { color: var(--accent); font-size: .875rem; font-weight: 600; text-underline-offset: 4px; }
 .advising-workspace .compact-preferences dl { gap: 8px; }
@@ -78,6 +85,7 @@
 }
 
 @media (max-width: 420px) {
+  .draft-hours-summary dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .advising-summary { grid-template-columns: minmax(0, 1fr); }
   .advising-summary > div + div { border-left: 0; padding-left: 0; }
 }

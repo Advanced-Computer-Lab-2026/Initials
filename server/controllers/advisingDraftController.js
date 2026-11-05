@@ -4,6 +4,9 @@ const Term = require('../models/Term')
 const StudentSchedule = require('../models/StudentSchedule')
 const WorkflowAction = require('../models/WorkflowAction')
 const { pickCurrentTerm } = require('../utils/termRules')
+const { calculateAllowance } = require('../services/advisingEligibility')
+const { getLatestActions } = require('../services/studentWorkflow')
+const { getWorkflowState } = require('../services/workflowStatus')
 
 async function loadDraftStudent(req, res, next) {
   try {
@@ -21,7 +24,9 @@ async function getAdvisingDraft(req, res, next) {
     const termId = req.query.termId || pickCurrentTerm(terms)?._id
     if (termId && !terms.some(term => String(term._id) === String(termId))) return res.status(400).json({ message: 'Select a valid academic term.' })
     const schedule = termId ? await StudentSchedule.findOne({ student: req.draftStudent._id, term: termId }).lean() : null
-    return res.json({ terms, termId, schedule })
+    const latest = termId ? (await getLatestActions([req.draftStudent._id], termId)).get(String(req.draftStudent._id)) : null
+    const editable = ['Not Started', 'Draft', 'Reopened'].includes(getWorkflowState('Advising', latest?.action).status)
+    return res.json({ terms, termId, schedule, canEdit: schedule?.status === 'Draft' && editable, creditHourAllowance: calculateAllowance(req.draftStudent) })
   } catch (error) { next(error) }
 }
 
@@ -59,4 +64,37 @@ async function createAdvisingDraft(req, res, next) {
   }
 }
 
-module.exports = { loadDraftStudent, getAdvisingDraft, createAdvisingDraft }
+async function saveAdvisingDraft(req, res, next) {
+  try {
+    const termId = req.body?.termId
+    if (!mongoose.isObjectIdOrHexString(termId)) return res.status(400).json({ message: 'Select a valid academic term.' })
+    const term = await Term.findById(termId).lean()
+    if (!term) return res.status(404).json({ message: 'Academic term not found.' })
+    const latest = (await getLatestActions([req.draftStudent._id], termId)).get(String(req.draftStudent._id))
+    if (!['Not Started', 'Draft', 'Reopened'].includes(getWorkflowState('Advising', latest?.action).status)) {
+      return res.status(409).json({ message: 'Reopen this schedule before saving changes to its draft.' })
+    }
+    const session = await mongoose.startSession()
+    let schedule
+    try {
+      await session.withTransaction(async () => {
+        schedule = await StudentSchedule.findOne({ student: req.draftStudent._id, term: term._id }).session(session)
+        if (!schedule) throw Object.assign(new Error('Create a draft for this term first.'), { status: 404 })
+        if (schedule.status !== 'Draft') throw Object.assign(new Error('A processed schedule cannot be saved as a draft. Reopen it first.'), { status: 409 })
+        // A checkpoint preserves all selections; completing groups and times is not required.
+        schedule.updatedAt = new Date()
+        await schedule.save({ session })
+        await WorkflowAction.create([{
+          student: req.draftStudent._id, term: term._id, action: 'DRAFT_SAVED',
+          performedBy: { name: req.user.fullName, role: req.user.role },
+        }], { session })
+      })
+    } finally { await session.endSession() }
+    return res.json({ message: 'Draft saved. You can return to this term and continue editing later.', schedule })
+  } catch (error) {
+    if ([404, 409].includes(error.status)) return res.status(error.status).json({ message: error.message })
+    next(error)
+  }
+}
+
+module.exports = { loadDraftStudent, getAdvisingDraft, createAdvisingDraft, saveAdvisingDraft }

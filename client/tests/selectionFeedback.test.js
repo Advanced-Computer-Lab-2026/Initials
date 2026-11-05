@@ -1,6 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { creditLimitMessage, focusError, readableError, readScheduleResponse } from '../src/features/student-details/selectionFeedback.js'
+import { creditLimitMessage, creditHoursSummary, focusError, readableError, readScheduleResponse } from '../src/features/student-details/selectionFeedback.js'
+
+test('Req 73 totals distinguish standard excess, remaining allowance and bachelor extra hours', () => {
+  assert.deepEqual(creditHoursSummary(20, 28), { selected: 20, allowed: 28, extra: 0, remaining: 8 })
+  assert.deepEqual(creditHoursSummary(32, 28), { selected: 32, allowed: 28, extra: 4, remaining: 0 })
+  assert.deepEqual(creditHoursSummary(28, 28), { selected: 28, allowed: 28, extra: 0, remaining: 0 })
+  assert.deepEqual(creditHoursSummary(9, 28, true), { selected: 9, allowed: 28, extra: 9, remaining: 19 })
+  assert.deepEqual(creditHoursSummary(0, null), { selected: 0, allowed: null, extra: null, remaining: null })
+})
 
 test('Scheduling responses explain an unavailable backend and incomplete replies without assuming a save failed', async () => {
   await assert.rejects(readScheduleResponse(new Response('', { status: 502 })), /backend is running.*check whether it succeeded/)

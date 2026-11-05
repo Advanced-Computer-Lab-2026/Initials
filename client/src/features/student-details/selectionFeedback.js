@@ -1,3 +1,7 @@
+export function creditHoursSummary(selected, allowed, bachelor = false) {
+  return { selected, allowed: allowed ?? null, extra: bachelor ? selected : allowed == null ? null : Math.max(0, selected - allowed), remaining: allowed == null ? null : Math.max(0, allowed - selected) }
+}
+
 export function creditLimitMessage(courses, allowedHours, approvals = [], increaseAllowed = true) {
   if (allowedHours === null || allowedHours === undefined) return 'The credit-hour allowance is unavailable. Complete the student GPA and semester details before saving courses.'
   const covered = new Map()

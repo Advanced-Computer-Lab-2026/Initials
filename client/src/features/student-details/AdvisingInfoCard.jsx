@@ -74,16 +74,15 @@ export default function AdvisingInfoCard({ studentId }) {
         {tabs.map(([name, label], index) => <button key={name} type="button" role="tab" id={tabId(name)} aria-controls={`${tabId(name)}-panel`} aria-selected={activeTab === name} tabIndex={activeTab === name ? 0 : -1} onClick={() => setActiveTab(name)} onKeyDown={event => moveTab(event, index)}>{label}</button>)}
       </div>
       <div role="tabpanel" id={`${tabId('schedule')}-panel`} aria-labelledby={tabId('schedule')} hidden={activeTab !== 'schedule'} tabIndex={0}>
-        <AdvisingDraftCard key={`draft-${studentId}`} studentId={studentId} onViewPreferences={() => setActiveTab('preferences')} />
+        <AdvisingDraftCard key={`draft-${studentId}`} studentId={studentId} />
       </div>
       <div role="tabpanel" id={`${tabId('preferences')}-panel`} aria-labelledby={tabId('preferences')} hidden={activeTab !== 'preferences'} tabIndex={0}>
         <section className="advising-preferences-tab">
-          <div className="panel-header"><div><h2>Scheduling preferences</h2><p>Review the student's requests when choosing course times. Preferences are optional.</p></div></div>
-          <div className="panel-body"><StudentPreferencesView compact key={studentId} studentId={studentId} /><button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveTab('schedule')}>Back to schedule</button></div>
+          <div className="panel-body"><p className="field-hint">Review the student's requests when choosing course times. Preferences are optional.</p><StudentPreferencesView compact key={studentId} studentId={studentId} /></div>
         </section>
       </div>
       <div role="tabpanel" id={`${tabId('bachelor')}-panel`} aria-labelledby={tabId('bachelor')} hidden={activeTab !== 'bachelor'} tabIndex={0}>
-        <BachelorProjectCard key={studentId} studentId={studentId} onSaved={() => setReload(value => value + 1)} onManageCourses={() => setActiveTab('schedule')} />
+        <BachelorProjectCard key={studentId} studentId={studentId} onSaved={() => setReload(value => value + 1)} />
       </div>
     </>}
   </section>
