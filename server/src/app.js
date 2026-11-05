@@ -41,6 +41,7 @@ app.use('/api/advisors', require('../routes/advisorRoutes'))
 app.use('/api/teaching', require('../routes/teachingRoutes'))
 app.use('/api/wallet', require('../routes/walletRoutes'))
 app.use('/api/preferences', require('../routes/preferenceRoutes'))
+app.use('/api/slot-change-requests', require('../routes/slotChangeRequestRoutes'))
 app.use('/api/academic', createAcademicRouter({
   models: academicModels,
   authenticate: protect,

@@ -69,6 +69,7 @@ export function navigationFor(user) {
         // Whole-schedule swaps are for normal students only (req 34).
         ...(advising ? [] : [{ name: 'Swap groups', path: '/student/swap-groups', icon: 'swap', description: 'Find tutorials you could swap your whole schedule into.' }]),
         ...(advising ? [{ name: 'Scheduling preferences', path: '/scheduling-preferences', icon: 'sliders', description: 'Tell your advisor which days and times suit you.' }] : []),
+        ...(advising ? [{ name: 'Slot-change requests', path: '/student/slot-change-requests', icon: 'swap', description: 'Review or withdraw a pending request to change a course slot.' }] : []),
       ],
     })
     groups.push({
