@@ -1,9 +1,25 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { courseCategory, validateBachelorCourses, extraHoursFor } = require('../services/bachelorProjectService')
+const { courseCategory, validateBachelorCourses, extraHoursFor, projectAttemptProblem } = require('../services/bachelorProjectService')
 const StudentSchedule = require('../models/StudentSchedule')
 
 const course = (id, name, courseType = 'core') => ({ _id: String(id), name, courseType, creditHours: 4 })
+
+test('A bachelor project can be planned once, passed once and retaken only after failure in a later term', () => {
+  const winter = { _id: 'winter', season: 'Winter', academicYear: '2026-2027', termStart: '2026-09-01' }
+  const spring = { _id: 'spring', season: 'Spring', academicYear: '2026-2027', termStart: '2027-02-01' }
+  const attempt = outcome => [{ term: winter, bachelorProject: { season: 'Winter', ...(outcome ? { outcome } : {}) } }]
+  assert.equal(projectAttemptProblem([], winter), null)
+  assert.equal(projectAttemptProblem(attempt('pending'), winter), null)
+  assert.match(projectAttemptProblem(attempt('pending'), spring), /already scheduled in Winter 2026-2027/)
+  assert.match(projectAttemptProblem(attempt(), spring), /recorded failure/) // Old schedules without an outcome stay active.
+  assert.match(projectAttemptProblem(attempt('passed'), spring), /already passed/)
+  assert.match(projectAttemptProblem(attempt('passed'), winter), /already passed/)
+  assert.equal(projectAttemptProblem(attempt('failed'), spring), null)
+  assert.match(projectAttemptProblem(attempt('failed'), winter), /later/)
+  assert.match(projectAttemptProblem([{ term: spring, bachelorProject: { season: 'Spring', outcome: 'failed' } }], winter), /later/)
+  assert.match(projectAttemptProblem([...attempt('failed'), { term: spring, bachelorProject: { season: 'Spring', outcome: 'pending' } }], winter), /already scheduled/)
+})
 
 test('Req 60 uses the specified humanities list rather than every huma course', () => {
   for (const name of ['German 1', 'German 4', 'Seminar', 'Introduction to Management', 'Project Management']) {

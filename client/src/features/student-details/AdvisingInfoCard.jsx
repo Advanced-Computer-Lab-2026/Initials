@@ -4,6 +4,7 @@ import { ErrorNotice, Loading } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import BachelorProjectCard from './BachelorProjectCard'
 import AdvisingDraftCard from './AdvisingDraftCard'
+import StudentPreferencesView from '../../components/StudentPreferencesView'
 
 export default function AdvisingInfoCard({ studentId }) {
   const { user } = useAuth()
@@ -11,6 +12,21 @@ export default function AdvisingInfoCard({ studentId }) {
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [termId, setTermId] = useState('')
+  const [activeTab, setActiveTab] = useState('schedule')
+  const tabs = [['schedule', 'Schedule'], ['preferences', 'Preferences'], ['bachelor', 'Bachelor project']]
+  const tabId = name => `advising-${studentId}-${name}`
+
+  function moveTab(event, index) {
+    let next
+    if (event.key === 'ArrowRight') next = (index + 1) % tabs.length
+    else if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = tabs.length - 1
+    else return
+    event.preventDefault()
+    setActiveTab(tabs[next][0])
+    event.currentTarget.parentElement.querySelectorAll('[role="tab"]')[next].focus()
+  }
   useEffect(() => {
     function refresh(event) {
       if (event.detail.studentId !== studentId) return
@@ -40,12 +56,12 @@ export default function AdvisingInfoCard({ studentId }) {
     return () => controller.abort()
   }, [studentId, reload, termId])
   const canManageProject = user?.role === 'coordinator' || (user?.role === 'ta' && user.inAdvisingSystem)
-  return <><section className="panel">
+  return <section className="panel advising-workspace" aria-label="Advising workspace"><section className="advising-overview">
     <div className="panel-header"><h2>Advising information</h2></div>
     <div className="panel-body">
       {error ? <ErrorNotice error={error} onRetry={() => setReload(value => value + 1)} />
         : !data ? <Loading label="Loading advising information..." />
-          : <dl className="detail-grid">
+          : <dl className="detail-grid advising-summary">
             <div><dt>Advising reason</dt><dd>{data.advisingReason}</dd></div>
             <div><dt>Credit-hour allowance</dt><dd>{data.creditHourAllowance.allowedHours === null ? 'Cannot calculate' : `${data.creditHourAllowance.allowedHours} hours`}<small>{data.creditHourAllowance.explanation}</small></dd></div>
             <div><dt>Schedule status</dt><dd>{data.scheduleStatus}</dd></div>
@@ -53,6 +69,22 @@ export default function AdvisingInfoCard({ studentId }) {
           </dl>}
     </div>
   </section>
-    {canManageProject && <><AdvisingDraftCard key={`draft-${studentId}`} studentId={studentId} /><BachelorProjectCard key={studentId} studentId={studentId} onSaved={() => setReload(value => value + 1)} /></>}
-  </>
+    {canManageProject && <>
+      <div className="advising-tabs" role="tablist" aria-label="Advising tools">
+        {tabs.map(([name, label], index) => <button key={name} type="button" role="tab" id={tabId(name)} aria-controls={`${tabId(name)}-panel`} aria-selected={activeTab === name} tabIndex={activeTab === name ? 0 : -1} onClick={() => setActiveTab(name)} onKeyDown={event => moveTab(event, index)}>{label}</button>)}
+      </div>
+      <div role="tabpanel" id={`${tabId('schedule')}-panel`} aria-labelledby={tabId('schedule')} hidden={activeTab !== 'schedule'} tabIndex={0}>
+        <AdvisingDraftCard key={`draft-${studentId}`} studentId={studentId} onViewPreferences={() => setActiveTab('preferences')} />
+      </div>
+      <div role="tabpanel" id={`${tabId('preferences')}-panel`} aria-labelledby={tabId('preferences')} hidden={activeTab !== 'preferences'} tabIndex={0}>
+        <section className="advising-preferences-tab">
+          <div className="panel-header"><div><h2>Scheduling preferences</h2><p>Review the student's requests when choosing course times. Preferences are optional.</p></div></div>
+          <div className="panel-body"><StudentPreferencesView compact key={studentId} studentId={studentId} /><button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveTab('schedule')}>Back to schedule</button></div>
+        </section>
+      </div>
+      <div role="tabpanel" id={`${tabId('bachelor')}-panel`} aria-labelledby={tabId('bachelor')} hidden={activeTab !== 'bachelor'} tabIndex={0}>
+        <BachelorProjectCard key={studentId} studentId={studentId} onSaved={() => setReload(value => value + 1)} onManageCourses={() => setActiveTab('schedule')} />
+      </div>
+    </>}
+  </section>
 }

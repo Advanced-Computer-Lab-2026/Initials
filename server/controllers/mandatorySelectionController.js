@@ -6,7 +6,8 @@ const { Slot } = require('../models/Slot')
 const { getLatestActions } = require('../services/studentWorkflow')
 const { getWorkflowState } = require('../services/workflowStatus')
 const { loadMandatorySelection, approvedHoursFor, validateMandatoryPriority } = require('../services/mandatorySelectionService')
-const { validateBachelorCourses, extraHoursFor, offeringProblem } = require('../services/bachelorProjectService')
+const { courseCategory, validateBachelorCourses, extraHoursFor, offeringProblem } = require('../services/bachelorProjectService')
+const { eligibleOtherCourses } = require('../services/eligibleCourseService')
 
 async function loadSelection(req, res, next) {
   try {
@@ -105,4 +106,34 @@ async function saveMandatorySelection(req, res, next) {
   }
 }
 
-module.exports = { loadSelection, getMandatorySelection, saveMandatorySelection }
+async function getEligibleCourses(req, res, next) {
+  try {
+    const schedule = await StudentSchedule.findOne({ student: req.draftStudent._id, term: req.mandatoryTerm._id }).lean()
+    const selection = req.mandatorySelection
+    const latest = (await getLatestActions([req.draftStudent._id], req.mandatoryTerm._id)).get(String(req.draftStudent._id))
+    const status = getWorkflowState('Advising', latest?.action).status
+    const mandatory = new Set(selection.mandatory.map(course => course.id))
+    const selectedCourses = (schedule?.courses || []).map(assignment => {
+      const course = selection.offerings.find(row => String(row._id) === String(assignment.courseOffering))?.course
+      return { offeringId: String(assignment.courseOffering), courseId: course ? String(course._id) : null,
+        code: course?.courseCode || course?.code || 'Unavailable course', name: course?.name || 'Ask the coordinator to restore this course reference.',
+        creditHours: assignment.creditHours, bachelorCategory: course ? courseCategory(course) : null,
+        removable: Boolean(course) && !mandatory.has(String(course._id)) }
+    })
+    const selectedIds = new Set(selectedCourses.map(course => course.courseId))
+    return res.json({
+      term: { id: req.mandatoryTerm._id, season: req.mandatoryTerm.season, academicYear: req.mandatoryTerm.academicYear },
+      courses: eligibleOtherCourses(req.draftStudent, req.mandatoryTerm, selection, schedule),
+      selectedCourses: selectedCourses.filter(course => !mandatory.has(course.courseId)),
+      selectedAllCourses: selectedCourses.map(course => ({ id: course.courseId, creditHours: course.creditHours, bachelorCategory: course.bachelorCategory })),
+      allowedHours: selection.allowance.allowedHours,
+      creditApprovals: selection.allowance.increaseAllowed ? selection.approvals : [],
+      extraHoursAllowed: selection.allowance.increaseAllowed === true,
+      missingMandatory: selection.mandatory.filter(course => !course.unavailableReason && !selectedIds.has(course.id)).length,
+      canEdit: schedule?.status === 'Draft' && ['Not Started', 'Draft', 'Reopened'].includes(status),
+      hasDraft: Boolean(schedule), hasBachelorProject: Boolean(schedule?.bachelorProject?.season),
+    })
+  } catch (error) { next(error) }
+}
+
+module.exports = { loadSelection, getMandatorySelection, saveMandatorySelection, getEligibleCourses }

@@ -1,6 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { creditLimitMessage, focusError, readableError } from '../src/features/student-details/selectionFeedback.js'
+import { creditLimitMessage, focusError, readableError, readScheduleResponse } from '../src/features/student-details/selectionFeedback.js'
+
+test('Scheduling responses explain an unavailable backend and incomplete replies without assuming a save failed', async () => {
+  await assert.rejects(readScheduleResponse(new Response('', { status: 502 })), /backend is running.*check whether it succeeded/)
+  await assert.rejects(readScheduleResponse(new Response('')), /check whether your change was saved/)
+  await assert.rejects(readScheduleResponse(new Response('<html>error</html>', { status: 500 })), /incomplete response/)
+  assert.deepEqual(await readScheduleResponse(Response.json({ message: 'Required courses must stay selected.' }, { status: 409 })), { message: 'Required courses must stay selected.' })
+  assert.deepEqual(await readScheduleResponse(Response.json({ schedule: { status: 'Draft' } })), { schedule: { status: 'Draft' } })
+})
 
 test('Credit selection feedback distinguishes the exact limit, approved hours and probation', () => {
   const courses = [{ id: 'required', creditHours: 28 }, { id: 'optional', creditHours: 4 }]

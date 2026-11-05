@@ -50,4 +50,23 @@ function offeringProblem(offering, student, completed) {
   return null
 }
 
-module.exports = { courseCategory, validateBachelorCourses, extraHoursFor, offeringProblem }
+function projectAttemptProblem(attempts, term) {
+  if (attempts.some(attempt => attempt.bachelorProject.outcome === 'passed')) {
+    return 'This student has already passed the bachelor project. It cannot be added again.'
+  }
+  const other = attempts.find(attempt => String(attempt.term?._id || attempt.term) !== String(term._id) && attempt.bachelorProject.outcome !== 'failed')
+  if (other) {
+    const label = other.term?.season && other.term?.academicYear ? `${other.term.season} ${other.term.academicYear}` : 'another term'
+    return `The bachelor project is already scheduled in ${label}. Another attempt is allowed only after a recorded failure.`
+  }
+  for (const attempt of attempts.filter(attempt => attempt.bachelorProject.outcome === 'failed')) {
+    const previousStart = new Date(attempt.term?.termStart).getTime()
+    const selectedStart = new Date(term.termStart).getTime()
+    if (String(attempt.term?._id || attempt.term) === String(term._id) || !Number.isFinite(previousStart) || !Number.isFinite(selectedStart) || selectedStart <= previousStart) {
+      return 'A failed bachelor project may be retaken only in a later Winter or Spring term. Select a later term.'
+    }
+  }
+  return null
+}
+
+module.exports = { courseCategory, validateBachelorCourses, extraHoursFor, offeringProblem, projectAttemptProblem }

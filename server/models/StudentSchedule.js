@@ -42,6 +42,7 @@ const studentScheduleSchema = new mongoose.Schema(
     // Req. 60: the project is separate from the maximum four accompanying courses.
     bachelorProject: {
       season: { type: String, enum: ['Winter', 'Spring'] },
+      outcome: { type: String, enum: ['pending', 'passed', 'failed'], default: 'pending' },
     },
     extraHours: {
       total: { type: Number, min: 0, default: 0 },

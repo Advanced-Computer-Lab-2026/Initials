@@ -34,16 +34,17 @@ test('Req 60 saves and reloads a project draft, enforces roles, and rejects inva
     { course: core._id, outcome: 'failed', countsTowardCompletion: false },
   ]
   const terms = [
-    { _id: id(20), season: 'Winter', academicYear: '2026-2027', isCurrent: true },
-    { _id: id(21), season: 'Spring', academicYear: '2026-2027' },
+    { _id: id(20), season: 'Winter', academicYear: '2026-2027', isCurrent: true, termStart: '2026-09-01' },
+    { _id: id(21), season: 'Spring', academicYear: '2026-2027', termStart: '2027-02-01' },
     { _id: id(22), season: 'Summer Round 1', academicYear: '2026-2027' },
   ]
   const offering = { _id: id(30), term: terms[0]._id, course: core, isPublished: true, eligibleGroups: [{ major: 'CS', semester: 7 }] }
   let saved = null
+  let history = []
   let action = null
   const targets = [[User, 'findById'], [Student, 'findOne'], [Student, 'findById'], [Curriculum, 'findById'],
     [Course, 'find'], [CourseResult, 'find'], [CourseOffering, 'find'], [StudentSchedule, 'findOne'],
-    [StudentSchedule, 'create'], [Term, 'find'], [Term, 'findById'], [WorkflowAction, 'aggregate'],
+    [StudentSchedule, 'create'], [StudentSchedule, 'find'], [Student, 'updateOne'], [Term, 'find'], [Term, 'findById'], [WorkflowAction, 'aggregate'],
     [WorkflowAction, 'create'], [mongoose, 'startSession'], [mandatorySelectionService, 'loadMandatorySelection']]
   const originals = targets.map(([target, key]) => target[key])
   User.findById = userId => ({ select: async () => accounts.find(user => user._id === String(userId)) })
@@ -60,8 +61,18 @@ test('Req 60 saves and reloads a project draft, enforces roles, and rejects inva
     const found = saved && String(filter.term) === String(saved.term) ? saved : null
     return { lean: async () => found, session: async () => found }
   }
+  StudentSchedule.find = () => {
+    const query = { populate: () => query, session: () => query, lean: async () => history.map(row => ({ ...row, term: terms.find(term => term._id === row.term) })) }
+    return query
+  }
+  Student.updateOne = async (_filter, update, options) => {
+    assert.equal(update.$inc.__v, 1)
+    assert.ok(options.session)
+    return { matchedCount: 1 }
+  }
   StudentSchedule.create = async rows => {
     saved = { ...rows[0], _id: id(40), set(values) { Object.assign(this, values) }, async save() { return this } }
+    history.push(saved)
     return [saved]
   }
   Term.find = () => ({ sort: () => ({ lean: async () => terms.filter(term => term.season !== 'Summer Round 1') }) })
@@ -109,10 +120,25 @@ test('Req 60 saves and reloads a project draft, enforces roles, and rejects inva
     assert.equal(saved.extraHours.approvalStatus, 'Approved')
     assert.equal(saved.extraHours.paymentStatus, 'Paid')
 
+    response = await request(accounts[0], { termId: terms[1]._id, offeringIds: [], outcome: 'failed' })
+    assert.equal(response.status, 409)
+    assert.match((await response.json()).message, /already scheduled in Winter/)
+    const springView = await (await request(accounts[0], undefined, `?termId=${terms[1]._id}`)).json()
+    assert.match(springView.projectRestriction, /already scheduled in Winter/)
+    assert.equal(saved.bachelorProject.outcome, 'pending')
+    saved.bachelorProject.outcome = 'passed'
+    assert.equal((await request(accounts[0], { termId: terms[1]._id, offeringIds: [] })).status, 409)
+    saved.bachelorProject.outcome = 'failed'
     response = await request(accounts[0], { termId: terms[1]._id, offeringIds: [] })
     assert.equal(response.status, 200)
     assert.equal(saved.bachelorProject.season, 'Spring')
     assert.equal(saved.extraHours.approvalStatus, 'Not Required')
+    assert.equal(saved.bachelorProject.outcome, 'pending')
+    assert.equal(history.length, 2)
+    assert.equal(history[0].bachelorProject.outcome, 'failed') // Keep the failed attempt as history.
+    assert.equal((await request(accounts[0], body)).status, 409)
+    saved = null
+    history = []
     assert.equal((await request(accounts[0], { ...body, termId: terms[2]._id })).status, 400)
     assert.equal((await request(accounts[0], { ...body, offeringIds: [offering._id, offering._id] })).status, 400)
     assert.equal((await request(accounts[0], undefined, '?termId=invalid')).status, 400)

@@ -23,7 +23,7 @@ test('Req 63 saves mandatory courses first and requires real scoped extra-hour a
   const accounts = [{ _id: id(1), role: 'coordinator', isActive: true }, { _id: id(2), role: 'ta', inAdvisingSystem: true, isActive: true }, { _id: id(3), role: 'student', isActive: true }]
   const student = { _id: id(10), role: 'student', studentType: 'Advising', isActive: true, currentSemester: 7, gpa: 2, major: 'CS', curriculum: id(11) }
   const term = { _id: id(20), season: 'Winter', academicYear: '2026-2027' }
-  const courses = [1, 2, 3].map(number => ({ _id: id(30 + number), courseCode: `C${number}`, name: `Course ${number}`, courseType: 'core', creditHours: number < 3 ? 14 : 4, recommendedSemester: 3, prerequisites: [] }))
+  const courses = [1, 2, 3].map(number => ({ _id: id(30 + number), courseCode: `C${number}`, name: `Course ${number}`, courseType: number === 3 ? 'elective' : 'core', creditHours: number < 3 ? 14 : 4, recommendedSemester: 3, offeringSeason: ['Winter'], prerequisites: [] }))
   const offerings = courses.map((course, index) => ({ _id: id(40 + index), course, term: term._id, isPublished: true, eligibleGroups: [{ major: 'CS', semester: 7 }] }))
   const curriculum = { requirements: courses.slice(0, 2).map(course => ({ key: course.courseCode, courseIds: [course._id], requiredCount: 1 })) }
   const results = courses.slice(0, 2).map(course => ({ course: course._id, outcome: 'failed', countsTowardCompletion: false }))
@@ -42,7 +42,7 @@ test('Req 63 saves mandatory courses first and requires real scoped extra-hour a
   Course.find = () => ({ lean: async () => courses })
   CourseResult.find = () => ({ lean: async () => results })
   Registration.find = () => ({ lean: async () => [] })
-  CourseOffering.find = () => ({ populate: () => ({ lean: async () => offerings.filter(row => row.isPublished) }) })
+  CourseOffering.find = () => ({ populate: () => ({ lean: async () => offerings }) })
   StudentSchedule.findOne = () => ({ lean: async () => schedule, session: async () => schedule })
   Term.findById = value => ({ lean: async () => value === term._id ? term : null })
   WorkflowAction.aggregate = async () => []
@@ -62,12 +62,33 @@ test('Req 63 saves mandatory courses first and requires real scoped extra-hour a
     ...(ids ? { body: JSON.stringify({ termId: term._id, offeringIds: ids }) } : {}),
   })
   const assignment = index => ({ courseOffering: offerings[index]._id, creditHours: courses[index].creditHours, lectureSlots: [], tutorialSlots: [], labSlots: [] })
+  async function eligible(user, termId = term._id) {
+    const response = await fetch(base.replace('/mandatory-courses', '/eligible-courses') + `?termId=${termId}`, {
+      headers: user ? { Authorization: `Bearer ${jwt.sign({ id: user._id }, process.env.JWT_SECRET)}` } : {},
+    })
+    return { status: response.status, data: await response.json() }
+  }
+  const optional = (user, index, removing = false) => fetch(base.replace('/mandatory-courses', '/courses') + (removing ? `/${offerings[index]._id}?termId=${term._id}` : ''), {
+    method: removing ? 'DELETE' : 'POST',
+    headers: { 'Content-Type': 'application/json', ...(user ? { Authorization: `Bearer ${jwt.sign({ id: user._id }, process.env.JWT_SECRET)}` } : {}) },
+    ...(!removing ? { body: JSON.stringify({ termId: term._id, offeringId: offerings[index]._id }) } : {}),
+  })
   try {
     assert.equal((await request(null)).status, 401)
     assert.equal((await request(accounts[2], [offerings[0]._id])).status, 403)
     const initial = await (await request(accounts[0])).json()
     assert.equal(initial.candidates.length, 2)
     assert.equal(initial.allowedHours, 28)
+    assert.equal((await eligible(null)).status, 401)
+    assert.equal((await eligible(accounts[2])).status, 403)
+    assert.equal((await eligible(accounts[0], 'invalid')).status, 400)
+    for (const user of accounts.slice(0, 2)) {
+      const response = await eligible(user)
+      assert.equal(response.status, 200)
+      assert.deepEqual(response.data.courses.map(course => course.code), ['C3'])
+      assert.equal(response.data.courses[0].alreadySelected, false)
+    }
+    assert.equal(actions.length, 0) // Viewing eligibility does not write a draft or workflow event.
     assert.equal((await request(accounts[1], [offerings[0]._id, offerings[1]._id])).status, 200)
     assert.equal(schedule.totalCreditHours, 28)
     assert.equal(actions[0].action, 'DRAFT_SAVED')
@@ -75,12 +96,14 @@ test('Req 63 saves mandatory courses first and requires real scoped extra-hour a
     assert.equal((await request(accounts[0], [offerings[0]._id, offerings[0]._id])).status, 400)
 
     schedule.courses = [assignment(0), assignment(2)]
+    assert.equal((await eligible(accounts[0])).data.courses[0].alreadySelected, true)
     assert.equal((await request(accounts[0], [offerings[0]._id])).status, 409) // Optional course cannot precede the second mandatory course.
     assert.equal((await request(accounts[0], [offerings[0]._id, offerings[1]._id])).status, 409) // 32 hours requires approval.
     approvals = [{ courses: [id(99)], hours: 10 }]
     assert.equal((await request(accounts[0], [offerings[0]._id, offerings[1]._id])).status, 409)
     approvals = [{ courses: [courses[2]._id], hours: 4 }]
     results.push({ course: courses[2]._id, outcome: 'passed', countsTowardCompletion: true })
+    assert.deepEqual((await eligible(accounts[0])).data.courses, [])
     assert.equal((await request(accounts[0], [offerings[0]._id, offerings[1]._id])).status, 409)
     results.pop()
     assert.equal((await request(accounts[0], [offerings[0]._id, offerings[1]._id])).status, 200)
@@ -101,6 +124,76 @@ test('Req 63 saves mandatory courses first and requires real scoped extra-hour a
     assert.deepEqual(released, [id(60)])
     schedule.status = 'Processed'
     assert.equal((await request(accounts[0], [offerings[0]._id])).status, 409)
+    assert.equal((await optional(accounts[0], 2)).status, 409)
+    schedule.status = 'Draft'
+    schedule.courses = []
+    assert.equal((await optional(null, 2)).status, 401)
+    assert.equal((await optional(accounts[2], 2)).status, 403)
+    assert.equal((await optional(accounts[0], 2)).status, 409) // Mandatory courses first.
+    assert.equal((await optional(accounts[0], 0)).status, 409)
+    schedule.courses = [assignment(0), assignment(1)]
+    assert.equal((await optional(accounts[0], 0, true)).status, 409) // Required courses are protected.
+    approvals = []
+    assert.equal((await optional(accounts[0], 2)).status, 409) // Pending or absent approval cannot increase the allowance.
+    approvals = [{ courses: [courses[2]._id], hours: 4 }]
+    offerings[2].isPublished = false
+    assert.equal((await optional(accounts[0], 2)).status, 409)
+    offerings[2].isPublished = true
+    assert.equal((await optional(accounts[1], 2)).status, 201)
+    assert.equal(schedule.totalCreditHours, 32)
+    assert.deepEqual(schedule.courses[2].tutorialSlots, [])
+    assert.equal(schedule.extraHours.approvalStatus, 'Approved')
+    assert.equal(actions.at(-1).action, 'DRAFT_SAVED')
+    assert.equal((await optional(accounts[0], 2)).status, 409)
+    schedule.courses[2].tutorialSlots = [id(61)]
+    offerings[2].isPublished = false
+    assert.equal((await optional(accounts[0], 2, true)).status, 200) // Stale selections remain removable.
+    assert.equal(schedule.totalCreditHours, 28)
+    assert.equal(schedule.extraHours.total, 0)
+    assert.ok(released.includes(id(61)))
+    assert.equal((await optional(accounts[0], 2, true)).status, 404)
+    offerings[2].isPublished = true
+    // Req 69's approval reader changes classification; no approval is fabricated by these endpoints.
+    removed = [courses[1]._id]
+    schedule.courses = [assignment(0)]
+    assert.equal((await optional(accounts[0], 1)).status, 201)
+    assert.equal((await optional(accounts[1], 1, true)).status, 200)
+    removed = []
+    assert.equal((await optional(accounts[0], 1)).status, 409)
+
+    // The same Add/Remove endpoints must enforce Req 60 after a project is included.
+    courses[0].creditHours = 4
+    courses[1].creditHours = 4
+    schedule.courses = [assignment(0), assignment(1)]
+    schedule.bachelorProject = { season: 'Winter' }
+    courses[2].courseType = 'core'
+    assert.equal((await optional(accounts[0], 2)).status, 409) // A third core course.
+    courses[2].courseType = 'huma'
+    courses[2].name = 'Academic Writing'
+    assert.equal((await optional(accounts[0], 2)).status, 409) // Not one of the permitted humanities.
+    courses[2].name = 'German III'
+    assert.equal((await optional(accounts[0], 2)).status, 201)
+    assert.deepEqual(schedule.extraHours, { total: 12, approvalStatus: 'Pending', paymentStatus: 'Awaiting Approval' })
+    for (const name of ['Seminar', 'Project Management']) {
+      const course = { ...courses[2], _id: id(31 + courses.length), courseCode: `H${courses.length}`, name }
+      courses.push(course)
+      offerings.push({ ...offerings[2], _id: id(40 + offerings.length), course })
+    }
+    assert.equal((await optional(accounts[1], 3)).status, 201)
+    assert.equal(schedule.courses.length, 4)
+    assert.equal((await optional(accounts[0], 4)).status, 409) // Four total, two humanities already saved.
+    assert.equal((await optional(accounts[0], 0, true)).status, 409) // Project does not unlock mandatory courses.
+    assert.equal((await optional(accounts[0], 2, true)).status, 200)
+    assert.equal(schedule.extraHours.total, 12)
+    assert.equal((await optional(accounts[0], 4)).status, 201)
+    const projectList = await eligible(accounts[0])
+    assert.equal(projectList.data.hasBachelorProject, true)
+    assert.equal(projectList.data.selectedAllCourses.length, 4)
+    assert.equal(projectList.data.selectedCourses.length, 2)
+    student.gpa = 3.7
+    assert.equal((await optional(accounts[0], 2)).status, 409)
+    assert.equal((await optional(accounts[0], 4, true)).status, 200) // Reducing the draft remains possible.
+    student.gpa = 2
   } finally {
     targets.forEach(([target, key], index) => { target[key] = originals[index] })
     if (oldSecret === undefined) delete process.env.JWT_SECRET

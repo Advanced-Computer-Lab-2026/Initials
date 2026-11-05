@@ -32,3 +32,16 @@ export function focusError(ref) {
 export function readableError(error) {
   return error.message === 'Failed to fetch' ? 'Could not reach the server. Check your connection and try again.' : error.message
 }
+
+export async function readScheduleResponse(response) {
+  if ([502, 503, 504].includes(response.status)) {
+    throw new Error('Could not reach the scheduling server. Make sure the backend is running, then try again. Refresh the schedule before retrying a save to check whether it succeeded.')
+  }
+  const text = await response.text()
+  let body
+  try { body = JSON.parse(text) } catch {
+    throw new Error('The server returned an incomplete response. Refresh the schedule to check whether your change was saved, then try again if needed.')
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('The scheduling server returned an invalid response. Refresh the page and try again.')
+  return body
+}

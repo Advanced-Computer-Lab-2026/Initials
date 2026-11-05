@@ -8,7 +8,7 @@ const WorkflowAction = require('../models/WorkflowAction')
 const { Slot } = require('../models/Slot')
 const { getAdvisingInfo } = require('../services/advisingInfoService')
 const { getLatestActions } = require('../services/studentWorkflow')
-const { courseCategory, validateBachelorCourses, extraHoursFor, offeringProblem } = require('../services/bachelorProjectService')
+const { courseCategory, validateBachelorCourses, extraHoursFor, offeringProblem, projectAttemptProblem } = require('../services/bachelorProjectService')
 const { pickCurrentTerm } = require('../utils/termRules')
 const mandatorySelectionService = require('../services/mandatorySelectionService')
 const models = { Course: require('../models/Course'), Curriculum: require('../models/Curriculum'), CourseResult }
@@ -39,6 +39,8 @@ async function getBachelorProject(req, res, next) {
       return res.status(400).json({ message: 'Select a Winter or Spring term.' })
     }
     const student = req.bachelorStudent
+    const attempts = await StudentSchedule.find({ student: student._id, 'bachelorProject.season': { $exists: true } }).populate('term', 'season academicYear termStart').lean()
+    const projectRestriction = termId ? projectAttemptProblem(attempts, terms.find(term => String(term._id) === String(termId))) : null
     const results = await CourseResult.find({ student: student._id, countsTowardCompletion: true, outcome: { $in: ['passed', 'exempt'] } }).lean()
     const completed = new Set(results.map(result => String(result.course)))
     let schedule = null
@@ -59,7 +61,7 @@ async function getBachelorProject(req, res, next) {
       creditApprovals = selection.allowance.increaseAllowed ? selection.approvals : []
     }
     return res.json({
-      terms, termId, schedule,
+      terms, termId, schedule, projectRestriction,
       mandatoryOfferingIds,
       lockedMandatoryOfferingIds,
       allowedHours: req.advisingInfo.creditHourAllowance.allowedHours,
@@ -123,6 +125,11 @@ async function saveBachelorProject(req, res, next) {
     let schedule
     try {
       await session.withTransaction(async () => {
+        // Serialize project saves for this student so two terms cannot both claim the project.
+        await Student.updateOne({ _id: student._id }, { $inc: { __v: 1 } }, { session })
+        const attempts = await StudentSchedule.find({ student: student._id, 'bachelorProject.season': { $exists: true } }).populate('term', 'season academicYear termStart').session(session).lean()
+        const attemptIssue = projectAttemptProblem(attempts, term)
+        if (attemptIssue) throw Object.assign(new Error(attemptIssue), { status: 409 })
         const existing = await StudentSchedule.findOne({ student: student._id, term: term._id }).session(session)
         if (existing && existing.status !== 'Draft') throw Object.assign(new Error('A processed schedule cannot be replaced by a bachelor draft.'), { status: 409 })
         const requiredIds = new Set(mandatorySelection.mandatory.map(course => String(course.offeringId)))
@@ -142,7 +149,7 @@ async function saveBachelorProject(req, res, next) {
         const leavingSlots = slotsOf(existing?.courses || []).filter(id => !retainedSlots.has(id))
         if (leavingSlots.length) await Slot.updateMany({ _id: { $in: leavingSlots }, assignedCount: { $gt: 0 } }, { $inc: { assignedCount: -1 } }, { session })
         const values = {
-          bachelorProject: { season: term.season }, courses: assignments,
+          bachelorProject: { season: term.season, outcome: existing?.bachelorProject?.outcome || 'pending' }, courses: assignments,
           totalCreditHours: courses.reduce((total, course) => total + course.creditHours, 0),
           extraHours: extraHoursFor(courses), status: 'Draft',
         }

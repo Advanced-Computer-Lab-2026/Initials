@@ -8,6 +8,7 @@ import DataTable from '../../components/DataTable'
 import { Badge, EmptyState, ErrorNotice, Loading, PageHeader } from '../../components/ui'
 import StudentScheduleCard from './StudentScheduleCard.jsx'
 import AdvisingStudentRecords from './AdvisingStudentRecords.jsx'
+import './AdvisingWorkspace.css'
 
 function StudentDetails() {
   const { id: studentId } = useParams()
@@ -70,7 +71,7 @@ function StudentDetails() {
 
       {student && (
         <div className="stack">
-          <section className="panel">
+          <section className="panel student-profile-section">
             <div className="panel-header"><h2>Profile</h2></div>
             <div className="panel-body">
               <dl className="detail-grid">
@@ -84,7 +85,7 @@ function StudentDetails() {
 
           {user.role === 'coordinator' && student.studentType === 'Advising' && <AdvisingStudentRecords studentId={student.id} />}
 
-          <section className="panel">
+          <section className="panel student-history-section">
             <div className="panel-header"><div><h2>Scheduling history</h2><p>Each completed step in this student’s scheduling, oldest first.</p></div></div>
             {student.history.length === 0 ? (
               <EmptyState boxed={false} title="Nothing recorded yet">Steps appear here as the student’s schedule moves forward.</EmptyState>
