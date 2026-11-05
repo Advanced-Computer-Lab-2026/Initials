@@ -32,6 +32,7 @@ app.use('/api/auth', authRoutes)
 app.use('/api/notifications', notificationRoutes)
 app.use('/api/advisor/students', advisorStudentRoutes)
 app.use('/api/advising-info', require('../routes/advisingInfoRoutes'))
+app.use('/api/bachelor-projects', require('../routes/bachelorProjectRoutes'))
 // Schedule routes share the /api/students prefix; unmatched paths fall through to studentRoutes.
 app.use('/api/students', require('../routes/studentScheduleRoutes'))
 app.use('/api/students', studentRoutes)

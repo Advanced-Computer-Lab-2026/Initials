@@ -37,12 +37,16 @@ function calculateAllowance(student) {
 }
 
 function isRpw(course) {
-  const title = `${course.name} ${course.courseCode || course.code || ''}`
-  return /\brpw\b|\bresearch paper writing\b/i.test(title)
+  const code = String(course.courseCode || course.code || '').replace(/\s+/g, '').toUpperCase()
+  return code === 'RPW401' || course.name.trim().toLowerCase() === 'research paper writing'
 }
 
 function isEnglish(course) {
-  return /\benglish\b/i.test(course.name) || isRpw(course)
+  // Only these four courses belong to the English completion requirement.
+  const code = String(course.courseCode || course.code || '').replace(/\s+/g, '').toUpperCase()
+  const name = course.name.trim().toLowerCase()
+  return ['AS102', 'SM101', 'CPS402', 'RPW401'].includes(code) ||
+    ['english for academic purposes', 'scientific methods', 'communication and presentation skills', 'research paper writing'].includes(name)
 }
 
 function unknownEligibility(reason) {
@@ -104,10 +108,7 @@ function calculateBachelorEligibility(curriculum, courses, results) {
     const remainingCount = requiredCount - completedCount
     if (remainingCount <= 0) continue
 
-    if (hasEnglish) {
-      englishIncomplete = true
-      continue
-    }
+    if (requiredCourses.some(course => isEnglish(course) && !completedIds.has(String(course._id)))) englishIncomplete = true
 
     // A later pass clears earlier failures. Repeated failures count as one course.
     const failedCourses = requiredCourses.filter(course => {

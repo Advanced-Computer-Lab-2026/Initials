@@ -5,8 +5,6 @@ import { useApiQuery } from '../hooks/useApiQuery'
 import { EmptyState, ErrorNotice, LoadingBlock, NeedsTerm, PageHeader } from '../components/ui'
 import { SESSION_TYPES, TYPE_LABEL } from '../utils/time'
 import { placementLabel } from '../utils/groups'
-import { useAuth } from '../../../context/AuthContext'
-import { isAdvisingStudent, sampleCourseDetails, sampleRegisteredCourses, sampleStageFor } from '../advisingSampleSchedule'
 
 const TYPE_ACCENT = {
   lecture: 'border-lecture text-lecture',
@@ -17,13 +15,8 @@ const TYPE_ACCENT = {
 // Req 33: the selected course's lecture, tutorial and lab details.
 function CourseDetails({ offeringId }) {
   const { studentId, termId } = useScheduleSession();
-  // Advising students see hardcoded sample data; see advisingSampleSchedule.js.
-  const useSample = isAdvisingStudent(useAuth().user);
-  const path = useSample ? null : `/students/${studentId}/registered-courses/${offeringId}?termId=${termId}`;
-  const query = useApiQuery(path);
-  const { data, error, loading, reload } = useSample
-    ? { data: sampleCourseDetails(offeringId), error: null, loading: false, reload: () => {} }
-    : query;
+  const path = studentId && termId ? `/students/${studentId}/registered-courses/${offeringId}?termId=${termId}` : null;
+  const { data, error, loading, reload } = useApiQuery(path);
 
   if (loading && !data) return <LoadingBlock label="Loading course details" />;
   if (error) return <ErrorNotice error={error} onRetry={reload} />;
@@ -84,20 +77,8 @@ export default function RegisteredCoursesPage() {
   const navigate = useNavigate();
   const { studentId, termId, term } = useScheduleSession();
 
-  // Advising students see hardcoded sample data; see advisingSampleSchedule.js.
-  const useSample = isAdvisingStudent(useAuth().user);
-  const path = !useSample && studentId && termId ? `/students/${studentId}/registered-courses?termId=${termId}` : null;
-  const query = useApiQuery(path);
-  // The sample's stage is picked from the student ID, which the sign-in response does not carry.
-  const profile = useApiQuery(useSample ? '/auth/me' : null);
-  // Until the schedule is Ready for Student Review there is nothing registered to show (req 31).
-  const hidden = { status: 404, message: 'Not ready for review yet' };
-  const sampleResult = !profile.data
-    ? { data: null, error: profile.error, loading: profile.loading, reload: profile.reload }
-    : sampleStageFor(profile.data.user?.studentId).visibleToStudent
-      ? { data: sampleRegisteredCourses(term), error: null, loading: false, reload: () => {} }
-      : { data: null, error: hidden, loading: false, reload: () => {} };
-  const { data, error, loading, reload } = useSample ? sampleResult : query;
+  const path = studentId && termId ? `/students/${studentId}/registered-courses?termId=${termId}` : null;
+  const { data, error, loading, reload } = useApiQuery(path);
 
   if (!studentId || !termId) return <NeedsTerm />;
   if (loading && !data) return <LoadingBlock label="Loading registered courses" />;

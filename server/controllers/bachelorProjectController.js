@@ -1,0 +1,151 @@
+const mongoose = require('mongoose')
+const Student = require('../models/Student')
+const StudentSchedule = require('../models/StudentSchedule')
+const Term = require('../models/Term')
+const CourseOffering = require('../models/CourseOffering')
+const CourseResult = require('../models/CourseResult')
+const WorkflowAction = require('../models/WorkflowAction')
+const { Slot } = require('../models/Slot')
+const { getAdvisingInfo } = require('../services/advisingInfoService')
+const { getLatestActions } = require('../services/studentWorkflow')
+const { courseCategory, validateBachelorCourses, extraHoursFor, offeringProblem } = require('../services/bachelorProjectService')
+const { pickCurrentTerm } = require('../utils/termRules')
+const models = { Course: require('../models/Course'), Curriculum: require('../models/Curriculum'), CourseResult }
+
+async function loadStudent(req, res, next) {
+  try {
+    if (!mongoose.isObjectIdOrHexString(req.params.studentId)) return res.status(400).json({ message: 'Invalid student record ID.' })
+    const student = await Student.findOne({ _id: req.params.studentId, studentType: 'Advising', isActive: true }).lean()
+    if (!student) return res.status(404).json({ message: 'Active advising student not found.' })
+    const terms = await Term.find({ season: { $in: ['Winter', 'Spring'] } }).sort({ termStart: -1 }).lean()
+    const termId = req.body?.termId || req.query.termId || pickCurrentTerm(terms)?._id
+    if (termId && !terms.some(term => String(term._id) === String(termId))) return res.status(400).json({ message: 'Select a valid Winter or Spring term.' })
+    const latest = (await getLatestActions([student._id], termId)).get(String(student._id))
+    req.bachelorTerms = terms
+    req.bachelorTermId = termId
+    req.bachelorStudent = student
+    req.advisingInfo = await getAdvisingInfo(student, models, latest)
+    res.set('Cache-Control', 'private, no-store')
+    next()
+  } catch (error) { next(error) }
+}
+
+async function getBachelorProject(req, res, next) {
+  try {
+    const terms = req.bachelorTerms
+    const termId = req.bachelorTermId
+    if (termId && !terms.some(term => String(term._id) === String(termId))) {
+      return res.status(400).json({ message: 'Select a Winter or Spring term.' })
+    }
+    const student = req.bachelorStudent
+    const results = await CourseResult.find({ student: student._id, countsTowardCompletion: true, outcome: { $in: ['passed', 'exempt'] } }).lean()
+    const completed = new Set(results.map(result => String(result.course)))
+    let schedule = null
+    let offerings = []
+    if (termId) {
+      ;[schedule, offerings] = await Promise.all([
+        StudentSchedule.findOne({ student: student._id, term: termId }).lean(),
+        CourseOffering.find({ term: termId, isPublished: true }).populate('course').lean(),
+      ])
+    }
+    return res.json({
+      terms, termId, schedule,
+      eligibility: req.advisingInfo.bachelorEligibility,
+      scheduleStatus: req.advisingInfo.scheduleStatus,
+      extraHoursAllowed: req.advisingInfo.creditHourAllowance.increaseAllowed === true,
+      offerings: offerings.filter(offering => offering.course && courseCategory(offering.course)).map(offering => ({
+        id: offering._id, code: offering.course.courseCode, name: offering.course.name,
+        creditHours: offering.course.creditHours, category: courseCategory(offering.course),
+        unavailableReason: offeringProblem(offering, student, completed),
+      })),
+    })
+  } catch (error) { next(error) }
+}
+
+async function saveBachelorProject(req, res, next) {
+  try {
+    const { termId, offeringIds } = req.body || {}
+    if (!mongoose.isObjectIdOrHexString(termId) || !Array.isArray(offeringIds) ||
+        offeringIds.length > 4 || !offeringIds.every(id => mongoose.isObjectIdOrHexString(id))) {
+      return res.status(400).json({ message: 'Select a term and up to four valid course offerings.' })
+    }
+    if (new Set(offeringIds.map(id => id.toLowerCase())).size !== offeringIds.length) {
+      return res.status(400).json({ message: 'The same offering cannot be selected twice.' })
+    }
+    if (req.advisingInfo.bachelorEligibility.eligible !== true) {
+      return res.status(409).json({ message: req.advisingInfo.bachelorEligibility.reason })
+    }
+    if (!['Not Started', 'Draft', 'Reopened'].includes(req.advisingInfo.scheduleStatus)) {
+      return res.status(409).json({ message: 'Reopen the schedule before changing the bachelor project.' })
+    }
+    const term = await Term.findById(termId).lean()
+    if (!term || !['Winter', 'Spring'].includes(term.season)) {
+      return res.status(400).json({ message: 'The bachelor project must be taken in Winter or Spring.' })
+    }
+    const offerings = await CourseOffering.find({ _id: { $in: offeringIds }, term: term._id, isPublished: true }).populate('course').lean()
+    if (offerings.length !== offeringIds.length || offerings.some(offering => !offering.course)) {
+      return res.status(400).json({ message: 'All courses must have published offerings in the selected term.' })
+    }
+    const courses = offerings.map(offering => offering.course)
+    const error = validateBachelorCourses(courses)
+    if (error) return res.status(400).json({ message: error })
+    if (courses.length > 0 && req.advisingInfo.creditHourAllowance.increaseAllowed !== true) {
+      return res.status(409).json({ message: 'Extra hours cannot be added while the student is on probation or their GPA is missing.' })
+    }
+
+    const student = req.bachelorStudent
+    const results = await CourseResult.find({ student: student._id, countsTowardCompletion: true, outcome: { $in: ['passed', 'exempt'] } }).lean()
+    const completed = new Set(results.map(result => String(result.course)))
+    for (const offering of offerings) {
+      const problem = offeringProblem(offering, student, completed)
+      if (problem) return res.status(400).json({ message: `${offering.course.courseCode}: ${problem}` })
+    }
+
+    // Save the draft and its workflow action together; neither should exist on its own.
+    const session = await mongoose.startSession()
+    let schedule
+    try {
+      await session.withTransaction(async () => {
+        const existing = await StudentSchedule.findOne({ student: student._id, term: term._id }).session(session)
+        if (existing && existing.status !== 'Draft') throw Object.assign(new Error('A processed schedule cannot be replaced by a bachelor draft.'), { status: 409 })
+        // Keep existing slot selections for retained courses. Newly selected courses still need slots.
+        const assignments = offerings.map(offering => {
+          const saved = existing?.courses.find(course => String(course.courseOffering) === String(offering._id))
+          return {
+            courseOffering: offering._id, creditHours: offering.course.creditHours,
+            lectureSlots: saved?.lectureSlots || [], tutorialSlots: saved?.tutorialSlots || [], labSlots: saved?.labSlots || [],
+          }
+        })
+        // Removing a course also releases its reserved seats in the same transaction.
+        const slotsOf = courses => courses.flatMap(course => [...(course.lectureSlots || []), ...(course.tutorialSlots || []), ...(course.labSlots || [])]).map(String)
+        const retainedSlots = new Set(slotsOf(assignments))
+        const leavingSlots = slotsOf(existing?.courses || []).filter(id => !retainedSlots.has(id))
+        if (leavingSlots.length) await Slot.updateMany({ _id: { $in: leavingSlots }, assignedCount: { $gt: 0 } }, { $inc: { assignedCount: -1 } }, { session })
+        const values = {
+          bachelorProject: { season: term.season }, courses: assignments,
+          totalCreditHours: courses.reduce((total, course) => total + course.creditHours, 0),
+          extraHours: extraHoursFor(courses), status: 'Draft',
+        }
+        const sameCourses = existing && existing.courses.length === assignments.length &&
+          assignments.every(course => existing.courses.some(saved => String(saved.courseOffering) === String(course.courseOffering) && saved.creditHours === course.creditHours))
+        if (sameCourses && existing.extraHours) values.extraHours = existing.extraHours
+        if (existing) {
+          existing.set(values)
+          schedule = await existing.save({ session })
+        } else {
+          ;[schedule] = await StudentSchedule.create([{ student: student._id, term: term._id, ...values }], { session })
+        }
+        await WorkflowAction.create([{
+          student: student._id, term: term._id, action: 'DRAFT_SAVED',
+          performedBy: { name: req.user.fullName, role: req.user.role },
+        }], { session })
+      })
+    } finally { await session.endSession() }
+    return res.json({ message: 'Bachelor-project draft saved.', schedule })
+  } catch (error) {
+    if (error.status === 409 || error.code === 11000) return res.status(409).json({ message: 'The schedule changed. Reload it before saving again.' })
+    next(error)
+  }
+}
+
+module.exports = { loadStudent, getBachelorProject, saveBachelorProject }

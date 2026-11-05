@@ -15,7 +15,9 @@ router.get('/:studentId', protect, async (req, res, next) => {
     if (!mongoose.isValidObjectId(req.params.studentId)) return res.status(400).json({ message: 'A valid student record ID is required.' })
     const student = await Student.findOne({ _id: req.params.studentId, studentType: 'Advising' }).lean()
     if (!student) return res.status(404).json({ message: 'Advising student not found.' })
-    const latest = (await getLatestActions([student._id])).get(String(student._id))
+    const termId = req.query.termId
+    if (termId && !mongoose.isValidObjectId(termId)) return res.status(400).json({ message: 'Invalid term ID.' })
+    const latest = (await getLatestActions([student._id], termId)).get(String(student._id))
     return res.json(await getAdvisingInfo(student, models, latest))
   } catch (error) { next(error) }
 })

@@ -5,6 +5,7 @@ const { ALL_ACTIONS, isValidAction } = require('../services/workflowStatus');
 const workflowActionSchema = new mongoose.Schema(
   {
     student: { type: mongoose.Schema.Types.ObjectId, ref: 'Student', required: true },
+    term: { type: mongoose.Schema.Types.ObjectId, ref: 'Term', default: null },
     action: { type: String, required: true, enum: ALL_ACTIONS },
     completedAt: { type: Date, required: true, default: Date.now },
     performedBy: {

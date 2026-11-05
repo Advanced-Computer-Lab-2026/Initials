@@ -79,10 +79,8 @@ function StudentDetails() {
             </div>
           </section>
 
-          {/* Coordinators and administrators see any student's schedule (administrators read-only, like
-              everyone here). Advising schedules are not built yet, so those show the hardcoded sample. */}
           {student.studentType === 'Advising' && <AdvisingInfoCard studentId={student.id} />}
-          <StudentScheduleCard studentId={student.id} sampleFor={student.studentType === 'Advising' ? student : null} />
+          <StudentScheduleCard studentId={student.id} />
 
           {user.role === 'coordinator' && student.studentType === 'Advising' && <AdvisingStudentRecords studentId={student.id} />}
 

@@ -130,8 +130,10 @@ async function seedCourses() {
       courseType,
       facultyMajor,
       recommendedSemester: Number(semester),
-      // Odd semesters run in Winter and even semesters in Spring.
-      offeringSeason: [Number(semester) % 2 === 1 ? 'Winter' : 'Spring'],
+      // English courses run in both seasons, regardless of semester parity.
+      offeringSeason: ['AS 102', 'SM 101', 'CPS 402', 'RPW 401'].includes(courseCode)
+        ? ['Winter', 'Spring']
+        : [Number(semester) % 2 === 1 ? 'Winter' : 'Spring'],
       prerequisiteCodes: prerequisites,
     }))
   );

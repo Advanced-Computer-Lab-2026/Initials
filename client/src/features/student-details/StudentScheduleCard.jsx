@@ -1,25 +1,25 @@
+import { useEffect, useState } from 'react'
 import { useApiQuery } from '../schedule/hooks/useApiQuery'
 import WeeklySchedule, { DaysOffSummary } from '../schedule/components/WeeklySchedule'
 import { placementLabel } from '../schedule/utils/groups'
-import { sampleSchedule } from '../schedule/advisingSampleSchedule'
 import { Badge, EmptyState, ErrorNotice, Loading, Notice } from '../../components/ui'
 
-// Staff's read-only view of one student's weekly schedule (req 31).
-// Administrators and coordinators see any student; advisors see advising students. Drafts are included.
-// There is no term to choose: it is always the current term, which is the same for every
-// student whatever semester they are in. An administrator marks it on the Academic terms page.
-//
-// `sampleFor` (a student with fullName and studentId) shows the hardcoded sample schedule from
-// advisingSampleSchedule.js instead of asking the server for one. The advisor's view of an
-// advising student uses it, so it matches what that student sees on their own pages.
-function StudentScheduleCard({ studentId, sampleFor = null }) {
+// All staff views read the same saved schedule as the student portal.
+function StudentScheduleCard({ studentId }) {
+  const [selectedTerm, setSelectedTerm] = useState(null)
+  const [version, setVersion] = useState(0)
+  useEffect(() => {
+    function refresh(event) {
+      if (event.detail.studentId !== studentId) return
+      setSelectedTerm(event.detail.term)
+      setVersion(value => value + 1)
+    }
+    window.addEventListener('bachelor-schedule-changed', refresh)
+    return () => window.removeEventListener('bachelor-schedule-changed', refresh)
+  }, [studentId])
   const current = useApiQuery(`/schedule-lookups/students/${studentId}/current-term`)
-  const term = current.data?.term ?? null
-
-  const query = useApiQuery(term && !sampleFor ? `/students/${studentId}/schedule?termId=${term.id}` : null)
-  const { data, error, loading, reload } = sampleFor
-    ? { data: term ? sampleSchedule(sampleFor, term) : null, error: null, loading: false, reload: () => {} }
-    : query
+  const term = selectedTerm || current.data?.term || null
+  const { data, error, loading, reload } = useApiQuery(term ? `/students/${studentId}/schedule?termId=${term.id}&version=${version}` : null)
   const schedule = data?.schedule
 
   return (
@@ -27,7 +27,7 @@ function StudentScheduleCard({ studentId, sampleFor = null }) {
       <div className="panel-header">
         <div>
           <h2>Weekly schedule</h2>
-          {term && <p>{term.name} · semester {current.data.semester}{!loading && schedule && ` · ${placementLabel(schedule.studyGroup)}`}</p>}
+          {term && <p>{term.name} · semester {current.data?.semester}{!loading && schedule?.studyGroup && ` · ${placementLabel(schedule.studyGroup)}`}</p>}
         </div>
         {!loading && schedule && <Badge tone={schedule.status === 'Processed' ? 'success' : schedule.status === 'Draft' ? 'neutral' : 'warning'}>{schedule.status === 'Draft' ? (schedule.complete === false ? 'Incomplete draft' : 'Completed draft') : schedule.status}</Badge>}
       </div>
@@ -49,13 +49,15 @@ function StudentScheduleCard({ studentId, sampleFor = null }) {
           <>
             {/* Req 31: staff see every stage; the student sees it only from Ready for Student Review on. */}
             {schedule.status === 'Draft' && schedule.complete === false && (
-              <Notice title="This draft is incomplete, so the student cannot see it">Still to assign: {schedule.missing.join(', ')}.</Notice>
+              <Notice title="This draft is incomplete, so the student cannot see it">Still to assign: {(schedule.missing || []).join(', ')}.</Notice>
             )}
             {schedule.status === 'Draft' && schedule.complete === true && (
               <Notice title="This draft is complete but not shared yet">The student will see it once it is marked Ready for Student Review.</Notice>
             )}
             {schedule.status === 'Ready for Student Review' && <Notice>The student can see this schedule and review it. It is not final until it is processed.</Notice>}
-            <DaysOffSummary daysOff={schedule.daysOff} />
+            {schedule.bachelorProject?.season && <Notice title="Bachelor project">{schedule.bachelorProject.season} - {schedule.courses?.length || 0} accompanying courses, {schedule.extraHours?.total || 0} extra hours.</Notice>}
+            {schedule.courses?.length > 0 && <ul>{schedule.courses.map(course => <li key={course.courseOfferingId}>{course.courseCode} - {course.courseName} ({course.creditHours} hours)</li>)}</ul>}
+            {schedule.complete !== false && <DaysOffSummary daysOff={schedule.daysOff} />}
             <WeeklySchedule sessions={schedule.sessions} />
           </>
         )}

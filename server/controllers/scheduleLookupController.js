@@ -77,7 +77,7 @@ async function listStudents(req, res) {
       });
     }
 
-    const filter = studentType ? { studentType } : {};
+    const filter = { role: 'student', studentType: studentType || { $in: ['Normal', 'Advising'] } };
 
     const students = await Student.find(filter)
       .select(

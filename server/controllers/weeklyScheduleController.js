@@ -115,7 +115,7 @@ try {
     let stage = "Processed";
 
     if (isAdvising) {
-    const latest = (await getLatestActions([student._id])).get(String(student._id));
+    const latest = (await getLatestActions([student._id], termId)).get(String(student._id));
     stage = getWorkflowState("Advising", latest?.action).status;
     }
 
@@ -160,11 +160,12 @@ try {
     });
     }
 
-    if (!schedule.term || schedule.courses.length === 0) {
+    if (!schedule.term || (schedule.courses.length === 0 && !schedule.bachelorProject?.season)) {
     return incomplete("The saved schedule has missing data");
     }
 
     const sessions = [];
+    const missing = [];
 
     const slotFields = [
     ["lectureSlots", "Lecture"],
@@ -191,7 +192,8 @@ try {
         !Number.isInteger(required) ||
         slots.length !== required
         ) {
-        return incomplete("The saved schedule has missing or inconsistent sessions");
+        if (!isAdvising || !DRAFT_STAGES.includes(stage)) return incomplete("The saved schedule has missing or inconsistent sessions");
+        missing.push(`${course.courseCode} ${expectedType.toLowerCase()}`);
         }
 
         for (const slot of slots) {
@@ -255,6 +257,17 @@ name: `${schedule.term.season} ${schedule.term.academicYear}`,
 },
         // Advising: the workflow stage. Normal: always "Processed".
         status: isAdvising ? stage : schedule.status,
+        complete: missing.length === 0,
+        missing,
+        visibleToStudent: !isAdvising || !DRAFT_STAGES.includes(stage),
+        bachelorProject: schedule.bachelorProject,
+        extraHours: schedule.extraHours,
+        courses: schedule.courses.map(assignment => ({
+          courseOfferingId: assignment.courseOffering._id,
+          courseCode: assignment.courseOffering.course.courseCode,
+          courseName: assignment.courseOffering.course.name,
+          creditHours: assignment.creditHours,
+        })),
         studyGroup: schedule.studyGroup,
         sessions,
         daysOff,

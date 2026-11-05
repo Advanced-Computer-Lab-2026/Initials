@@ -1,0 +1,135 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const jwt = require('jsonwebtoken')
+const mongoose = require('mongoose')
+const User = require('../models/User')
+const Student = require('../models/Student')
+const Course = require('../models/Course')
+const Curriculum = require('../models/Curriculum')
+const CourseResult = require('../models/CourseResult')
+const CourseOffering = require('../models/CourseOffering')
+const StudentSchedule = require('../models/StudentSchedule')
+const Term = require('../models/Term')
+const WorkflowAction = require('../models/WorkflowAction')
+const app = require('../src/app')
+
+test('Req 60 saves and reloads a project draft, enforces roles, and rejects invalid requests', async () => {
+  const id = number => String(number).padStart(24, '0')
+  const originalSecret = process.env.JWT_SECRET
+  process.env.JWT_SECRET = 'bachelor-project-test-secret'
+  const student = { _id: id(1), studentType: 'Advising', isActive: true, currentSemester: 7, major: 'CS', gpa: 2, curriculum: id(2) }
+  const accounts = [
+    { _id: id(3), role: 'coordinator', isActive: true },
+    { _id: id(4), role: 'ta', isActive: true, inAdvisingSystem: true },
+    { _id: id(5), role: 'administrator', isActive: true },
+    { _id: id(6), role: 'student', isActive: true },
+    { _id: id(7), role: 'ta', isActive: true, inAdvisingSystem: false },
+  ]
+  const rpw = { _id: id(10), name: 'Research Paper Writing', courseCode: 'RPW 401', recommendedSemester: 4 }
+  const core = { _id: id(11), name: 'Databases', courseCode: 'CSEN 501', recommendedSemester: 5, courseType: 'core', creditHours: 6, prerequisites: [] }
+  const curriculum = { requirements: [rpw, core].map(course => ({ courseIds: [course._id], requiredCount: 1 })) }
+  const results = [
+    { course: rpw._id, outcome: 'passed', countsTowardCompletion: true },
+    { course: core._id, outcome: 'failed', countsTowardCompletion: false },
+  ]
+  const terms = [
+    { _id: id(20), season: 'Winter', academicYear: '2026-2027', isCurrent: true },
+    { _id: id(21), season: 'Spring', academicYear: '2026-2027' },
+    { _id: id(22), season: 'Summer Round 1', academicYear: '2026-2027' },
+  ]
+  const offering = { _id: id(30), term: terms[0]._id, course: core, isPublished: true, eligibleGroups: [{ major: 'CS', semester: 7 }] }
+  let saved = null
+  let action = null
+  const targets = [[User, 'findById'], [Student, 'findOne'], [Student, 'findById'], [Curriculum, 'findById'],
+    [Course, 'find'], [CourseResult, 'find'], [CourseOffering, 'find'], [StudentSchedule, 'findOne'],
+    [StudentSchedule, 'create'], [Term, 'find'], [Term, 'findById'], [WorkflowAction, 'aggregate'],
+    [WorkflowAction, 'create'], [mongoose, 'startSession']]
+  const originals = targets.map(([target, key]) => target[key])
+  User.findById = userId => ({ select: async () => accounts.find(user => user._id === String(userId)) })
+  Student.findOne = filter => ({ lean: async () => String(filter._id) === student._id ? student : null })
+  Curriculum.findById = () => ({ lean: async () => curriculum })
+  Course.find = () => ({ lean: async () => [rpw, core] })
+  CourseResult.find = filter => ({ lean: async () => filter.countsTowardCompletion ? results.filter(row => row.countsTowardCompletion) : results })
+  CourseOffering.find = filter => ({ populate: () => ({ lean: async () => {
+    if (String(filter.term) !== String(offering.term) || !offering.isPublished) return []
+    if (filter._id && !filter._id.$in.includes(offering._id)) return []
+    return [offering]
+  } }) })
+  StudentSchedule.findOne = filter => {
+    const found = saved && String(filter.term) === String(saved.term) ? saved : null
+    return { lean: async () => found, session: async () => found }
+  }
+  StudentSchedule.create = async rows => {
+    saved = { ...rows[0], _id: id(40), set(values) { Object.assign(this, values) }, async save() { return this } }
+    return [saved]
+  }
+  Term.find = () => ({ sort: () => ({ lean: async () => terms.filter(term => term.season !== 'Summer Round 1') }) })
+  Term.findById = termId => ({ lean: async () => terms.find(term => term._id === String(termId)) })
+  WorkflowAction.aggregate = async () => action ? [{ _id: student._id, action }] : []
+  WorkflowAction.create = async rows => { action = rows[0].action; return rows }
+  mongoose.startSession = async () => ({ async withTransaction(work) { await work() }, async endSession() {} })
+
+  const server = app.listen(0, '127.0.0.1')
+  await new Promise(resolve => server.once('listening', resolve))
+  const base = `http://127.0.0.1:${server.address().port}/api/bachelor-projects/${student._id}`
+  const request = (user, body, query = '') => fetch(base + query, {
+    method: body ? 'PUT' : 'GET',
+    headers: { ...(user ? { Authorization: `Bearer ${jwt.sign({ id: user._id }, process.env.JWT_SECRET)}` } : {}), 'Content-Type': 'application/json' },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  })
+  const body = { termId: terms[0]._id, offeringIds: [offering._id] }
+  try {
+    assert.equal((await request(null)).status, 401)
+    for (const user of accounts.slice(2)) assert.equal((await request(user, body)).status, 403)
+    assert.equal((await request(accounts[0])).status, 200)
+    let response = await request(accounts[1], body)
+    assert.equal(response.status, 200)
+    assert.equal(saved.bachelorProject.season, 'Winter')
+    assert.equal(saved.status, 'Draft')
+    assert.deepEqual(saved.extraHours, { total: 6, approvalStatus: 'Pending', paymentStatus: 'Awaiting Approval' })
+    assert.equal(action, 'DRAFT_SAVED')
+    const reloaded = await (await request(accounts[0])).json()
+    assert.equal(reloaded.schedule.bachelorProject.season, 'Winter')
+    assert.equal(reloaded.scheduleStatus, 'Draft')
+    offering.eligibleGroups = []
+    const unavailable = await (await request(accounts[0])).json()
+    assert.match(unavailable.offerings[0].unavailableReason, /major and semester/)
+    offering.eligibleGroups = [{ major: 'CS', semester: 7 }]
+    saved.extraHours = { total: 6, approvalStatus: 'Approved', paymentStatus: 'Paid' }
+    assert.equal((await request(accounts[0], body)).status, 200)
+    assert.equal(saved.extraHours.approvalStatus, 'Approved')
+    assert.equal(saved.extraHours.paymentStatus, 'Paid')
+
+    response = await request(accounts[0], { termId: terms[1]._id, offeringIds: [] })
+    assert.equal(response.status, 200)
+    assert.equal(saved.bachelorProject.season, 'Spring')
+    assert.equal(saved.extraHours.approvalStatus, 'Not Required')
+    assert.equal((await request(accounts[0], { ...body, termId: terms[2]._id })).status, 400)
+    assert.equal((await request(accounts[0], { ...body, offeringIds: [offering._id, offering._id] })).status, 400)
+    assert.equal((await request(accounts[0], undefined, '?termId=invalid')).status, 400)
+
+    offering.isPublished = false
+    assert.equal((await request(accounts[0], body)).status, 400)
+    offering.isPublished = true
+    core.prerequisites = [id(99)]
+    assert.equal((await request(accounts[0], body)).status, 400)
+    core.prerequisites = []
+    student.gpa = 3.7
+    assert.equal((await request(accounts[0], body)).status, 409)
+    student.gpa = 2
+    results[0].countsTowardCompletion = false
+    assert.equal((await request(accounts[0], body)).status, 409)
+    results[0].countsTowardCompletion = true
+    action = 'SENT_FOR_REVIEW'
+    assert.equal((await request(accounts[0], body)).status, 409)
+    action = 'DRAFT_SAVED'
+    await request(accounts[0], body)
+    saved.status = 'Processed'
+    assert.equal((await request(accounts[0], body)).status, 409)
+  } finally {
+    targets.forEach(([target, key], index) => { target[key] = originals[index] })
+    if (originalSecret === undefined) delete process.env.JWT_SECRET
+    else process.env.JWT_SECRET = originalSecret
+    await new Promise(resolve => server.close(resolve))
+  }
+})
