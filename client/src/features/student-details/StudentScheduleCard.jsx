@@ -23,7 +23,7 @@ function StudentScheduleCard({ studentId }) {
   const schedule = data?.schedule
 
   return (
-    <section className="panel">
+    <section className="panel" id="student-weekly-schedule">
       <div className="panel-header">
         <div>
           <h2>Weekly schedule</h2>

@@ -46,6 +46,12 @@ test('Saved advising drafts show real courses and missing slots to staff, while 
     res = await request({ role: 'coordinator' })
     assert.equal(res.code, 200)
     assert.equal(res.body.schedule.complete, true)
+    schedule.bachelorProject = null
+    res = await request({ role: 'coordinator' })
+    assert.equal(res.code, 200)
+    assert.equal(res.body.schedule.complete, false)
+    assert.deepEqual(res.body.schedule.missing, ['Course selection'])
+    schedule.bachelorProject = { season: 'Winter' }
     action = 'SENT_FOR_REVIEW'
     assert.equal((await request({ role: 'student', _id: studentId })).code, 200)
   } finally {

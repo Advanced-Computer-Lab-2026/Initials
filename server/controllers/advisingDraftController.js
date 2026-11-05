@@ -1,0 +1,62 @@
+const mongoose = require('mongoose')
+const Student = require('../models/Student')
+const Term = require('../models/Term')
+const StudentSchedule = require('../models/StudentSchedule')
+const WorkflowAction = require('../models/WorkflowAction')
+const { pickCurrentTerm } = require('../utils/termRules')
+
+async function loadDraftStudent(req, res, next) {
+  try {
+    if (!mongoose.isObjectIdOrHexString(req.params.studentId)) return res.status(400).json({ message: 'Invalid student record ID.' })
+    req.draftStudent = await Student.findOne({ _id: req.params.studentId, role: 'student', studentType: 'Advising', isActive: true }).lean()
+    if (!req.draftStudent) return res.status(404).json({ message: 'Active advising student not found.' })
+    res.set('Cache-Control', 'private, no-store')
+    next()
+  } catch (error) { next(error) }
+}
+
+async function getAdvisingDraft(req, res, next) {
+  try {
+    const terms = await Term.find({}).sort({ termStart: -1 }).lean()
+    const termId = req.query.termId || pickCurrentTerm(terms)?._id
+    if (termId && !terms.some(term => String(term._id) === String(termId))) return res.status(400).json({ message: 'Select a valid academic term.' })
+    const schedule = termId ? await StudentSchedule.findOne({ student: req.draftStudent._id, term: termId }).lean() : null
+    return res.json({ terms, termId, schedule })
+  } catch (error) { next(error) }
+}
+
+async function createAdvisingDraft(req, res, next) {
+  try {
+    const termId = req.body?.termId
+    if (!mongoose.isObjectIdOrHexString(termId)) return res.status(400).json({ message: 'Select a valid academic term.' })
+    const term = await Term.findById(termId).lean()
+    if (!term) return res.status(404).json({ message: 'Academic term not found.' })
+
+    const session = await mongoose.startSession()
+    let schedule
+    let created = false
+    try {
+      await session.withTransaction(async () => {
+        created = false
+        schedule = await StudentSchedule.findOne({ student: req.draftStudent._id, term: term._id }).session(session)
+        if (schedule) return // Repeated clicks never erase courses or create another workflow action.
+        ;[schedule] = await StudentSchedule.create([{
+          student: req.draftStudent._id, term: term._id, status: 'Draft', courses: [], totalCreditHours: 0,
+        }], { session })
+        await WorkflowAction.create([{
+          student: req.draftStudent._id, term: term._id, action: 'DRAFT_SAVED',
+          performedBy: { name: req.user.fullName, role: req.user.role },
+        }], { session })
+        created = true
+      })
+    } finally { await session.endSession() }
+
+    if (!created && schedule.status !== 'Draft') return res.status(409).json({ message: 'A processed schedule already exists. Reopen it through the scheduling workflow instead.' })
+    return res.status(created ? 201 : 200).json({ message: created ? 'Empty draft created. You can add courses and groups next.' : 'A draft already exists for this term. Its saved selections were preserved.', schedule })
+  } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ message: 'A schedule was created for this term. Reload to view it.' })
+    next(error)
+  }
+}
+
+module.exports = { loadDraftStudent, getAdvisingDraft, createAdvisingDraft }

@@ -33,6 +33,7 @@ app.use('/api/notifications', notificationRoutes)
 app.use('/api/advisor/students', advisorStudentRoutes)
 app.use('/api/advising-info', require('../routes/advisingInfoRoutes'))
 app.use('/api/bachelor-projects', require('../routes/bachelorProjectRoutes'))
+app.use('/api/advising-drafts', require('../routes/advisingDraftRoutes'))
 // Schedule routes share the /api/students prefix; unmatched paths fall through to studentRoutes.
 app.use('/api/students', require('../routes/studentScheduleRoutes'))
 app.use('/api/students', studentRoutes)
@@ -46,7 +47,7 @@ app.use('/api/preferences', require('../routes/preferenceRoutes'))
 app.use('/api/academic', createAcademicRouter({
   models: academicModels,
   authenticate: protect,
-  getApprovedMandatoryCourseIds: async () => [],
+  getApprovedMandatoryCourseIds: require('../services/advisingApprovals').getApprovedMandatoryCourseIds,
 }))
 const adminOnly = [protect, authorizeRoles('administrator')]
 app.use('/api/users', adminOnly, userRoutes)

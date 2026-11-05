@@ -10,6 +10,7 @@ const { getAdvisingInfo } = require('../services/advisingInfoService')
 const { getLatestActions } = require('../services/studentWorkflow')
 const { courseCategory, validateBachelorCourses, extraHoursFor, offeringProblem } = require('../services/bachelorProjectService')
 const { pickCurrentTerm } = require('../utils/termRules')
+const mandatorySelectionService = require('../services/mandatorySelectionService')
 const models = { Course: require('../models/Course'), Curriculum: require('../models/Curriculum'), CourseResult }
 
 async function loadStudent(req, res, next) {
@@ -48,13 +49,26 @@ async function getBachelorProject(req, res, next) {
         CourseOffering.find({ term: termId, isPublished: true }).populate('course').lean(),
       ])
     }
+    let mandatoryOfferingIds = []
+    let lockedMandatoryOfferingIds = []
+    let creditApprovals = []
+    if (req.advisingInfo.bachelorEligibility.eligible === true && termId) {
+      const selection = await mandatorySelectionService.loadMandatorySelection(student, termId)
+      mandatoryOfferingIds = selection.mandatory.filter(course => !course.unavailableReason).map(course => String(course.offeringId))
+      lockedMandatoryOfferingIds = selection.mandatory.filter(course => course.offeringId && schedule?.courses.some(saved => String(saved.courseOffering) === String(course.offeringId))).map(course => String(course.offeringId))
+      creditApprovals = selection.allowance.increaseAllowed ? selection.approvals : []
+    }
     return res.json({
       terms, termId, schedule,
+      mandatoryOfferingIds,
+      lockedMandatoryOfferingIds,
+      allowedHours: req.advisingInfo.creditHourAllowance.allowedHours,
+      creditApprovals,
       eligibility: req.advisingInfo.bachelorEligibility,
       scheduleStatus: req.advisingInfo.scheduleStatus,
       extraHoursAllowed: req.advisingInfo.creditHourAllowance.increaseAllowed === true,
       offerings: offerings.filter(offering => offering.course && courseCategory(offering.course)).map(offering => ({
-        id: offering._id, code: offering.course.courseCode, name: offering.course.name,
+        id: offering._id, courseId: offering.course._id, code: offering.course.courseCode, name: offering.course.name,
         creditHours: offering.course.creditHours, category: courseCategory(offering.course),
         unavailableReason: offeringProblem(offering, student, completed),
       })),
@@ -100,6 +114,9 @@ async function saveBachelorProject(req, res, next) {
       const problem = offeringProblem(offering, student, completed)
       if (problem) return res.status(400).json({ message: `${offering.course.courseCode}: ${problem}` })
     }
+    const mandatorySelection = await mandatorySelectionService.loadMandatorySelection(student, term._id)
+    const priorityIssue = mandatorySelectionService.validateMandatoryPriority(mandatorySelection, courses, { bachelor: true })
+    if (priorityIssue) return res.status(409).json({ message: priorityIssue })
 
     // Save the draft and its workflow action together; neither should exist on its own.
     const session = await mongoose.startSession()
@@ -108,6 +125,9 @@ async function saveBachelorProject(req, res, next) {
       await session.withTransaction(async () => {
         const existing = await StudentSchedule.findOne({ student: student._id, term: term._id }).session(session)
         if (existing && existing.status !== 'Draft') throw Object.assign(new Error('A processed schedule cannot be replaced by a bachelor draft.'), { status: 409 })
+        const requiredIds = new Set(mandatorySelection.mandatory.map(course => String(course.offeringId)))
+        const removedRequired = existing?.courses.some(course => requiredIds.has(String(course.courseOffering)) && !offeringIds.includes(String(course.courseOffering)))
+        if (removedRequired) throw Object.assign(new Error('Required courses cannot be removed from the bachelor form. Manage them in Mandatory courses above.'), { status: 409 })
         // Keep existing slot selections for retained courses. Newly selected courses still need slots.
         const assignments = offerings.map(offering => {
           const saved = existing?.courses.find(course => String(course.courseOffering) === String(offering._id))
@@ -143,7 +163,8 @@ async function saveBachelorProject(req, res, next) {
     } finally { await session.endSession() }
     return res.json({ message: 'Bachelor-project draft saved.', schedule })
   } catch (error) {
-    if (error.status === 409 || error.code === 11000) return res.status(409).json({ message: 'The schedule changed. Reload it before saving again.' })
+    if (error.status === 409) return res.status(409).json({ message: error.message })
+    if (error.code === 11000) return res.status(409).json({ message: 'The schedule changed. Reload it before saving again.' })
     next(error)
   }
 }

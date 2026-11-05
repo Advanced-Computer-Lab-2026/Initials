@@ -1,0 +1,87 @@
+import { useEffect, useRef, useState } from 'react'
+import { API_BASE_URL, authHeader } from '../../api/axios'
+import { Badge, ErrorNotice, Loading, Notice } from '../../components/ui'
+import { creditLimitMessage, focusError, readableError } from './selectionFeedback'
+import './BachelorProjectCard.css'
+
+export default function MandatoryCourseSelection({ studentId, termId, onSaved }) {
+  const [data, setData] = useState(null)
+  const [selectedIds, setSelectedIds] = useState([])
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [reload, setReload] = useState(0)
+  const errorRef = useRef(null)
+  function reportError(message) { setError(message); focusError(errorRef) }
+  useEffect(() => {
+    const controller = new AbortController()
+    async function load() {
+      await Promise.resolve()
+      if (controller.signal.aborted) return
+      setData(null); setError('')
+      try {
+        const response = await fetch(`${API_BASE_URL}/advising-drafts/${studentId}/mandatory-courses?termId=${termId}`, { headers: authHeader(), signal: controller.signal })
+        const body = await response.json()
+        if (!response.ok) throw new Error(body.message || 'Could not load mandatory courses.')
+        if (controller.signal.aborted) return
+        setData(body)
+        const saved = new Set((body.schedule?.courses || []).map(course => String(course.courseOffering)))
+        setSelectedIds(body.candidates.filter(course => saved.has(String(course.offeringId))).map(course => String(course.offeringId)))
+      } catch (err) { if (!controller.signal.aborted) setError(readableError(err)) }
+    }
+    load()
+    return () => controller.abort()
+  }, [studentId, termId, reload])
+
+  async function save(event) {
+    event.preventDefault()
+    if (creditIssue) return reportError(creditIssue)
+    setSaving(true); setError(''); setMessage('')
+    try {
+      const response = await fetch(`${API_BASE_URL}/advising-drafts/${studentId}/mandatory-courses`, {
+        method: 'PUT', headers: { ...authHeader(), 'Content-Type': 'application/json' }, body: JSON.stringify({ termId, offeringIds: selectedIds }),
+      })
+      const body = await response.json()
+      if (!response.ok) throw new Error(body.message || 'Could not save mandatory courses.')
+      setData(current => ({ ...current, schedule: body.schedule }))
+      setMessage(body.message)
+      onSaved(body.schedule)
+      setReload(value => value + 1)
+    } catch (err) { reportError(readableError(err)) }
+    finally { setSaving(false) }
+  }
+
+  if (!data && !error) return <Loading label="Loading mandatory courses..." />
+  const selected = data?.candidates.filter(course => selectedIds.includes(String(course.offeringId))) || []
+  const mandatoryHours = selected.reduce((hours, course) => hours + course.creditHours, 0)
+  const mandatoryOfferingIds = new Set((data?.candidates || []).map(course => String(course.offeringId)))
+  const otherHours = (data?.schedule?.courses || []).filter(course => !mandatoryOfferingIds.has(String(course.courseOffering))).reduce((hours, course) => hours + course.creditHours, 0)
+  const creditIssue = creditLimitMessage([...selected.map(course => ({ id: course.id, creditHours: course.creditHours })), ...(data?.otherCourses || [])], data?.allowedHours, data?.creditApprovals || [], data?.extraHoursAllowed)
+  const total = mandatoryHours + otherHours
+  const remaining = data?.allowedHours === null ? null : data?.allowedHours - total
+
+  return <section className="draft-section" aria-labelledby="mandatory-selection-title">
+    <h3 id="mandatory-selection-title">Required courses</h3><p className="field-hint">Select failed or unattended courses before choosing optional courses.</p>
+    <div className="stack">
+      {error && <div ref={errorRef} tabIndex={-1}><ErrorNotice error={error} onRetry={() => setReload(value => value + 1)} /></div>}
+      {message && <Notice tone="success">{message}</Notice>}
+      {data && <form className="stack" onSubmit={save}>
+        <div className="selection-feedback" aria-live="polite"><div className="bachelor-counts"><span><strong>{data.allowedHours ?? '-'}</strong> Standard allowance</span><span><strong>{mandatoryHours}</strong> Required hours selected</span><span><strong>{total}</strong> Total selected hours</span><span><strong>{remaining === null ? '-' : Math.max(0, remaining)}</strong> Standard hours left</span></div>
+          {creditIssue ? <p className="selection-error" role="alert">{creditIssue}</p> : remaining !== null && remaining <= 0 && <p className="selection-help">The standard allowance is full. Additional courses require extra-hours approval.</p>}
+        </div>
+        {!data.candidates.length && <p className="field-hint">No failed or unattended mandatory courses remain.</p>}
+        {data.candidates.map(course => <label key={course.id} className="bachelor-course">
+          <input type="checkbox" checked={selectedIds.includes(String(course.offeringId))} disabled={saving || data.schedule?.status !== 'Draft' || Boolean(course.unavailableReason)} onChange={() => {
+            setError(''); setMessage('')
+            const id = String(course.offeringId)
+            setSelectedIds(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id])
+          }} />
+          <span><strong>{course.code} - {course.name}</strong><small style={{ display: 'block', color: 'var(--text-muted)' }}>{course.creditHours} hours - {course.reasons.map(reason => reason === 'failed' ? 'Failed' : 'Unattended').join(', ')}</small>{course.unavailableReason && <small style={{ display: 'block', color: 'var(--text-muted)' }}>{course.unavailableReason}</small>}</span>
+          <Badge plain>Required</Badge>
+        </label>)}
+        <button className="btn btn-primary" disabled={saving || data.schedule?.status !== 'Draft'} type="submit">{saving ? 'Saving...' : 'Save mandatory courses'}</button>
+        {data.schedule?.status !== 'Draft' && <p className="field-hint">Create or reopen a draft before selecting mandatory courses.</p>}
+      </form>}
+    </div>
+  </section>
+}

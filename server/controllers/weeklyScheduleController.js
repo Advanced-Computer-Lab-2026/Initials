@@ -160,12 +160,13 @@ try {
     });
     }
 
-    if (!schedule.term || (schedule.courses.length === 0 && !schedule.bachelorProject?.season)) {
+    const emptyDraft = schedule.courses.length === 0 && !schedule.bachelorProject?.season;
+    if (!schedule.term || (emptyDraft && (!isAdvising || !DRAFT_STAGES.includes(stage)))) {
     return incomplete("The saved schedule has missing data");
     }
 
     const sessions = [];
-    const missing = [];
+    const missing = emptyDraft ? ['Course selection'] : [];
 
     const slotFields = [
     ["lectureSlots", "Lecture"],

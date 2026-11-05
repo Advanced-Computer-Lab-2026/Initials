@@ -3,6 +3,7 @@ import { API_BASE_URL, authHeader } from '../../api/axios'
 import { ErrorNotice, Loading } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import BachelorProjectCard from './BachelorProjectCard'
+import AdvisingDraftCard from './AdvisingDraftCard'
 
 export default function AdvisingInfoCard({ studentId }) {
   const { user } = useAuth()
@@ -52,6 +53,6 @@ export default function AdvisingInfoCard({ studentId }) {
           </dl>}
     </div>
   </section>
-    {canManageProject && <BachelorProjectCard key={studentId} studentId={studentId} onSaved={() => setReload(value => value + 1)} />}
+    {canManageProject && <><AdvisingDraftCard key={`draft-${studentId}`} studentId={studentId} /><BachelorProjectCard key={studentId} studentId={studentId} onSaved={() => setReload(value => value + 1)} /></>}
   </>
 }

@@ -12,6 +12,7 @@ const StudentSchedule = require('../models/StudentSchedule')
 const Term = require('../models/Term')
 const WorkflowAction = require('../models/WorkflowAction')
 const app = require('../src/app')
+const mandatorySelectionService = require('../services/mandatorySelectionService')
 
 test('Req 60 saves and reloads a project draft, enforces roles, and rejects invalid requests', async () => {
   const id = number => String(number).padStart(24, '0')
@@ -43,7 +44,7 @@ test('Req 60 saves and reloads a project draft, enforces roles, and rejects inva
   const targets = [[User, 'findById'], [Student, 'findOne'], [Student, 'findById'], [Curriculum, 'findById'],
     [Course, 'find'], [CourseResult, 'find'], [CourseOffering, 'find'], [StudentSchedule, 'findOne'],
     [StudentSchedule, 'create'], [Term, 'find'], [Term, 'findById'], [WorkflowAction, 'aggregate'],
-    [WorkflowAction, 'create'], [mongoose, 'startSession']]
+    [WorkflowAction, 'create'], [mongoose, 'startSession'], [mandatorySelectionService, 'loadMandatorySelection']]
   const originals = targets.map(([target, key]) => target[key])
   User.findById = userId => ({ select: async () => accounts.find(user => user._id === String(userId)) })
   Student.findOne = filter => ({ lean: async () => String(filter._id) === student._id ? student : null })
@@ -68,6 +69,10 @@ test('Req 60 saves and reloads a project draft, enforces roles, and rejects inva
   WorkflowAction.aggregate = async () => action ? [{ _id: student._id, action }] : []
   WorkflowAction.create = async rows => { action = rows[0].action; return rows }
   mongoose.startSession = async () => ({ async withTransaction(work) { await work() }, async endSession() {} })
+  mandatorySelectionService.loadMandatorySelection = async () => ({
+    mandatory: [{ id: core._id, offeringId: offering._id, unavailableReason: null }],
+    allowance: { allowedHours: 28, increaseAllowed: student.gpa < 3.7 }, approvals: [],
+  })
 
   const server = app.listen(0, '127.0.0.1')
   await new Promise(resolve => server.once('listening', resolve))
@@ -88,6 +93,10 @@ test('Req 60 saves and reloads a project draft, enforces roles, and rejects inva
     assert.equal(saved.status, 'Draft')
     assert.deepEqual(saved.extraHours, { total: 6, approvalStatus: 'Pending', paymentStatus: 'Awaiting Approval' })
     assert.equal(action, 'DRAFT_SAVED')
+    const removal = await request(accounts[0], { ...body, offeringIds: [] })
+    assert.equal(removal.status, 409)
+    assert.match((await removal.json()).message, /Required courses cannot be removed/)
+    assert.equal(saved.courses.length, 1)
     const reloaded = await (await request(accounts[0])).json()
     assert.equal(reloaded.schedule.bachelorProject.season, 'Winter')
     assert.equal(reloaded.scheduleStatus, 'Draft')
