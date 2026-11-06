@@ -3,6 +3,8 @@ import ScheduleLayout from './components/ScheduleLayout'
 import MySchedulePage from './pages/MySchedulePage'
 import RegisteredCoursesPage from './pages/RegisteredCoursesPage'
 import SwapGroupsPage from './pages/SwapGroupsPage'
+import RequestSwapPage from './pages/RequestSwapPage'
+import OpenSwapRequestsPage from './pages/OpenSwapRequestsPage'
 import GroupsPage from './pages/GroupsPage'
 import LectureGroupEditorPage from './pages/LectureGroupEditorPage'
 import TutorialEditorPage from './pages/TutorialEditorPage'
@@ -26,6 +28,10 @@ export const studentScheduleRoutes = (
     <Route path="/student/courses/:offeringId" element={<RegisteredCoursesPage />} />
     {/* Req 34 */}
     <Route path="/student/swap-groups" element={<NormalStudentOnly><SwapGroupsPage /></NormalStudentOnly>} />
+    {/* Req 35 */}
+    <Route path="/student/swap-request" element={<NormalStudentOnly><RequestSwapPage /></NormalStudentOnly>} />
+    {/* Req 36 */}
+    <Route path="/student/swap-requests" element={<NormalStudentOnly><OpenSwapRequestsPage /></NormalStudentOnly>} />
   </Route>
 );
 

@@ -39,6 +39,7 @@ app.use('/api/lecture-groups', require('../routes/lectureGroupRoutes'))
 app.use('/api/schedule-templates', require('../routes/scheduleTemplateRoutes'))
 app.use('/api/advisors', require('../routes/advisorRoutes'))
 app.use('/api/teaching', require('../routes/teachingRoutes'))
+app.use('/api/swap-requests', require('../routes/swapRequestRoutes'))
 app.use('/api/wallet', require('../routes/walletRoutes'))
 app.use('/api/preferences', require('../routes/preferenceRoutes'))
 app.use('/api/academic', createAcademicRouter({
