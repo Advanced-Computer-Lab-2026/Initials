@@ -6,6 +6,8 @@ const {
   listRequests,
   listAdvisors,
   decideRequest,
+  listMyRequests,
+  getMyRequest,
 } = require('../services/extraHoursService');
 
 // Errors with a statusCode are expected (bad input, not found); anything else is a 500.
@@ -60,4 +62,31 @@ async function decideExtraHoursRequest(req, res) {
   }
 }
 
-module.exports = { searchByStudentId, listExtraHoursRequests, getAdvisors, decideExtraHoursRequest };
+// GET /api/extra-hours/mine?decision=Approved (req 88, advising students only)
+async function listMyExtraHoursRequests(req, res) {
+  try {
+    const result = await listMyRequests(req.user._id, req.query);
+    return res.json(result);
+  } catch (error) {
+    return sendError(res, error, 'Failed to load your extra-hours requests');
+  }
+}
+
+// GET /api/extra-hours/mine/:id (req 88, advising students only)
+async function getMyExtraHoursRequest(req, res) {
+  try {
+    const result = await getMyRequest(req.user._id, req.params.id);
+    return res.json(result);
+  } catch (error) {
+    return sendError(res, error, 'Failed to load the extra-hours request');
+  }
+}
+
+module.exports = {
+  searchByStudentId,
+  listExtraHoursRequests,
+  getAdvisors,
+  decideExtraHoursRequest,
+  listMyExtraHoursRequests,
+  getMyExtraHoursRequest,
+};

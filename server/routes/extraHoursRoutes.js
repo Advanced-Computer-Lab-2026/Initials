@@ -5,10 +5,17 @@ const {
   listExtraHoursRequests,
   getAdvisors,
   decideExtraHoursRequest,
+  listMyExtraHoursRequests,
+  getMyExtraHoursRequest,
 } = require('../controllers/extraHoursController');
 
 // Mounted at /api/extra-hours in src/app.js.
 const router = express.Router();
+
+// Req 88: an advising student views their own approved requests. Keep these above any
+// '/:id' route so Express never reads 'mine' as an id. The advising check is in the service.
+router.get('/mine', protect, authorizeRoles('student'), listMyExtraHoursRequests);
+router.get('/mine/:id', protect, authorizeRoles('student'), getMyExtraHoursRequest);
 
 // Req 86: coordinator lists and filters extra-hours requests.
 router.get('/', protect, authorizeRoles('coordinator'), listExtraHoursRequests);

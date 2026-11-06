@@ -29,6 +29,10 @@ const LIST_PARAMS = ['studentId', 'advisor', 'decision', 'settlementOption', 'se
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
 
+// Req 88: students see only Coordinator-approved requests (this includes ones later Paid or Deferred).
+const STUDENT_VISIBLE_DECISIONS = ['Approved'];
+const MINE_PARAMS = ['decision'];
+
 // Req 87: the decisions a coordinator can make, and the note length we accept.
 const COORDINATOR_DECISIONS = ['Approved', 'Rejected'];
 const DECISION_BODY_FIELDS = ['decision', 'note'];
@@ -105,15 +109,20 @@ async function findStudentByStudentId(studentId, fields) {
   return student;
 }
 
-function populateRequestRefs(query) {
-  let populated = query.populate('advisor', PUBLIC_USER_FIELDS).populate('decidedBy', PUBLIC_USER_FIELDS);
-
-  // Course and Term are teammates' models that are not on every branch yet.
-  // Populate them only when they are loaded; otherwise the ids are returned.
+// Course and Term are teammates' models that are not on every branch yet.
+// Populate them only when they are loaded; otherwise the ids are returned.
+function populateCourseAndTerm(query) {
+  let populated = query;
   const loadedModels = mongoose.modelNames();
   if (loadedModels.includes('Course')) populated = populated.populate('courses.course', 'courseCode name');
   if (loadedModels.includes('Term')) populated = populated.populate('term', 'academicYear season');
   return populated;
+}
+
+function populateRequestRefs(query) {
+  return populateCourseAndTerm(
+    query.populate('advisor', PUBLIC_USER_FIELDS).populate('decidedBy', PUBLIC_USER_FIELDS)
+  );
 }
 
 // Req 85: every extra-hours request of one student, found by their student ID, newest first.
@@ -407,4 +416,82 @@ async function decideRequest(id, body, coordinatorId) {
   };
 }
 
-module.exports = { searchRequestsByStudentId, listRequests, listAdvisors, decideRequest };
+// Req 88: the route already checks role 'student'; only Advising students may continue.
+async function requireAdvisingStudent(userId) {
+  const student = await Student.findById(userId).select('studentType').lean();
+  if (!student || student.studentType !== 'Advising') {
+    throw httpError(403, 'Only advising students can view extra-hours requests.');
+  }
+}
+
+// What a student sees: the itemized cost and the decision, but not the internal eligibility
+// check, the advisor's or coordinator's account details, or other students' data.
+// courseCode and name stay null until the Course model is on this branch.
+function toStudentRequestView(request) {
+  return {
+    id: request._id,
+    term: toRefSummary(request.term, ['academicYear', 'season']),
+    courses: request.courses.map((c) => ({
+      courseId: c.course?._id ?? c.course,
+      courseCode: c.course?.courseCode ?? null,
+      name: c.course?.name ?? null,
+      creditHours: c.creditHours,
+      isRepeat: c.isRepeat,
+      pricePerHour: c.pricePerHour,
+      subtotal: c.subtotal,
+    })),
+    totalHours: request.totalHours,
+    totalCost: request.totalCost,
+    decisionNote: request.decisionNote ?? null,
+    decidedAt: request.decidedAt ?? null,
+    settlementOption: request.settlementOption,
+    settlementStatus: request.settlementStatus,
+  };
+}
+
+// Req 88: GET /api/extra-hours/mine. The student always comes from the login token, never the URL.
+async function listMyRequests(userId, query = {}) {
+  await requireAdvisingStudent(userId);
+
+  const unknown = Object.keys(query).filter((name) => !MINE_PARAMS.includes(name));
+  if (unknown.length > 0) {
+    throw httpError(400, `Unknown parameter '${unknown[0]}'. Allowed parameters: ${MINE_PARAMS.join(', ')}.`);
+  }
+  // Only 'Approved' is accepted, and it is applied whether or not it was sent.
+  readEnumParam(query, 'decision', STUDENT_VISIBLE_DECISIONS);
+
+  const requests = await populateCourseAndTerm(
+    ExtraHoursRequest.find({ student: userId, decision: { $in: STUDENT_VISIBLE_DECISIONS } }).sort({
+      decidedAt: -1,
+      _id: -1,
+    })
+  ).lean();
+
+  return { requests: requests.map(toStudentRequestView) };
+}
+
+// Req 88: GET /api/extra-hours/mine/:id. Someone else's request, or one that is not approved,
+// gives the same 404 as a missing one, so the student cannot learn that it exists.
+async function getMyRequest(userId, id) {
+  await requireAdvisingStudent(userId);
+  if (typeof id !== 'string' || !OBJECT_ID_PATTERN.test(id)) {
+    throw httpError(400, 'Invalid request id.');
+  }
+
+  const request = await populateCourseAndTerm(
+    ExtraHoursRequest.findOne({ _id: id, student: userId, decision: { $in: STUDENT_VISIBLE_DECISIONS } })
+  ).lean();
+  if (!request) {
+    throw httpError(404, 'Extra-hours request not found.');
+  }
+  return { request: toStudentRequestView(request) };
+}
+
+module.exports = {
+  searchRequestsByStudentId,
+  listRequests,
+  listAdvisors,
+  decideRequest,
+  listMyRequests,
+  getMyRequest,
+};
