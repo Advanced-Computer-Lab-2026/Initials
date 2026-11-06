@@ -1,12 +1,18 @@
 // Handlers for /api/extra-hours. Keep these thin: read the input, call the
 // service, send the response. Rules and database work live in services/.
 
-const { searchRequestsByStudentId } = require('../services/extraHoursService');
+const {
+  searchRequestsByStudentId,
+  listRequests,
+  listAdvisors,
+  decideRequest,
+} = require('../services/extraHoursService');
 
 // Errors with a statusCode are expected (bad input, not found); anything else is a 500.
+// error.details carries extra fields such as { reasons: [...] }.
 function sendError(res, error, fallbackMessage) {
   if (error.statusCode) {
-    return res.status(error.statusCode).json({ message: error.message });
+    return res.status(error.statusCode).json({ message: error.message, ...error.details });
   }
   console.error(fallbackMessage, error);
   return res.status(500).json({ message: fallbackMessage });
@@ -22,4 +28,36 @@ async function searchByStudentId(req, res) {
   }
 }
 
-module.exports = { searchByStudentId };
+// GET /api/extra-hours?advisor=&decision=&settlementOption=&settlementStatus=&studentId=&page=&limit=
+// (req 86, coordinator only)
+async function listExtraHoursRequests(req, res) {
+  try {
+    const result = await listRequests(req.query);
+    return res.json(result);
+  } catch (error) {
+    return sendError(res, error, 'Failed to load extra-hours requests');
+  }
+}
+
+// GET /api/extra-hours/advisors (req 86, coordinator only): fills the Advisor filter dropdown.
+async function getAdvisors(req, res) {
+  try {
+    const result = await listAdvisors();
+    return res.json(result);
+  } catch (error) {
+    return sendError(res, error, 'Failed to load advisors');
+  }
+}
+
+// PATCH /api/extra-hours/:id/decision  body: { decision: 'Approved' | 'Rejected', note }
+// (req 87, coordinator only)
+async function decideExtraHoursRequest(req, res) {
+  try {
+    const result = await decideRequest(req.params.id, req.body, req.user._id);
+    return res.json(result);
+  } catch (error) {
+    return sendError(res, error, 'Failed to save the decision');
+  }
+}
+
+module.exports = { searchByStudentId, listExtraHoursRequests, getAdvisors, decideExtraHoursRequest };

@@ -1,18 +1,44 @@
 // Database work for Extra Credit Hours. The rules themselves live in extraHoursRules.js.
 
 const mongoose = require('mongoose');
+const User = require('../models/User');
 const Student = require('../models/Student');
 const ExtraHoursRequest = require('../models/ExtraHoursRequest');
+const { DECISIONS, SETTLEMENT_STATUSES } = require('../models/ExtraHoursRequest');
+const { checkEligibility, calculateCost, isActive } = require('./extraHoursRules');
+const { createNotification } = require('./notificationService');
 
 // Same format as Student.studentId (see models/Student.js): 2 digits, a dash, 4 or 5 digits.
 const STUDENT_ID_PATTERN = /^\d{2}-\d{4,5}$/;
 
+// A MongoDB ObjectId is exactly 24 hex characters.
+const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
+
 // Only these user fields are ever sent back, so passwords and reset codes can never leak.
 const PUBLIC_USER_FIELDS = 'fullName email';
+const PUBLIC_STUDENT_FIELDS = 'studentId fullName email';
 
-function httpError(statusCode, message) {
+// Req 86: the URL word for each settlement option and the value stored in the database.
+// 'none' means no option chosen yet, which the model stores as null.
+const SETTLEMENT_OPTION_FILTERS = { PayNow: 'PayNow', Defer: 'Defer', none: null };
+
+// Req 86: every query parameter the list accepts. Anything else is rejected, so a typo
+// like ?decison=Approved fails loudly instead of quietly returning every request.
+const LIST_PARAMS = ['studentId', 'advisor', 'decision', 'settlementOption', 'settlementStatus', 'page', 'limit'];
+
+const DEFAULT_PAGE_SIZE = 20;
+const MAX_PAGE_SIZE = 100;
+
+// Req 87: the decisions a coordinator can make, and the note length we accept.
+const COORDINATOR_DECISIONS = ['Approved', 'Rejected'];
+const DECISION_BODY_FIELDS = ['decision', 'note'];
+const MAX_NOTE_LENGTH = 500;
+
+// details (optional) is sent back alongside the message, e.g. { reasons: [...] }.
+function httpError(statusCode, message, details) {
   const error = new Error(message);
   error.statusCode = statusCode;
+  if (details) error.details = details;
   return error;
 }
 
@@ -58,8 +84,8 @@ function toRequestView(request) {
   };
 }
 
-// Req 85: every extra-hours request of one student, found by their student ID, newest first.
-async function searchRequestsByStudentId(rawStudentId) {
+// Used by req 85 and req 86. Throws 400 for a missing or badly formatted ID.
+function parseStudentId(rawStudentId) {
   const studentId = typeof rawStudentId === 'string' ? rawStudentId.trim() : '';
   if (!studentId) {
     throw httpError(400, 'Enter a student ID, for example 64-12345.');
@@ -67,26 +93,40 @@ async function searchRequestsByStudentId(rawStudentId) {
   if (!STUDENT_ID_PATTERN.test(studentId)) {
     throw httpError(400, 'Student ID must look like 64-12345.');
   }
+  return studentId;
+}
 
-  const student = await Student.findOne({ studentId })
-    .select('studentId fullName email studentType currentSemester')
-    .lean();
+// Throws 404 when the ID is well formed but no student has it.
+async function findStudentByStudentId(studentId, fields) {
+  const student = await Student.findOne({ studentId }).select(fields).lean();
   if (!student) {
     throw httpError(404, 'No student found with this ID.');
   }
+  return student;
+}
 
-  let query = ExtraHoursRequest.find({ student: student._id })
-    .sort({ createdAt: -1 })
-    .populate('advisor', PUBLIC_USER_FIELDS)
-    .populate('decidedBy', PUBLIC_USER_FIELDS);
+function populateRequestRefs(query) {
+  let populated = query.populate('advisor', PUBLIC_USER_FIELDS).populate('decidedBy', PUBLIC_USER_FIELDS);
 
   // Course and Term are teammates' models that are not on every branch yet.
   // Populate them only when they are loaded; otherwise the ids are returned.
   const loadedModels = mongoose.modelNames();
-  if (loadedModels.includes('Course')) query = query.populate('courses.course', 'courseCode name');
-  if (loadedModels.includes('Term')) query = query.populate('term', 'academicYear season');
+  if (loadedModels.includes('Course')) populated = populated.populate('courses.course', 'courseCode name');
+  if (loadedModels.includes('Term')) populated = populated.populate('term', 'academicYear season');
+  return populated;
+}
 
-  const requests = await query.lean();
+// Req 85: every extra-hours request of one student, found by their student ID, newest first.
+async function searchRequestsByStudentId(rawStudentId) {
+  const studentId = parseStudentId(rawStudentId);
+  const student = await findStudentByStudentId(
+    studentId,
+    'studentId fullName email studentType currentSemester'
+  );
+
+  const requests = await populateRequestRefs(
+    ExtraHoursRequest.find({ student: student._id }).sort({ createdAt: -1 })
+  ).lean();
 
   return {
     student: {
@@ -101,4 +141,270 @@ async function searchRequestsByStudentId(rawStudentId) {
   };
 }
 
-module.exports = { searchRequestsByStudentId };
+// Reads one optional text parameter. Missing or blank means "not filtered" (the 'All' choice).
+// Repeated parameters (?decision=A&decision=B) arrive as arrays, which are rejected.
+function readTextParam(query, name) {
+  const value = query[name];
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') {
+    throw httpError(400, `${name} must be given once, as a single value.`);
+  }
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed;
+}
+
+// Checks one value against its allowed list (exact match, so 'approved' is rejected).
+function readEnumParam(query, name, allowed) {
+  const value = readTextParam(query, name);
+  if (value === undefined) return undefined;
+  if (!allowed.includes(value)) {
+    throw httpError(400, `Invalid ${name} '${value}'. Allowed values: ${allowed.join(', ')}.`);
+  }
+  return value;
+}
+
+// max is optional: without it, any whole number from min upwards is accepted.
+function readWholeNumberParam(query, name, { min, max = Number.MAX_SAFE_INTEGER, fallback }) {
+  const value = readTextParam(query, name);
+  if (value === undefined) return fallback;
+  const number = Number(value);
+  if (!/^\d+$/.test(value) || number < min || number > max) {
+    const range = max === Number.MAX_SAFE_INTEGER ? `of ${min} or more` : `from ${min} to ${max}`;
+    throw httpError(400, `${name} must be a whole number ${range}.`);
+  }
+  return number;
+}
+
+// Req 86 (with req 85's student ID search): turns the URL query into a Mongo filter.
+// Only parameters that are present are added, so with no parameters the filter is {} (all requests).
+async function buildListFilter(query) {
+  const unknown = Object.keys(query).filter((name) => !LIST_PARAMS.includes(name));
+  if (unknown.length > 0) {
+    throw httpError(400, `Unknown parameter '${unknown[0]}'. Allowed parameters: ${LIST_PARAMS.join(', ')}.`);
+  }
+
+  const filter = {};
+
+  const rawStudentId = readTextParam(query, 'studentId');
+  if (rawStudentId !== undefined) {
+    const student = await findStudentByStudentId(parseStudentId(rawStudentId), '_id');
+    filter.student = student._id;
+  }
+
+  const advisor = readTextParam(query, 'advisor');
+  if (advisor !== undefined) {
+    if (!OBJECT_ID_PATTERN.test(advisor)) {
+      throw httpError(400, `Invalid advisor '${advisor}'. It must be a 24-character advisor id.`);
+    }
+    filter.advisor = advisor;
+  }
+
+  const decision = readEnumParam(query, 'decision', DECISIONS);
+  if (decision !== undefined) filter.decision = decision;
+
+  const settlementOption = readEnumParam(query, 'settlementOption', Object.keys(SETTLEMENT_OPTION_FILTERS));
+  if (settlementOption !== undefined) filter.settlementOption = SETTLEMENT_OPTION_FILTERS[settlementOption];
+
+  const settlementStatus = readEnumParam(query, 'settlementStatus', SETTLEMENT_STATUSES);
+  if (settlementStatus !== undefined) filter.settlementStatus = settlementStatus;
+
+  return filter;
+}
+
+function toStudentSummary(student) {
+  if (!student) return null;
+  if (!student._id) return { id: student };
+  return { id: student._id, studentId: student.studentId, fullName: student.fullName, email: student.email };
+}
+
+// Req 86: GET /api/extra-hours. Filters can be combined; a request must match ALL of them.
+async function listRequests(query = {}) {
+  const page = readWholeNumberParam(query, 'page', { min: 1, fallback: 1 });
+  const limit = readWholeNumberParam(query, 'limit', { min: 1, max: MAX_PAGE_SIZE, fallback: DEFAULT_PAGE_SIZE });
+  const filter = await buildListFilter(query);
+
+  // _id breaks ties between requests created in the same millisecond, so pages never overlap.
+  const [total, requests] = await Promise.all([
+    ExtraHoursRequest.countDocuments(filter),
+    populateRequestRefs(
+      ExtraHoursRequest.find(filter)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .populate('student', PUBLIC_STUDENT_FIELDS)
+    ).lean(),
+  ]);
+
+  return {
+    requests: requests.map((r) => ({ ...toRequestView(r), student: toStudentSummary(r.student) })),
+    total,
+    page,
+    limit,
+    totalPages: Math.ceil(total / limit),
+  };
+}
+
+// Req 86: advisors for the coordinator's Advisor dropdown. Inactive advisors are included
+// because their old requests can still be filtered.
+async function listAdvisors() {
+  const advisors = await User.find({ role: 'advisor' })
+    .select(PUBLIC_USER_FIELDS)
+    .sort({ fullName: 1, email: 1 })
+    .lean();
+  return { advisors: advisors.map(toUserSummary) };
+}
+
+// Req 87: checks the PATCH body. Returns { decision, note } or throws 400.
+function parseDecisionBody(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw httpError(400, 'Send a JSON body with decision and note.');
+  }
+  const unknown = Object.keys(body).filter((name) => !DECISION_BODY_FIELDS.includes(name));
+  if (unknown.length > 0) {
+    throw httpError(400, `Unknown field '${unknown[0]}'. Only decision and note can be sent.`);
+  }
+
+  const { decision, note } = body;
+  if (typeof decision !== 'string' || !COORDINATOR_DECISIONS.includes(decision)) {
+    throw httpError(400, `decision must be one of: ${COORDINATOR_DECISIONS.join(', ')}.`);
+  }
+  const trimmedNote = typeof note === 'string' ? note.trim() : '';
+  if (!trimmedNote) {
+    throw httpError(400, 'A response note is required.');
+  }
+  if (trimmedNote.length > MAX_NOTE_LENGTH) {
+    throw httpError(400, `The note must be at most ${MAX_NOTE_LENGTH} characters (it has ${trimmedNote.length}).`);
+  }
+  return { decision, note: trimmedNote };
+}
+
+// Req 87: re-runs the req 83 rules with the student's CURRENT data before approving.
+// Returns the fields to save, or throws 400 (with reasons) if the student is no longer eligible.
+async function confirmEligibility(request) {
+  // gpa is not in Student.js on this branch yet, but teammates' data stores it on the
+  // student document, so it is read straight from the database with lean().
+  const student = await Student.findById(request.student).select('currentSemester gpa').lean();
+  if (!student) {
+    throw httpError(409, 'The student on this request no longer exists.');
+  }
+  if (typeof student.gpa !== 'number' || student.gpa < 0.7 || student.gpa > 5) {
+    throw httpError(400, 'This student has no valid GPA on record, so eligibility cannot be confirmed.');
+  }
+
+  // The advisor answers this when creating the request (req 83 decision); it is not stored anywhere else.
+  const graduatingWithinYear = request.eligibility?.graduatingWithinYear;
+  if (typeof graduatingWithinYear !== 'boolean') {
+    throw httpError(400, "This request has no 'graduating within one year' answer from the advisor, so eligibility cannot be confirmed.");
+  }
+
+  // Hours the student already has from other ACTIVE requests (Paid or Deferred) in the same term.
+  // term: null also matches requests saved without a term.
+  const otherRequests = await ExtraHoursRequest.find({
+    student: request.student,
+    term: request.term ?? null,
+    _id: { $ne: request._id },
+  })
+    .select('settlementStatus totalHours')
+    .lean();
+  const currentExtraHours = otherRequests.filter(isActive).reduce((sum, r) => sum + r.totalHours, 0);
+
+  // Prices always come from config. Course credit hours and repeat flags are the ones saved on the
+  // request, because the Course and CourseResult models are not on this branch yet.
+  const priced = calculateCost(
+    request.courses.map((c) => ({ course: c.course, creditHours: c.creditHours, isRepeat: c.isRepeat }))
+  );
+
+  const result = checkEligibility(
+    { semester: student.currentSemester, gpa: student.gpa, graduatingWithinYear, currentExtraHours },
+    priced.totalHours
+  );
+  if (!result.passed) {
+    throw httpError(400, 'This student is no longer eligible for these extra hours.', { reasons: result.reasons });
+  }
+
+  return {
+    courses: priced.courses,
+    totalHours: priced.totalHours,
+    totalCost: priced.totalCost,
+    eligibility: {
+      semester: student.currentSemester,
+      gpa: student.gpa,
+      onProbation: result.onProbation,
+      standardAllowance: result.standardAllowance,
+      currentExtraHours,
+      graduatingWithinYear,
+      maxTotalAllowed: result.maxTotalAllowed,
+      passed: true,
+      reasons: [],
+    },
+  };
+}
+
+// The decision is already saved, so a failed notification is logged instead of failing the request.
+async function notifyStudentOfDecision(request) {
+  try {
+    const approved = request.decision === 'Approved';
+    await createNotification({
+      recipient: request.student._id ?? request.student,
+      type: 'extra-hours-decision',
+      title: approved ? 'Extra-hours request approved' : 'Extra-hours request rejected',
+      message: approved
+        ? `Your request for ${request.totalHours} extra hours (EGP ${request.totalCost}) was approved. ` +
+          `Choose a payment option to activate the hours. Coordinator note: ${request.decisionNote}`
+        : `Your request for ${request.totalHours} extra hours was rejected. Coordinator note: ${request.decisionNote}`,
+    });
+    return true;
+  } catch (error) {
+    console.error('Failed to notify student of extra-hours decision:', error);
+    return false;
+  }
+}
+
+// Req 87: PATCH /api/extra-hours/:id/decision. Approval only makes the request ready to settle;
+// it never touches the student's schedule, courses or credit hours (see isActive in extraHoursRules.js).
+async function decideRequest(id, body, coordinatorId) {
+  if (typeof id !== 'string' || !OBJECT_ID_PATTERN.test(id)) {
+    throw httpError(400, 'Invalid request id.');
+  }
+  const { decision, note } = parseDecisionBody(body);
+
+  const request = await ExtraHoursRequest.findById(id).lean();
+  if (!request) {
+    throw httpError(404, 'Extra-hours request not found.');
+  }
+  if (request.decision !== 'Pending') {
+    throw httpError(409, 'This request has already been decided or withdrawn.');
+  }
+
+  const update = { decision, decisionNote: note, decidedBy: coordinatorId, decidedAt: new Date() };
+  let costChanged = false;
+  if (decision === 'Approved') {
+    const confirmed = await confirmEligibility(request);
+    costChanged = confirmed.totalCost !== request.totalCost || confirmed.totalHours !== request.totalHours;
+    Object.assign(update, confirmed, { settlementStatus: 'AwaitingPaymentChoice' });
+  }
+
+  // One atomic write: it only succeeds while the request is still Pending, so if two coordinators
+  // decide at the same moment (or the advisor withdraws it), exactly one wins and the other gets 409.
+  const saved = await populateRequestRefs(
+    ExtraHoursRequest.findOneAndUpdate(
+      { _id: id, decision: 'Pending' },
+      { $set: update },
+      { returnDocument: 'after', runValidators: true }
+    ).populate('student', PUBLIC_STUDENT_FIELDS)
+  ).lean();
+  if (!saved) {
+    throw httpError(409, 'This request has already been decided or withdrawn.');
+  }
+
+  const studentNotified = await notifyStudentOfDecision(saved);
+
+  return {
+    message: decision === 'Approved' ? 'Request approved. It is now awaiting the student\'s payment choice.' : 'Request rejected.',
+    costChanged,
+    studentNotified,
+    request: { ...toRequestView(saved), student: toStudentSummary(saved.student) },
+  };
+}
+
+module.exports = { searchRequestsByStudentId, listRequests, listAdvisors, decideRequest };
