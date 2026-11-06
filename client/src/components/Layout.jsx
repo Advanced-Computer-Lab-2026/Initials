@@ -48,6 +48,18 @@ export default function Layout() {
             Advising students
           </Link>
         )}
+        {user.role === 'coordinator' && (
+          <Link to="/coordinator/extra-hours" style={{ color: 'var(--accent)' }}>
+            Extra-hours requests
+          </Link>
+        )}
+        {/* Right after login studentType is not known yet (only /auth/me returns it), so the link
+            shows for every student except known Normal ones; the page itself checks access. */}
+        {user.role === 'student' && user.studentType !== 'Normal' && (
+          <Link to="/student/extra-hours" style={{ color: 'var(--accent)' }}>
+            My extra hours
+          </Link>
+        )}
         {/* Separate Vite entry points, so plain links instead of router links. */}
         {(user.role === 'coordinator' || user.role === 'administrator') && (
           <>
