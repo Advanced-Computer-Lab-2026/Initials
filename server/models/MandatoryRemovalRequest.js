@@ -11,7 +11,9 @@ const mandatoryRemovalRequestSchema = new mongoose.Schema(
     caseType: { type: String, enum: CASE_TYPES, required: true },
     reason: { type: String, required: true, trim: true },
     status: { type: String, enum: ['Pending', 'Approved', 'Rejected'], default: 'Pending' },
+    // Req 69: the Coordinator's decision.
     responseNote: { type: String, trim: true },
+    decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     decidedAt: { type: Date },
 },
 { timestamps: true }
