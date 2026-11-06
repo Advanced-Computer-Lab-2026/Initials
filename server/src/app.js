@@ -13,6 +13,8 @@ const offeringRoutes = require('../routes/offeringRoutes')
 const userRoutes = require('../routes/userRoutes')
 const instructorRoutes = require('../routes/instructorRoutes')
 const { createAcademicRouter } = require('../routes/academicRoutes')
+const graduationPlanRoutes = require('../routes/graduationPlanRoutes')
+
 const academicModels = {
   Student: require('../models/Student'),
   User: require('../models/User'),
@@ -31,9 +33,8 @@ app.get('/api/health', (_req, res) => res.json({ status: 'ok' }))
 app.use('/api/auth', authRoutes)
 app.use('/api/notifications', notificationRoutes)
 app.use('/api/mandatory-removals', require('../routes/mandatoryRemovalRoutes'))
-// NEW: Exit exams (Reqs 108, 109, 115). Must stay above the /api/students routers:
-// NEW: studentRoutes blocks every /api/students/* request that isn't a coordinator or admin.
-app.use('/api', require('../routes/exitExamRoutes')) // NEW
+app.use('/api', require('../routes/exitExamRoutes')) 
+app.use('/api/graduation-plans', graduationPlanRoutes)
 app.use('/api/advisor/students', advisorStudentRoutes)
 // Schedule routes share the /api/students prefix; unmatched paths fall through to studentRoutes.
 app.use('/api/students', require('../routes/studentScheduleRoutes'))
@@ -50,12 +51,14 @@ app.use('/api/academic', createAcademicRouter({
   authenticate: protect,
   getApprovedMandatoryCourseIds: async () => [],
 }))
+
 const adminOnly = [protect, authorizeRoles('administrator')]
 app.use('/api/users', adminOnly, userRoutes)
 app.use('/api/instructors', adminOnly, instructorRoutes)
 app.use('/api/terms', adminOnly, termRoutes)
 app.use('/api/courses', adminOnly, courseRoutes)
 app.use('/api/offerings', adminOnly, offeringRoutes)
+
 app.use((error, _req, res, _next) => {
   console.error(error)
   return res.status(500).json({ message: 'An unexpected server error occurred.' })
