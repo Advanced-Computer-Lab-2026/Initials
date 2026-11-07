@@ -44,6 +44,11 @@
 .draft-hours-summary dd { margin: 5px 0 0; color: var(--text); font-size: 1.6rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .draft-hours-summary dd small { color: var(--text-muted); font-size: .75rem; font-weight: 400; }
 .draft-hours-summary p { margin: 8px 0 0; }
+.course-times-picker { max-width: 560px; }
+.course-times input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
+.course-times input[type="radio"] { width: 18px; height: 18px; accent-color: var(--accent); }
+.slot-row-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.course-times h4 { display: flex; gap: 10px; align-items: center; padding-bottom: 10px; }
 .draft-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-left: auto; }
 .draft-schedule-link { color: var(--accent); font-size: .875rem; font-weight: 600; text-underline-offset: 4px; }
 .advising-workspace .compact-preferences dl { gap: 8px; }

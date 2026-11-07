@@ -3,6 +3,7 @@ import { API_BASE_URL, authHeader } from '../../api/axios'
 import { Badge, ErrorNotice, Loading, Notice } from '../../components/ui'
 import MandatoryCourseSelection from './MandatoryCourseSelection'
 import EligibleCourseList from './EligibleCourseList'
+import CourseSlotSelection from './CourseSlotSelection'
 import './AdvisingDraftCard.css'
 import { creditHoursSummary, focusError, readableError, readScheduleResponse } from './selectionFeedback'
 
@@ -130,6 +131,10 @@ export default function AdvisingDraftCard({ studentId }) {
       setData(current => ({ ...current, schedule }))
       setPreview(null)
       setOptionalVersion(value => value + 1)
+      announce(data.terms.find(term => String(term._id) === String(data.termId)), true)
+    }} /></div>}
+    {data?.schedule && <div className="panel-body"><CourseSlotSelection key={`slots-${studentId}-${data.termId}`} studentId={studentId} termId={data.termId} version={`${reload}-${mandatoryVersion}-${optionalVersion}`} disabled={saving || currentPreview?.dirty} onSaved={schedule => {
+      setData(current => ({ ...current, schedule }))
       announce(data.terms.find(term => String(term._id) === String(data.termId)), true)
     }} /></div>}
   </section>
