@@ -37,6 +37,33 @@ async function list(student) {
   const installment = await Installment.findOne({ student, status: 'outstanding', dueAt: { $gt: new Date() } }).sort({ dueAt: 1 }).lean();
   return { charges, walletBalance: wallet?.balance || 0, installment, gatewayAvailable: Boolean(gateway.configured()) };
 }
+async function history(student) {
+  const charges = await Charge.find({ student })
+    .populate({ path: 'approval', populate: [{ path: 'courses', select: 'courseCode name' }, { path: 'term', select: 'academicYear season' }] })
+    .sort({ settledAt: -1, createdAt: -1 })
+    .lean();
+  const ids = charges.map(charge => charge._id);
+  const [deferred, attempts] = await Promise.all([
+    Deferred.find({ charge: { $in: ids } }).populate('installment').lean(),
+    Attempt.find({ charge: { $in: ids } }).sort({ createdAt: -1 }).lean(),
+  ]);
+  const deferredByCharge = new Map(deferred.map(entry => [String(entry.charge), entry]));
+  const latestAttemptByCharge = new Map();
+  for (const attempt of attempts) if (!latestAttemptByCharge.has(String(attempt.charge))) latestAttemptByCharge.set(String(attempt.charge), attempt);
+  return charges.map(charge => {
+    const deferredCharge = deferredByCharge.get(String(charge._id)) || null;
+    const latestAttempt = latestAttemptByCharge.get(String(charge._id)) || null;
+    const status = charge.status === 'unpaid' && ['failed', 'cancelled'].includes(latestAttempt?.status) ? latestAttempt.status : charge.status;
+    return {
+      charge,
+      status,
+      settlementOption: charge.method || (latestAttempt ? 'gateway' : 'not selected'),
+      reference: deferredCharge ? String(deferredCharge._id) : charge.reference || latestAttempt?.sessionId || null,
+      date: charge.settledAt || latestAttempt?.updatedAt || charge.createdAt,
+      deferredCharge,
+    };
+  });
+}
 async function settle(student, id, method, verified) {
   return transaction(async session => {
     const charge = await owned(student, id, session);
@@ -132,4 +159,4 @@ async function receipt(student, id) {
 async function activeEntitlements(student, term) {
   return Approval.find({ student, term, status: 'approved', activatedAt: { $ne: null } }).select('hours courses activatedAt').lean();
 }
-module.exports = { list, owned, settle, start, sync, receipt, verifyCheckout, activeEntitlements };
+module.exports = { list, history, owned, settle, start, sync, receipt, verifyCheckout, activeEntitlements };

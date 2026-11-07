@@ -26,6 +26,7 @@ router.use(protect, (req, res, next) => {
   next();
 });
 router.get('/', handle(req => service.list(req.user._id)));
+router.get('/history', handle(req => service.history(req.user._id)));
 router.post('/:id/wallet', handle(req => service.settle(req.user._id, req.params.id, 'wallet')));
 router.post('/:id/defer', handle(req => service.settle(req.user._id, req.params.id, 'installment')));
 router.post('/:id/gateway', handle(req => service.start(req.user._id, req.params.id)));

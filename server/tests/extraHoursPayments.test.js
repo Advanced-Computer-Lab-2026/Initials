@@ -104,6 +104,10 @@ test('payment routes enforce role and identity and ignore client prices', async 
     assert.deepEqual(args, [id, '670000000000000000000004', 'wallet']);
     return { status: 'paid' };
   });
+  t.mock.method(service, 'history', async student => {
+    assert.equal(String(student), id);
+    return [{ status: 'paid' }];
+  });
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   t.after(() => { server.closeAllConnections(); server.close(); if (oldSecret === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = oldSecret; });
@@ -111,6 +115,10 @@ test('payment routes enforce role and identity and ignore client prices', async 
   const headers = { Authorization: `Bearer ${jwt.sign({ id }, process.env.JWT_SECRET)}`, 'Content-Type': 'application/json' };
   assert.equal((await fetch(url, { method: 'POST' })).status, 401);
   assert.equal((await fetch(url, { method: 'POST', headers, body: JSON.stringify({ amountMinor: 1, student: 'other' }) })).status, 200);
+  const historyUrl = `http://127.0.0.1:${server.address().port}/api/extra-hours/payments/history`;
+  const history = await fetch(historyUrl, { headers });
+  assert.equal(history.status, 200);
+  assert.deepEqual(await history.json(), [{ status: 'paid' }]);
   studentType = 'Normal';
   assert.equal((await fetch(url, { method: 'POST', headers })).status, 403);
   role = 'administrator'; studentType = 'Advising';
