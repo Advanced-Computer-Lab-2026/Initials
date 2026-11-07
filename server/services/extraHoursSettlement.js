@@ -37,9 +37,10 @@ async function list(student) {
   const installment = await Installment.findOne({ student, status: 'outstanding', dueAt: { $gt: new Date() } }).sort({ dueAt: 1 }).lean();
   return { charges, walletBalance: wallet?.balance || 0, installment, gatewayAvailable: Boolean(gateway.configured()) };
 }
-async function history(student) {
-  const charges = await Charge.find({ student })
+async function records(query, includeStudent = false) {
+  const charges = await Charge.find(query)
     .populate({ path: 'approval', populate: [{ path: 'courses', select: 'courseCode name' }, { path: 'term', select: 'academicYear season' }] })
+    .populate(includeStudent ? { path: 'student', select: 'fullName studentId email' } : [])
     .sort({ settledAt: -1, createdAt: -1 })
     .lean();
   const ids = charges.map(charge => charge._id);
@@ -62,6 +63,25 @@ async function history(student) {
       date: charge.settledAt || latestAttempt?.updatedAt || charge.createdAt,
       deferredCharge,
     };
+  });
+}
+async function history(student) {
+  return records({ student });
+}
+async function financialRecords(filters = {}) {
+  const all = await records({}, true);
+  const search = String(filters.q || '').trim().toLowerCase();
+  const dayStart = filters.date ? new Date(`${filters.date}T00:00:00.000Z`) : null;
+  const dayEnd = filters.date ? new Date(`${filters.date}T23:59:59.999Z`) : null;
+  return all.filter(record => {
+    const date = new Date(record.date);
+    if (dayStart && (date < dayStart || date > dayEnd)) return false;
+    if (filters.option && record.settlementOption !== filters.option) return false;
+    if (filters.status && record.status !== filters.status) return false;
+    if (!search) return true;
+    return [record.charge.student?.studentId, record.charge._id, record.reference]
+      .filter(Boolean)
+      .some(value => String(value).toLowerCase().includes(search));
   });
 }
 async function settle(student, id, method, verified) {
@@ -159,4 +179,4 @@ async function receipt(student, id) {
 async function activeEntitlements(student, term) {
   return Approval.find({ student, term, status: 'approved', activatedAt: { $ne: null } }).select('hours courses activatedAt').lean();
 }
-module.exports = { list, history, owned, settle, start, sync, receipt, verifyCheckout, activeEntitlements };
+module.exports = { list, history, financialRecords, owned, settle, start, sync, receipt, verifyCheckout, activeEntitlements };

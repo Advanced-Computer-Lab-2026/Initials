@@ -13,6 +13,7 @@ const Wallet = require('../models/Wallet');
 const Installment = require('../models/UniversityInstallment');
 const Deferred = require('../models/DeferredCharge');
 const Registration = require('../models/Registration');
+const Student = require('../models/Student');
 
 test('wallet and deferral settlement preserve ownership, amounts and single activation', async t => {
   const student = '670000000000000000000003';
@@ -123,4 +124,38 @@ test('payment routes enforce role and identity and ignore client prices', async 
   assert.equal((await fetch(url, { method: 'POST', headers })).status, 403);
   role = 'administrator'; studentType = 'Advising';
   assert.equal((await fetch(url, { method: 'POST', headers })).status, 403);
+});
+
+test('financial records are available only to staff for the selected student', async t => {
+  const oldSecret = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = 'financial-record-tests';
+  let role = 'coordinator';
+  const staffId = '670000000000000000000003';
+  const studentId = '670000000000000000000004';
+  t.mock.method(User, 'findById', () => ({ select: async () => ({ _id: staffId, role, isActive: true }) }));
+  t.mock.method(Student, 'findById', id => ({ select: () => ({ lean: async () => String(id) === studentId ? { _id: studentId, studentType: 'Advising' } : null }) }));
+  t.mock.method(service, 'history', async id => {
+    assert.equal(String(id), studentId);
+    return [{ charge: { _id: 'charge' }, status: 'deferred' }];
+  });
+  let receivedFilters = null;
+  t.mock.method(service, 'financialRecords', async filters => { receivedFilters = filters; return [{ charge: { _id: 'all-charge' }, status: 'paid' }]; });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  t.after(() => { server.closeAllConnections(); server.close(); if (oldSecret === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = oldSecret; });
+  const url = `http://127.0.0.1:${server.address().port}/api/extra-hours/financial-records/student/${studentId}`;
+  const headers = { Authorization: `Bearer ${jwt.sign({ id: staffId }, process.env.JWT_SECRET)}` };
+  const result = await fetch(url, { headers });
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), [{ charge: { _id: 'charge' }, status: 'deferred' }]);
+  const allUrl = `http://127.0.0.1:${server.address().port}/api/extra-hours/financial-records`;
+  const allRecords = await fetch(`${allUrl}?q=61-1006&date=2026-11-07&option=wallet&status=paid`, { headers });
+  assert.equal(allRecords.status, 200);
+  assert.deepEqual(await allRecords.json(), [{ charge: { _id: 'all-charge' }, status: 'paid' }]);
+  assert.deepEqual(receivedFilters, { q: '61-1006', date: '2026-11-07', option: 'wallet', status: 'paid' });
+  assert.equal((await fetch(`${allUrl}?status=not-a-status`, { headers })).status, 400);
+  role = 'student';
+  assert.equal((await fetch(url, { headers })).status, 403);
+  role = 'administrator';
+  assert.equal((await fetch(`${url}-missing`, { headers })).status, 404);
 });

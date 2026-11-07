@@ -20,6 +20,7 @@ export function navigationFor(user) {
       items: [
         { name: 'User accounts', path: '/admin/users', icon: 'user', description: 'Activate or deactivate sign-in access.' },
         { name: 'Students', path: '/admin/students', icon: 'users', description: 'Find a student and follow their scheduling progress.' },
+        { name: 'Financial records', path: '/admin/extra-hours-financial-records', icon: 'wallet', description: 'Review extra-hours payments and deferred charges.' },
       ],
     })
   }
@@ -37,6 +38,7 @@ export function navigationFor(user) {
       items: [
         { name: 'Students', path: '/students', icon: 'users', description: 'Find a student and follow their scheduling progress.' },
         { name: 'Advisors', path: '/advisors', icon: 'advisor', description: 'Add or remove advisors by email, and assign students to them.' },
+        { name: 'Financial records', path: '/extra-hours-financial-records', icon: 'wallet', description: 'Review extra-hours payments and deferred charges.' },
       ],
     })
   }

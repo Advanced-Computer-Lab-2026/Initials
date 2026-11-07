@@ -11,6 +11,7 @@ import MyAdvisor from './pages/MyAdvisor'
 import MyCourses from './pages/MyCourses'
 import Wallet from './pages/Wallet'
 import ExtraHoursPayments from './pages/ExtraHoursPayments'
+import ExtraHoursFinancialRecordsPage from './pages/ExtraHoursFinancialRecordsPage'
 import SchedulingPreferences from './pages/SchedulingPreferences'
 import ProtectedRoute from './components/ProtectedRoute'
 import AppShell from './components/AppShell'
@@ -103,6 +104,7 @@ function App() {
           <Route path="/students" element={<StudentWorkflowList />} />
           <Route path="/student-search" element={<StudentSearch />} />
           <Route path="/students/:id" element={<StudentDetails />} />
+          <Route path="/extra-hours-financial-records" element={<ExtraHoursFinancialRecordsPage />} />
         </Route>
         {/* Old standalone pages, kept so saved links still land in the right place. */}
         <Route path="/student-workflow.html" element={<LegacyStudentRedirect page="workflow" />} />
@@ -120,6 +122,7 @@ function App() {
           <Route path="students" element={<StudentWorkflowList />} />
           <Route path="student-search" element={<StudentSearch />} />
           <Route path="students/:id" element={<StudentDetails />} />
+          <Route path="extra-hours-financial-records" element={<ExtraHoursFinancialRecordsPage />} />
           <Route path="profile" element={<Profile />} />
           <Route path="notifications" element={<Notifications />} />
         </Route>
