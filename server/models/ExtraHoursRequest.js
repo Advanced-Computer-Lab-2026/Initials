@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { ROLES } = require('../utils/enums');
 
 const DECISIONS = ['Pending', 'Approved', 'Rejected', 'Withdrawn'];
 const SETTLEMENT_OPTIONS = [null, 'PayNow', 'Defer'];
@@ -22,6 +23,29 @@ const requestedCourseSchema = new mongoose.Schema(
     isRepeat: { type: Boolean, required: true },
     pricePerHour: { type: Number, required: true, min: 0 },
     subtotal: { type: Number, required: true, min: 0 },
+  },
+  { _id: false }
+);
+
+// Req 95: what happened to the request, in order. 'system' covers automatic changes such as a
+// payment gateway confirming a payment.
+const HISTORY_EVENTS = ['Submitted', 'Decided', 'Withdrawn', 'SettlementOptionChosen', 'SettlementStatusChanged'];
+const HISTORY_ACTOR_ROLES = [...ROLES, 'system'];
+
+// One history entry. decision, settlementOption and settlementStatus are the values right
+// AFTER the event, so each entry shows where the request stood at that moment.
+const historyEntrySchema = new mongoose.Schema(
+  {
+    at: { type: Date, required: true },
+    event: { type: String, enum: HISTORY_EVENTS, required: true },
+    decision: { type: String, enum: DECISIONS, required: true },
+    settlementOption: { type: String, enum: SETTLEMENT_OPTIONS, default: null },
+    settlementStatus: { type: String, enum: SETTLEMENT_STATUSES, required: true },
+    note: { type: String, trim: true },
+    by: {
+      user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      role: { type: String, enum: HISTORY_ACTOR_ROLES, required: true },
+    },
   },
   { _id: false }
 );
@@ -63,6 +87,9 @@ const extraHoursRequestSchema = new mongoose.Schema(
     settlementOption: { type: String, enum: SETTLEMENT_OPTIONS, default: null },
     settlementStatus: { type: String, enum: SETTLEMENT_STATUSES, default: 'NotApplicable' },
     settledAt: { type: Date },
+
+    // Req 95: every change pushes one entry here, in the same update as the change itself.
+    history: { type: [historyEntrySchema], default: [] },
   },
   { timestamps: true }
 );
@@ -79,3 +106,4 @@ module.exports = ExtraHoursRequest;
 module.exports.DECISIONS = DECISIONS;
 module.exports.SETTLEMENT_OPTIONS = SETTLEMENT_OPTIONS;
 module.exports.SETTLEMENT_STATUSES = SETTLEMENT_STATUSES;
+module.exports.HISTORY_EVENTS = HISTORY_EVENTS;

@@ -287,6 +287,15 @@ function parseDecisionBody(body) {
   return { decision, note: trimmedNote };
 }
 
+// Req 95: builds one history entry. Every code path that changes a request's decision,
+// settlement option or settlement status (reqs 83, 87, 90-94, 96) should push one of these
+// in the same update as the change.
+function historyEntry({ at = new Date(), event, decision, settlementOption = null, settlementStatus, note, by }) {
+  const entry = { at, event, decision, settlementOption, settlementStatus, by };
+  if (note) entry.note = note;
+  return entry;
+}
+
 // Req 87: re-runs the req 83 rules with the student's CURRENT data before approving.
 // Returns the fields to save, or throws 400 (with reasons) if the student is no longer eligible.
 async function confirmEligibility(request) {
@@ -393,12 +402,23 @@ async function decideRequest(id, body, coordinatorId) {
     Object.assign(update, confirmed, { settlementStatus: 'AwaitingPaymentChoice' });
   }
 
+  // Req 95: the history entry is written in the same update, so it can never be missing or extra.
+  const entry = historyEntry({
+    at: update.decidedAt,
+    event: 'Decided',
+    decision,
+    settlementOption: request.settlementOption,
+    settlementStatus: update.settlementStatus ?? request.settlementStatus,
+    note,
+    by: { user: coordinatorId, role: 'coordinator' },
+  });
+
   // One atomic write: it only succeeds while the request is still Pending, so if two coordinators
   // decide at the same moment (or the advisor withdraws it), exactly one wins and the other gets 409.
   const saved = await populateRequestRefs(
     ExtraHoursRequest.findOneAndUpdate(
       { _id: id, decision: 'Pending' },
-      { $set: update },
+      { $set: update, $push: { history: entry } },
       { returnDocument: 'after', runValidators: true }
     ).populate('student', PUBLIC_STUDENT_FIELDS)
   ).lean();
@@ -487,6 +507,127 @@ async function getMyRequest(userId, id) {
   return { request: toStudentRequestView(request) };
 }
 
+// Req 95: requests saved before the history list existed have no entries (or only later ones).
+// Rebuild the missing steps from the dates the request already stores; these are marked
+// reconstructed because the status at the time is our best guess, not a recorded fact.
+function withReconstructedHistory(request) {
+  const stored = (request.history ?? []).map((entry) => ({ ...entry, reconstructed: false }));
+  const has = (event) => stored.some((entry) => entry.event === event);
+  const rebuilt = [];
+
+  if (!has('Submitted') && request.createdAt) {
+    rebuilt.push({
+      at: request.createdAt,
+      event: 'Submitted',
+      decision: 'Pending',
+      settlementOption: null,
+      settlementStatus: 'NotApplicable',
+      by: { user: request.advisor, role: 'advisor' },
+    });
+  }
+  if (!has('Decided') && request.decidedAt && ['Approved', 'Rejected'].includes(request.decision)) {
+    rebuilt.push({
+      at: request.decidedAt,
+      event: 'Decided',
+      decision: request.decision,
+      settlementOption: null,
+      settlementStatus: request.decision === 'Approved' ? 'AwaitingPaymentChoice' : 'NotApplicable',
+      note: request.decisionNote,
+      by: { user: request.decidedBy, role: 'coordinator' },
+    });
+  }
+  if (!has('Withdrawn') && request.withdrawnAt) {
+    rebuilt.push({
+      at: request.withdrawnAt,
+      event: 'Withdrawn',
+      decision: 'Withdrawn',
+      settlementOption: null,
+      settlementStatus: 'NotApplicable',
+      by: { user: request.advisor, role: 'advisor' },
+    });
+  }
+  if (!has('SettlementStatusChanged') && request.settledAt) {
+    rebuilt.push({
+      at: request.settledAt,
+      event: 'SettlementStatusChanged',
+      decision: request.decision,
+      settlementOption: request.settlementOption,
+      settlementStatus: request.settlementStatus,
+      by: { role: 'system' },
+    });
+  }
+
+  return [...stored, ...rebuilt.map((entry) => ({ ...entry, reconstructed: true }))].sort(
+    (a, b) => new Date(a.at) - new Date(b.at)
+  );
+}
+
+// Req 95: who may see a request's history. Anything they may not see gives the same 404 as a
+// missing request, so nobody learns that someone else's request exists.
+function assertCanViewHistory(request, user) {
+  if (!request) throw httpError(404, 'Extra-hours request not found.');
+  if (user.role === 'coordinator') return;
+  if (user.role === 'advisor' && String(request.advisor) === String(user._id)) return;
+  if (user.role === 'student' && String(request.student) === String(user._id)) return;
+  throw httpError(404, 'Extra-hours request not found.');
+}
+
+// Req 95: GET /api/extra-hours/:id/history for the coordinator, the submitting advisor and the
+// advising student who owns the request. Staff see who acted by name; students see only the role.
+async function getRequestHistory(id, user) {
+  if (!['coordinator', 'advisor', 'student'].includes(user?.role)) {
+    throw httpError(403, 'Access denied for this role');
+  }
+  // Only advising students have extra-hours requests (403 for normal students, as in req 88).
+  if (user.role === 'student') await requireAdvisingStudent(user._id);
+  if (typeof id !== 'string' || !OBJECT_ID_PATTERN.test(id)) {
+    throw httpError(400, 'Invalid request id.');
+  }
+
+  const request = await ExtraHoursRequest.findById(id)
+    .select(
+      'student advisor decision decisionNote decidedBy decidedAt withdrawnAt settlementOption ' +
+        'settlementStatus settledAt totalHours totalCost history createdAt'
+    )
+    .lean();
+  assertCanViewHistory(request, user);
+
+  const entries = withReconstructedHistory(request);
+  const isStaff = user.role !== 'student';
+
+  let names = new Map();
+  if (isStaff) {
+    const ids = [...new Set(entries.map((e) => e.by?.user).filter(Boolean).map(String))];
+    if (ids.length > 0) {
+      const users = await User.find({ _id: { $in: ids } }).select('fullName').lean();
+      names = new Map(users.map((u) => [String(u._id), u.fullName ?? null]));
+    }
+  }
+
+  return {
+    request: {
+      id: request._id,
+      decision: request.decision,
+      settlementOption: request.settlementOption,
+      settlementStatus: request.settlementStatus,
+      totalHours: request.totalHours,
+      totalCost: request.totalCost,
+    },
+    history: entries.map((entry) => ({
+      at: entry.at,
+      event: entry.event,
+      decision: entry.decision,
+      settlementOption: entry.settlementOption ?? null,
+      settlementStatus: entry.settlementStatus,
+      note: entry.note ?? null,
+      by: isStaff
+        ? { role: entry.by?.role ?? null, name: names.get(String(entry.by?.user)) ?? null }
+        : { role: entry.by?.role ?? null },
+      reconstructed: entry.reconstructed,
+    })),
+  };
+}
+
 module.exports = {
   searchRequestsByStudentId,
   listRequests,
@@ -494,4 +635,6 @@ module.exports = {
   decideRequest,
   listMyRequests,
   getMyRequest,
+  getRequestHistory,
+  historyEntry,
 };

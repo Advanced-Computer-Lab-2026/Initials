@@ -8,6 +8,7 @@ const {
   decideRequest,
   listMyRequests,
   getMyRequest,
+  getRequestHistory,
 } = require('../services/extraHoursService');
 
 // Errors with a statusCode are expected (bad input, not found); anything else is a 500.
@@ -82,6 +83,16 @@ async function getMyExtraHoursRequest(req, res) {
   }
 }
 
+// GET /api/extra-hours/:id/history (req 95: coordinator, submitting advisor, owning advising student)
+async function getExtraHoursHistory(req, res) {
+  try {
+    const result = await getRequestHistory(req.params.id, req.user);
+    return res.json(result);
+  } catch (error) {
+    return sendError(res, error, 'Failed to load the request history');
+  }
+}
+
 module.exports = {
   searchByStudentId,
   listExtraHoursRequests,
@@ -89,4 +100,5 @@ module.exports = {
   decideExtraHoursRequest,
   listMyExtraHoursRequests,
   getMyExtraHoursRequest,
+  getExtraHoursHistory,
 };
