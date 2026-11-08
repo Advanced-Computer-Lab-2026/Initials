@@ -33,6 +33,10 @@ const MAX_PAGE_SIZE = 100;
 const STUDENT_VISIBLE_DECISIONS = ['Approved'];
 const MINE_PARAMS = ['decision'];
 
+// Req 90: the two settlement options a student can choose, and the body fields accepted.
+const STUDENT_SETTLEMENT_OPTIONS = ['PayNow', 'Defer'];
+const SETTLEMENT_BODY_FIELDS = ['option', 'confirm'];
+
 // Req 87: the decisions a coordinator can make, and the note length we accept.
 const COORDINATOR_DECISIONS = ['Approved', 'Rejected'];
 const DECISION_BODY_FIELDS = ['decision', 'note'];
@@ -125,6 +129,44 @@ function populateRequestRefs(query) {
   );
 }
 
+// Teammates' Course, CourseResult and Term models are not on this branch yet, but their data is
+// in the shared database. Until the models arrive, these collections are READ directly (never
+// written). Ids may be stored as ObjectIds or strings, so lookups match both forms.
+const rawCollection = (name) => mongoose.connection.collection(name);
+const isObjectId = (value) => value instanceof mongoose.Types.ObjectId;
+const bothIdForms = (ids) => [...ids.map((id) => new mongoose.Types.ObjectId(String(id))), ...ids.map(String)];
+
+// Reqs 84-88: fills in course code/name and the term on lean requests whose refs were not
+// populated (because the model is not loaded). Unknown ids are left as they are.
+async function fillCourseAndTerm(requests) {
+  const list = (Array.isArray(requests) ? requests : [requests]).filter(Boolean);
+  const courseIds = new Set();
+  const termIds = new Set();
+  for (const request of list) {
+    for (const c of request.courses ?? []) if (isObjectId(c.course)) courseIds.add(String(c.course));
+    if (isObjectId(request.term)) termIds.add(String(request.term));
+  }
+
+  const [courses, terms] = await Promise.all([
+    courseIds.size
+      ? rawCollection('courses').find({ _id: { $in: bothIdForms([...courseIds]) } }).project({ courseCode: 1, name: 1 }).toArray()
+      : [],
+    termIds.size
+      ? rawCollection('terms').find({ _id: { $in: bothIdForms([...termIds]) } }).project({ academicYear: 1, season: 1 }).toArray()
+      : [],
+  ]);
+  const courseById = new Map(courses.map((c) => [String(c._id), c]));
+  const termById = new Map(terms.map((t) => [String(t._id), t]));
+
+  for (const request of list) {
+    for (const c of request.courses ?? []) {
+      if (isObjectId(c.course) && courseById.has(String(c.course))) c.course = courseById.get(String(c.course));
+    }
+    if (isObjectId(request.term) && termById.has(String(request.term))) request.term = termById.get(String(request.term));
+  }
+  return requests;
+}
+
 // Req 85: every extra-hours request of one student, found by their student ID, newest first.
 async function searchRequestsByStudentId(rawStudentId) {
   const studentId = parseStudentId(rawStudentId);
@@ -136,6 +178,7 @@ async function searchRequestsByStudentId(rawStudentId) {
   const requests = await populateRequestRefs(
     ExtraHoursRequest.find({ student: student._id }).sort({ createdAt: -1 })
   ).lean();
+  await fillCourseAndTerm(requests);
 
   return {
     student: {
@@ -227,10 +270,11 @@ function toStudentSummary(student) {
 }
 
 // Req 86: GET /api/extra-hours. Filters can be combined; a request must match ALL of them.
-async function listRequests(query = {}) {
+// forced (server-side only) adds conditions the caller cannot override, e.g. the advisor's own id.
+async function listRequests(query = {}, forced = {}) {
   const page = readWholeNumberParam(query, 'page', { min: 1, fallback: 1 });
   const limit = readWholeNumberParam(query, 'limit', { min: 1, max: MAX_PAGE_SIZE, fallback: DEFAULT_PAGE_SIZE });
-  const filter = await buildListFilter(query);
+  const filter = { ...(await buildListFilter(query)), ...forced };
 
   // _id breaks ties between requests created in the same millisecond, so pages never overlap.
   const [total, requests] = await Promise.all([
@@ -243,6 +287,7 @@ async function listRequests(query = {}) {
         .populate('student', PUBLIC_STUDENT_FIELDS)
     ).lean(),
   ]);
+  await fillCourseAndTerm(requests);
 
   return {
     requests: requests.map((r) => ({ ...toRequestView(r), student: toStudentSummary(r.student) })),
@@ -296,6 +341,15 @@ function historyEntry({ at = new Date(), event, decision, settlementOption = nul
   return entry;
 }
 
+// Reqs 83 and 87: hours the student already has from ACTIVE requests (Paid or Deferred, see
+// isActive) in the same term, leaving out excludeId. term: null also matches requests with no term.
+async function activeExtraHours(studentId, term, excludeId) {
+  const filter = { student: studentId, term: term ?? null };
+  if (excludeId) filter._id = { $ne: excludeId };
+  const requests = await ExtraHoursRequest.find(filter).select('settlementStatus totalHours').lean();
+  return requests.filter(isActive).reduce((sum, r) => sum + r.totalHours, 0);
+}
+
 // Req 87: re-runs the req 83 rules with the student's CURRENT data before approving.
 // Returns the fields to save, or throws 400 (with reasons) if the student is no longer eligible.
 async function confirmEligibility(request) {
@@ -315,16 +369,7 @@ async function confirmEligibility(request) {
     throw httpError(400, "This request has no 'graduating within one year' answer from the advisor, so eligibility cannot be confirmed.");
   }
 
-  // Hours the student already has from other ACTIVE requests (Paid or Deferred) in the same term.
-  // term: null also matches requests saved without a term.
-  const otherRequests = await ExtraHoursRequest.find({
-    student: request.student,
-    term: request.term ?? null,
-    _id: { $ne: request._id },
-  })
-    .select('settlementStatus totalHours')
-    .lean();
-  const currentExtraHours = otherRequests.filter(isActive).reduce((sum, r) => sum + r.totalHours, 0);
+  const currentExtraHours = await activeExtraHours(request.student, request.term, request._id);
 
   // Prices always come from config. Course credit hours and repeat flags are the ones saved on the
   // request, because the Course and CourseResult models are not on this branch yet.
@@ -425,6 +470,7 @@ async function decideRequest(id, body, coordinatorId) {
   if (!saved) {
     throw httpError(409, 'This request has already been decided or withdrawn.');
   }
+  await fillCourseAndTerm(saved);
 
   const studentNotified = await notifyStudentOfDecision(saved);
 
@@ -446,7 +492,7 @@ async function requireAdvisingStudent(userId) {
 
 // What a student sees: the itemized cost and the decision, but not the internal eligibility
 // check, the advisor's or coordinator's account details, or other students' data.
-// courseCode and name stay null until the Course model is on this branch.
+// courseCode and name are null only if the course cannot be found (see fillCourseAndTerm).
 function toStudentRequestView(request) {
   return {
     id: request._id,
@@ -486,6 +532,7 @@ async function listMyRequests(userId, query = {}) {
       _id: -1,
     })
   ).lean();
+  await fillCourseAndTerm(requests);
 
   return { requests: requests.map(toStudentRequestView) };
 }
@@ -504,7 +551,110 @@ async function getMyRequest(userId, id) {
   if (!request) {
     throw httpError(404, 'Extra-hours request not found.');
   }
+  await fillCourseAndTerm(request);
   return { request: toStudentRequestView(request) };
+}
+
+// Req 90: checks the POST body. Returns the option or throws 400.
+function parseSettlementBody(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw httpError(400, 'Send a JSON body with option and confirm.');
+  }
+  const unknown = Object.keys(body).filter((name) => !SETTLEMENT_BODY_FIELDS.includes(name));
+  if (unknown.length > 0) {
+    throw httpError(400, `Unknown field '${unknown[0]}'. Only option and confirm can be sent.`);
+  }
+  if (typeof body.option !== 'string' || !STUDENT_SETTLEMENT_OPTIONS.includes(body.option)) {
+    throw httpError(400, `option must be one of: ${STUDENT_SETTLEMENT_OPTIONS.join(', ')}.`);
+  }
+  if (body.confirm !== true) {
+    throw httpError(400, 'Please confirm your choice');
+  }
+  return body.option;
+}
+
+// Explains why a settlement choice cannot be made on this request (always a 409).
+function settlementConflictMessage(request, option) {
+  if (request.decision !== 'Approved') {
+    return 'Only approved requests can be settled. This request is ' + request.decision.toLowerCase() + '.';
+  }
+  if (request.settlementStatus !== 'AwaitingPaymentChoice') {
+    return 'This request is no longer awaiting a payment choice.';
+  }
+  if (request.settlementOption === option) {
+    return option === 'PayNow' ? 'You have already chosen to pay now.' : 'You have already chosen to add this to your next installment.';
+  }
+  return 'This request changed while you were choosing. Refresh and try again.';
+}
+
+// Req 90: POST /api/extra-hours/mine/:id/settlement. The student confirms Pay now or Defer.
+// Only the CHOICE is saved here: the request stays Awaiting Payment Choice, nothing is charged
+// and the hours are not activated. Paying (req 91) or confirming the deferral (req 92) is what
+// moves it to Paid or Deferred to Next Installment. The student may switch options while the
+// request is still Awaiting Payment Choice.
+async function chooseSettlement(userId, id, body) {
+  await requireAdvisingStudent(userId);
+  if (typeof id !== 'string' || !OBJECT_ID_PATTERN.test(id)) {
+    throw httpError(400, 'Invalid request id.');
+  }
+  const option = parseSettlementBody(body);
+
+  // Someone else's request gives the same 404 as a missing one.
+  const request = await ExtraHoursRequest.findOne({ _id: id, student: userId })
+    .select('decision settlementOption settlementStatus totalCost')
+    .lean();
+  if (!request) {
+    throw httpError(404, 'Extra-hours request not found.');
+  }
+  if (
+    request.decision !== 'Approved' ||
+    request.settlementStatus !== 'AwaitingPaymentChoice' ||
+    request.settlementOption === option
+  ) {
+    throw httpError(409, settlementConflictMessage(request, option));
+  }
+
+  const entry = historyEntry({
+    event: 'SettlementOptionChosen',
+    decision: 'Approved',
+    settlementOption: option,
+    settlementStatus: 'AwaitingPaymentChoice',
+    by: { user: userId, role: 'student' },
+  });
+
+  // One atomic write, filtered on the state we just checked, so a payment or a second click
+  // landing at the same moment cannot also succeed (the loser gets 409).
+  const saved = await populateCourseAndTerm(
+    ExtraHoursRequest.findOneAndUpdate(
+      {
+        _id: id,
+        student: userId,
+        decision: 'Approved',
+        settlementStatus: 'AwaitingPaymentChoice',
+        settlementOption: { $ne: option },
+      },
+      { $set: { settlementOption: option }, $push: { history: entry } },
+      { returnDocument: 'after', runValidators: true }
+    )
+  ).lean();
+  if (!saved) {
+    const current = await ExtraHoursRequest.findOne({ _id: id, student: userId })
+      .select('decision settlementOption settlementStatus')
+      .lean();
+    throw httpError(409, current ? settlementConflictMessage(current, option) : 'Extra-hours request not found.');
+  }
+  await fillCourseAndTerm(saved);
+
+  return {
+    message:
+      option === 'PayNow'
+        ? 'You chose to pay now. Continue to payment to activate your extra hours.'
+        : 'You chose to add this amount to your next installment. The deferral still has to be confirmed before your extra hours become active.',
+    nextStep: option === 'PayNow' ? 'payment' : 'deferral',
+    requestId: saved._id,
+    amount: saved.totalCost,
+    request: toStudentRequestView(saved),
+  };
 }
 
 // Req 95: requests saved before the history list existed have no entries (or only later ones).
@@ -628,7 +778,276 @@ async function getRequestHistory(id, user) {
   };
 }
 
+// ---------------------------------------------------------------------------------------------
+// Req 83: an advisor requests extra credit hours for one of their advising students.
+// ---------------------------------------------------------------------------------------------
+
+const CREATE_BODY_FIELDS = ['student', 'courses', 'requestedHours', 'graduatingWithinYear'];
+const MAX_COURSES_PER_REQUEST = 10;
+const MAX_COURSE_LIST = 500;
+
+// Checks the body. requestedHours is required to create a request, optional for a preview.
+function parseCreateBody(body, { requireHours }) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw httpError(400, 'Send a JSON body with student, courses, requestedHours and graduatingWithinYear.');
+  }
+  const unknown = Object.keys(body).filter((name) => !CREATE_BODY_FIELDS.includes(name));
+  if (unknown.length > 0) {
+    throw httpError(400, `Unknown field '${unknown[0]}'. Allowed fields: ${CREATE_BODY_FIELDS.join(', ')}.`);
+  }
+
+  const { student, courses, requestedHours, graduatingWithinYear } = body;
+  if (typeof student !== 'string' || !OBJECT_ID_PATTERN.test(student)) {
+    throw httpError(400, 'student must be the id of one of your advising students.');
+  }
+  if (!Array.isArray(courses) || courses.length === 0) {
+    throw httpError(400, 'Choose at least one course.');
+  }
+  if (courses.length > MAX_COURSES_PER_REQUEST) {
+    throw httpError(400, `Choose at most ${MAX_COURSES_PER_REQUEST} courses.`);
+  }
+  if (!courses.every((id) => typeof id === 'string' && OBJECT_ID_PATTERN.test(id))) {
+    throw httpError(400, 'courses must be a list of course ids.');
+  }
+  const courseIds = courses.map((id) => id.toLowerCase());
+  if (new Set(courseIds).size !== courseIds.length) {
+    throw httpError(400, 'The same course cannot be chosen twice.');
+  }
+  if (typeof graduatingWithinYear !== 'boolean') {
+    throw httpError(400, 'graduatingWithinYear must be true or false.');
+  }
+  if (requireHours || requestedHours !== undefined) {
+    if (!Number.isInteger(requestedHours) || requestedHours < 1) {
+      throw httpError(400, 'requestedHours must be a whole number of 1 or more.');
+    }
+  }
+  return { studentId: student, courseIds, requestedHours, graduatingWithinYear };
+}
+
+// User decision: a request always belongs to the current term (isCurrent: true).
+async function findCurrentTerm() {
+  const term = await rawCollection('terms').findOne(
+    { isCurrent: true },
+    { projection: { academicYear: 1, season: 1 } }
+  );
+  if (!term) {
+    throw httpError(409, 'No current term is set, so extra hours cannot be requested yet.');
+  }
+  return term;
+}
+
+const courseText = (course) => (course.courseCode ? `${course.courseCode} ${course.name ?? ''}`.trim() : String(course._id));
+
+// Runs every req 83 check and prices the request, without saving anything.
+// Returns the draft and the eligibility result; throws for bad input or blocked requests.
+async function buildRequestDraft(advisorId, body, { requireHours }) {
+  const input = parseCreateBody(body, { requireHours });
+
+  // gpa is read straight from the document (it is not in Student.js on this branch yet).
+  const student = await Student.findById(input.studentId)
+    .select('studentId fullName email studentType advisor currentSemester gpa')
+    .lean();
+  if (!student) {
+    throw httpError(404, 'Student not found.');
+  }
+  if (student.studentType !== 'Advising') {
+    throw httpError(400, 'Extra hours can only be requested for advising students.');
+  }
+  // User decision: only the student's assigned advisor may request extra hours for them.
+  if (String(student.advisor) !== String(advisorId)) {
+    throw httpError(403, "Only the student's assigned advisor can request extra hours for them.");
+  }
+
+  const term = await findCurrentTerm();
+
+  // User decision: one open request (Pending, or Approved and awaiting payment) per student per term.
+  const open = await ExtraHoursRequest.exists({
+    student: student._id,
+    term: term._id,
+    $or: [{ decision: 'Pending' }, { decision: 'Approved', settlementStatus: 'AwaitingPaymentChoice' }],
+  });
+  if (open) {
+    throw httpError(409, 'This student already has an open extra-hours request this term. It must be decided, settled or withdrawn first.');
+  }
+
+  // Credit hours always come from the course in the database, never from the client.
+  const courses = await rawCollection('courses')
+    .find({ _id: { $in: bothIdForms(input.courseIds) } })
+    .project({ courseCode: 1, name: 1, creditHours: 1 })
+    .toArray();
+  const courseById = new Map(courses.map((c) => [String(c._id).toLowerCase(), c]));
+  const missing = input.courseIds.filter((id) => !courseById.has(id));
+  if (missing.length > 0) {
+    throw httpError(400, `Course not found: ${missing[0]}.`);
+  }
+  for (const course of courses) {
+    if (!Number.isInteger(course.creditHours) || course.creditHours < 1) {
+      throw httpError(400, `${courseText(course)} has no valid credit hours.`);
+    }
+  }
+
+  // User decision: a failed result makes the course a repeat; a passed course cannot be requested;
+  // no result means a new course.
+  const results = await rawCollection('courseresults')
+    .find({ student: { $in: bothIdForms([student._id]) }, course: { $in: bothIdForms(input.courseIds) } })
+    .project({ course: 1, outcome: 1 })
+    .toArray();
+  const outcomes = new Map();
+  for (const result of results) {
+    const key = String(result.course).toLowerCase();
+    if (!outcomes.has(key)) outcomes.set(key, new Set());
+    outcomes.get(key).add(result.outcome);
+  }
+  const passed = input.courseIds.filter((id) => outcomes.get(id)?.has('passed'));
+  if (passed.length > 0) {
+    throw httpError(400, `The student has already passed ${passed.map((id) => courseText(courseById.get(id))).join(', ')}.`);
+  }
+
+  const priced = calculateCost(
+    input.courseIds.map((id) => ({
+      course: courseById.get(id)._id,
+      creditHours: courseById.get(id).creditHours,
+      isRepeat: Boolean(outcomes.get(id)?.has('failed')),
+    }))
+  );
+  if (input.requestedHours !== undefined && input.requestedHours !== priced.totalHours) {
+    throw httpError(400, `The selected courses add up to ${priced.totalHours} credit hours, not ${input.requestedHours}.`);
+  }
+
+  // User decision: probation is GPA 3.70 or above, so a GPA is needed to check eligibility.
+  if (typeof student.gpa !== 'number' || student.gpa < 0.7 || student.gpa > 5) {
+    throw httpError(400, 'This student has no valid GPA on record, so eligibility cannot be checked.');
+  }
+
+  const currentExtraHours = await activeExtraHours(student._id, term._id);
+  // Throws 400 for semesters 1-2, which have no standard allowance (user decision).
+  const result = checkEligibility(
+    {
+      semester: student.currentSemester,
+      gpa: student.gpa,
+      graduatingWithinYear: input.graduatingWithinYear,
+      currentExtraHours,
+    },
+    priced.totalHours
+  );
+
+  return {
+    student,
+    term,
+    priced,
+    courseById,
+    eligibility: {
+      semester: student.currentSemester,
+      gpa: student.gpa,
+      onProbation: result.onProbation,
+      standardAllowance: result.standardAllowance,
+      currentExtraHours,
+      graduatingWithinYear: input.graduatingWithinYear,
+      maxTotalAllowed: result.maxTotalAllowed,
+      passed: result.passed,
+      reasons: result.reasons,
+    },
+  };
+}
+
+// Req 83: POST /api/extra-hours/preview. Same checks as creating, but nothing is saved, and an
+// ineligible student is reported (eligible: false + reasons) instead of being an error.
+async function previewRequest(advisorId, body) {
+  const draft = await buildRequestDraft(advisorId, body, { requireHours: false });
+  return {
+    eligible: draft.eligibility.passed,
+    reasons: draft.eligibility.reasons,
+    student: toStudentSummary(draft.student),
+    term: toRefSummary(draft.term, ['academicYear', 'season']),
+    courses: draft.priced.courses.map((c) => {
+      const course = draft.courseById.get(String(c.course).toLowerCase());
+      return {
+        course: { id: course._id, courseCode: course.courseCode ?? null, name: course.name ?? null },
+        creditHours: c.creditHours,
+        isRepeat: c.isRepeat,
+        pricePerHour: c.pricePerHour,
+        subtotal: c.subtotal,
+      };
+    }),
+    totalHours: draft.priced.totalHours,
+    totalCost: draft.priced.totalCost,
+    eligibility: draft.eligibility,
+  };
+}
+
+// Req 83: POST /api/extra-hours. Saves a Pending request only if every rule passes.
+async function createRequest(advisorId, body) {
+  const draft = await buildRequestDraft(advisorId, body, { requireHours: true });
+  if (!draft.eligibility.passed) {
+    throw httpError(400, 'This student is not eligible for these extra hours.', { reasons: draft.eligibility.reasons });
+  }
+
+  const created = await ExtraHoursRequest.create({
+    student: draft.student._id,
+    advisor: advisorId,
+    term: draft.term._id,
+    courses: draft.priced.courses.map(({ course, creditHours, isRepeat, pricePerHour, subtotal }) => ({
+      course,
+      creditHours,
+      isRepeat,
+      pricePerHour,
+      subtotal,
+    })),
+    totalHours: draft.priced.totalHours,
+    totalCost: draft.priced.totalCost,
+    eligibility: draft.eligibility,
+    decision: 'Pending',
+    settlementOption: null,
+    settlementStatus: 'NotApplicable',
+    history: [
+      historyEntry({
+        event: 'Submitted',
+        decision: 'Pending',
+        settlementStatus: 'NotApplicable',
+        by: { user: advisorId, role: 'advisor' },
+      }),
+    ],
+  });
+
+  const saved = await populateRequestRefs(
+    ExtraHoursRequest.findById(created._id).populate('student', PUBLIC_STUDENT_FIELDS)
+  ).lean();
+  await fillCourseAndTerm(saved);
+  return {
+    message: "Extra-hours request submitted. It is now waiting for the coordinator's decision.",
+    request: { ...toRequestView(saved), student: toStudentSummary(saved.student) },
+  };
+}
+
+// Req 83: GET /api/extra-hours/courses, the courses an advisor can pick from (read-only).
+async function listCourses() {
+  const courses = await rawCollection('courses')
+    .find({})
+    .project({ courseCode: 1, name: 1, creditHours: 1 })
+    .sort({ courseCode: 1 })
+    .limit(MAX_COURSE_LIST)
+    .toArray();
+  return {
+    courses: courses
+      .filter((c) => Number.isInteger(c.creditHours) && c.creditHours >= 1)
+      .map((c) => ({ id: c._id, courseCode: c.courseCode ?? null, name: c.name ?? null, creditHours: c.creditHours })),
+  };
+}
+
+// Reqs 83/95: GET /api/extra-hours/submitted, the requests this advisor submitted, with the same
+// filters and paging as the coordinator list. The advisor filter is always the advisor themself.
+async function listSubmittedRequests(advisorId, query = {}) {
+  if (Object.hasOwn(query, 'advisor')) {
+    throw httpError(400, "Unknown parameter 'advisor'. This list always shows the requests you submitted.");
+  }
+  return listRequests(query, { advisor: advisorId });
+}
+
 module.exports = {
+  previewRequest,
+  createRequest,
+  listCourses,
+  listSubmittedRequests,
   searchRequestsByStudentId,
   listRequests,
   listAdvisors,
@@ -637,4 +1056,5 @@ module.exports = {
   getMyRequest,
   getRequestHistory,
   historyEntry,
+  chooseSettlement,
 };

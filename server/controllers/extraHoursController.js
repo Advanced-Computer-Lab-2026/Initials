@@ -9,6 +9,11 @@ const {
   listMyRequests,
   getMyRequest,
   getRequestHistory,
+  chooseSettlement,
+  previewRequest,
+  createRequest,
+  listCourses,
+  listSubmittedRequests,
 } = require('../services/extraHoursService');
 
 // Errors with a statusCode are expected (bad input, not found); anything else is a 500.
@@ -93,7 +98,59 @@ async function getExtraHoursHistory(req, res) {
   }
 }
 
+// POST /api/extra-hours/mine/:id/settlement  body: { option: 'PayNow' | 'Defer', confirm: true }
+// (req 90, advising students only)
+async function chooseMySettlement(req, res) {
+  try {
+    const result = await chooseSettlement(req.user._id, req.params.id, req.body);
+    return res.json(result);
+  } catch (error) {
+    return sendError(res, error, 'Failed to save your payment choice');
+  }
+}
+
+// POST /api/extra-hours/preview (req 83, advisor only): checks and prices without saving.
+async function previewExtraHoursRequest(req, res) {
+  try {
+    return res.json(await previewRequest(req.user._id, req.body));
+  } catch (error) {
+    return sendError(res, error, 'Failed to check the extra-hours request');
+  }
+}
+
+// POST /api/extra-hours (req 83, advisor only)
+// body: { student, courses: [courseId], requestedHours, graduatingWithinYear }
+async function createExtraHoursRequest(req, res) {
+  try {
+    return res.status(201).json(await createRequest(req.user._id, req.body));
+  } catch (error) {
+    return sendError(res, error, 'Failed to submit the extra-hours request');
+  }
+}
+
+// GET /api/extra-hours/courses (req 83, advisor only)
+async function getCourses(req, res) {
+  try {
+    return res.json(await listCourses());
+  } catch (error) {
+    return sendError(res, error, 'Failed to load courses');
+  }
+}
+
+// GET /api/extra-hours/submitted (reqs 83/95, advisor only)
+async function getSubmittedRequests(req, res) {
+  try {
+    return res.json(await listSubmittedRequests(req.user._id, req.query));
+  } catch (error) {
+    return sendError(res, error, 'Failed to load your submitted requests');
+  }
+}
+
 module.exports = {
+  previewExtraHoursRequest,
+  createExtraHoursRequest,
+  getCourses,
+  getSubmittedRequests,
   searchByStudentId,
   listExtraHoursRequests,
   getAdvisors,
@@ -101,4 +158,5 @@ module.exports = {
   listMyExtraHoursRequests,
   getMyExtraHoursRequest,
   getExtraHoursHistory,
+  chooseMySettlement,
 };
