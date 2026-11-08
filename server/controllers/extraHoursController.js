@@ -14,6 +14,7 @@ const {
   createRequest,
   listCourses,
   listSubmittedRequests,
+  withdrawRequest,
 } = require('../services/extraHoursService');
 
 // Errors with a statusCode are expected (bad input, not found); anything else is a 500.
@@ -146,7 +147,17 @@ async function getSubmittedRequests(req, res) {
   }
 }
 
+// PATCH /api/extra-hours/:id/withdraw (req 96, the submitting advisor only)
+async function withdrawExtraHoursRequest(req, res) {
+  try {
+    return res.json(await withdrawRequest(req.user._id, req.params.id, req.body));
+  } catch (error) {
+    return sendError(res, error, 'Failed to withdraw the request');
+  }
+}
+
 module.exports = {
+  withdrawExtraHoursRequest,
   previewExtraHoursRequest,
   createExtraHoursRequest,
   getCourses,

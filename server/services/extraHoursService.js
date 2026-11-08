@@ -1043,7 +1043,77 @@ async function listSubmittedRequests(advisorId, query = {}) {
   return listRequests(query, { advisor: advisorId });
 }
 
+// ---------------------------------------------------------------------------------------------
+// Req 96: the advisor withdraws a request before the coordinator decides.
+// ---------------------------------------------------------------------------------------------
+
+// Why a request cannot be withdrawn (always a 409). Paid or deferred requests are Approved.
+function withdrawConflictMessage(request) {
+  switch (request.decision) {
+    case 'Approved':
+      return 'Approved requests cannot be withdrawn. They use the cancellation or refund flow.';
+    case 'Rejected':
+      return 'Rejected requests cannot be withdrawn.';
+    case 'Withdrawn':
+      return 'This request has already been withdrawn.';
+    default:
+      return 'This request changed while you were withdrawing it. Refresh and try again.';
+  }
+}
+
+// Req 96: PATCH /api/extra-hours/:id/withdraw. Only the advisor who submitted the request may
+// withdraw it, and only while it is Pending. Someone else's request gives the same 404 as a
+// missing one. The withdrawn request stays in the database (with its history) and no longer
+// counts as the student's open request for the term.
+async function withdrawRequest(advisorId, id, body) {
+  if (typeof id !== 'string' || !OBJECT_ID_PATTERN.test(id)) {
+    throw httpError(400, 'Invalid request id.');
+  }
+  if (body && typeof body === 'object' && Object.keys(body).length > 0) {
+    throw httpError(400, `Unknown field '${Object.keys(body)[0]}'. Withdrawing takes no fields.`);
+  }
+
+  const request = await ExtraHoursRequest.findOne({ _id: id, advisor: advisorId }).select('decision').lean();
+  if (!request) {
+    throw httpError(404, 'Extra-hours request not found.');
+  }
+  if (request.decision !== 'Pending') {
+    throw httpError(409, withdrawConflictMessage(request));
+  }
+
+  const now = new Date();
+  const entry = historyEntry({
+    at: now,
+    event: 'Withdrawn',
+    decision: 'Withdrawn',
+    settlementOption: null,
+    settlementStatus: 'NotApplicable',
+    by: { user: advisorId, role: 'advisor' },
+  });
+
+  // One atomic write filtered on Pending, so a coordinator approving at the same moment and the
+  // advisor withdrawing cannot both succeed (the loser gets 409).
+  const saved = await populateRequestRefs(
+    ExtraHoursRequest.findOneAndUpdate(
+      { _id: id, advisor: advisorId, decision: 'Pending' },
+      { $set: { decision: 'Withdrawn', withdrawnAt: now }, $push: { history: entry } },
+      { returnDocument: 'after', runValidators: true }
+    ).populate('student', PUBLIC_STUDENT_FIELDS)
+  ).lean();
+  if (!saved) {
+    const current = await ExtraHoursRequest.findOne({ _id: id, advisor: advisorId }).select('decision').lean();
+    throw httpError(409, current ? withdrawConflictMessage(current) : 'Extra-hours request not found.');
+  }
+  await fillCourseAndTerm(saved);
+
+  return {
+    message: 'Request withdrawn.',
+    request: { ...toRequestView(saved), student: toStudentSummary(saved.student) },
+  };
+}
+
 module.exports = {
+  withdrawRequest,
   previewRequest,
   createRequest,
   listCourses,

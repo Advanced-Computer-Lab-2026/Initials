@@ -13,6 +13,7 @@ const {
   createExtraHoursRequest,
   getCourses,
   getSubmittedRequests,
+  withdrawExtraHoursRequest,
 } = require('../controllers/extraHoursController');
 
 // Mounted at /api/extra-hours in src/app.js.
@@ -47,6 +48,9 @@ router.get(
   authorizeRoles('student', 'advisor', 'coordinator'),
   getExtraHoursHistory
 );
+
+// Req 96: the submitting advisor withdraws a Pending request (checked in the service).
+router.patch('/:id/withdraw', protect, authorizeRoles('advisor'), withdrawExtraHoursRequest);
 
 // Req 87: coordinator approves or rejects a request with a response note.
 router.patch('/:id/decision', protect, authorizeRoles('coordinator'), decideExtraHoursRequest);

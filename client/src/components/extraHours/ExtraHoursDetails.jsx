@@ -1,7 +1,9 @@
-// Req 84 details panel, with the req 87 Approve / Reject actions for Pending requests.
+// Req 84 details panel, with the req 87 Approve / Reject actions (coordinator) and the req 96
+// Withdraw action (submitting advisor) for Pending requests.
 import { useEffect, useState } from 'react'
 import DecisionDialog from './DecisionDialog'
 import ExtraHoursHistory from './ExtraHoursHistory'
+import WithdrawDialog from './WithdrawDialog'
 import { CostTable, DecisionBadge, EligibilitySummary, SettlementBadge } from './ExtraHoursUi'
 import { formatDate, optionLabel, styles, termLabel } from './extraHoursFormat'
 
@@ -25,25 +27,29 @@ function Row({ label, children }) {
 
 const personLabel = (person) => (person ? person.fullName || person.email || 'Unknown' : '—')
 
-// canDecide: show Approve/Reject (coordinator only). viewerRole: who is looking, for the history.
+// canDecide: show Approve/Reject (coordinator only). canWithdraw: show Withdraw (the submitting
+// advisor only). viewerRole: who is looking, for the history. onDecided also receives withdrawals.
 export default function ExtraHoursDetails({
   request,
   onClose,
   onDecided,
   onConflict,
   canDecide = false,
+  canWithdraw = false,
   viewerRole = 'coordinator',
 }) {
   const [pendingDecision, setPendingDecision] = useState(null) // 'Approved' | 'Rejected' | null
+  const [withdrawing, setWithdrawing] = useState(false)
+  const dialogOpen = Boolean(pendingDecision) || withdrawing
 
-  // Escape closes the panel, unless the decision dialog is open (it handles Escape itself).
+  // Escape closes the panel, unless a dialog is open (it handles Escape itself).
   useEffect(() => {
     function onKeyDown(event) {
-      if (event.key === 'Escape' && !pendingDecision) onClose()
+      if (event.key === 'Escape' && !dialogOpen) onClose()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [pendingDecision, onClose])
+  }, [dialogOpen, onClose])
 
   const student = request.student
 
@@ -58,7 +64,7 @@ export default function ExtraHoursDetails({
         backgroundColor: 'color-mix(in srgb, var(--bg-page) 60%, transparent)',
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget && !pendingDecision) onClose()
+        if (event.target === event.currentTarget && !dialogOpen) onClose()
       }}
     >
       <aside
@@ -97,6 +103,19 @@ export default function ExtraHoursDetails({
             ×
           </button>
         </div>
+
+        {canWithdraw && request.decision === 'Pending' && (
+          <div>
+            <button type="button" style={styles.dangerButton} onClick={() => setWithdrawing(true)}>
+              Withdraw request
+            </button>
+          </div>
+        )}
+        {canWithdraw && request.decision === 'Approved' && (
+          <p style={{ ...styles.muted, margin: 0, fontSize: 14 }}>
+            Approved requests cannot be withdrawn. They use the cancellation or refund flow.
+          </p>
+        )}
 
         {canDecide && request.decision === 'Pending' && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -162,6 +181,18 @@ export default function ExtraHoursDetails({
           onCancel={() => setPendingDecision(null)}
           onDone={(updated, message) => {
             setPendingDecision(null)
+            onDecided(updated, message)
+          }}
+          onConflict={onConflict}
+        />
+      )}
+
+      {withdrawing && (
+        <WithdrawDialog
+          request={request}
+          onCancel={() => setWithdrawing(false)}
+          onDone={(updated, message) => {
+            setWithdrawing(false)
             onDecided(updated, message)
           }}
           onConflict={onConflict}

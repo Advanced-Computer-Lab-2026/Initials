@@ -20,7 +20,8 @@ Read this before you edit any extra-hours file. It lists every constant, attribu
 | 90 | Advising student chooses Pay now or Defer | ✅ "Choice only", see [section 9](#9-decisions-and-open-questions) |
 | 95 | Status and decision history (`53dbab2`) | ✅ Backend + frontend |
 | 91, 92 | Payment and deferral (teammate's `origin/Extra-hours-checkout`) | ⏳ Not joined: it uses its own models |
-| 96, 97 | Withdraw / not specified here | ⏳ Not started |
+| 96 | Advisor withdraws a request before the coordinator decides | ✅ Backend + frontend |
+| 97 | Not specified here | ⏳ Not started |
 
 Check `git log` for the commits of anything without a hash above.
 
@@ -40,7 +41,7 @@ Check `git log` for the commits of anything without a hash above.
 | `client/src/pages/advisor/AdvisorExtraHours.jsx` | `/advisor/extra-hours`: new-request form and the advisor's submitted requests (req 83) |
 | `client/src/pages/coordinator/ExtraHoursRequests.jsx` | `/coordinator/extra-hours`: search, filters, list, details, decide (reqs 84–87) |
 | `client/src/pages/student/MyExtraHours.jsx` | `/student/extra-hours`: approved requests, payment choice, history (reqs 88, 90, 95) |
-| `client/src/components/extraHours/` | `NewRequestForm`, `ExtraHoursFilters`, `ExtraHoursDetails`, `DecisionDialog`, `SettlementDialog`, `ExtraHoursHistory`, shared `ExtraHoursUi` components and `extraHoursFormat.js` helpers |
+| `client/src/components/extraHours/` | `NewRequestForm`, `ExtraHoursFilters`, `ExtraHoursDetails`, `DecisionDialog`, `SettlementDialog`, `WithdrawDialog`, `ExtraHoursHistory`, shared `ExtraHoursUi` components and `extraHoursFormat.js` helpers |
 
 Routes are in `client/src/App.jsx` and the nav links in `client/src/components/Layout.jsx`. No npm packages were added.
 
@@ -264,6 +265,7 @@ All routes are mounted at `/api/extra-hours` and need `Authorization: Bearer <to
 | `GET /advisors` | coordinator | 86 | Advisors for the filter dropdown |
 | `GET /search?studentId=` | coordinator | 85 | One student's requests (details below) |
 | `PATCH /:id/decision` | coordinator | 87 | Body `{ decision: 'Approved' \| 'Rejected', note }` (note 1–500 chars) |
+| `PATCH /:id/withdraw` | submitting advisor | 96 | No body. Pending only; approved (also paid or deferred), rejected or already withdrawn requests get 409 |
 | `GET /mine` | advising student | 88 | Own Approved requests |
 | `GET /mine/:id` | advising student | 88 | One own Approved request (others: 404) |
 | `POST /mine/:id/settlement` | advising student | 90 | Body `{ option: 'PayNow' \| 'Defer', confirm: true }` |
@@ -272,6 +274,8 @@ All routes are mounted at `/api/extra-hours` and need `Authorization: Bearer <to
 **Create (req 83) checks, in order:** valid body (unknown fields, prices or totals are rejected) → student exists (404), is advising (400) and is assigned to this advisor (403) → a current term exists (409) → no other open request this term (409) → courses exist with valid credit hours (400) → no course already passed (400) → `requestedHours` equals the courses' total (400) → valid GPA (400) → semester has an allowance (400 for 1–2) → the req 83 rules (400 with `reasons`). Prices come from config: failed before = repeat (EGP 1,000/h), otherwise new (EGP 800/h).
 
 **Decide (req 87):** re-checks eligibility with the student's current data, then saves with one atomic update filtered on `decision: 'Pending'` (a second or simultaneous decision gets 409). Approval moves the request to `AwaitingPaymentChoice` and notifies the student. It never activates hours.
+
+**Withdraw (req 96):** one atomic update filtered on `decision: 'Pending'` sets `decision: 'Withdrawn'` and `withdrawnAt`, and records a `Withdrawn` history entry. If the coordinator decides at the same moment, only one succeeds. A withdrawn request is no longer "open", so a new request can be submitted for the student. Approved requests get "use the cancellation or refund flow" (that flow belongs to the payment side, reqs 91–94).
 
 **Settle (req 90):** saves only the choice; the status stays `AwaitingPaymentChoice`. Allowed only while Approved and Awaiting Payment Choice (409 otherwise); switching between options is allowed.
 
@@ -358,6 +362,7 @@ The course documents do not specify these. The owner decided:
 | Student visibility | Req 88 list: Approved only. Req 95 history: all of the student's own requests |
 | History names (req 95) | Staff see names; students see roles only |
 | Req 90 | **Choice only**: the status stays Awaiting Payment Choice until reqs 91/92 pay or confirm the deferral |
+| Req 96 | Only the advisor who **submitted** the request may withdraw it (same rule as the req 95 history); others get 404. Nobody is notified |
 
 Still open:
 

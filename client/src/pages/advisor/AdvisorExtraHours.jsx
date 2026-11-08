@@ -1,5 +1,6 @@
 // Req 83: an advisor requests extra credit hours for an advising student, and sees the requests
-// they submitted (with details and the req 95 history, but no Approve/Reject).
+// they submitted (with details and the req 95 history, but no Approve/Reject). Req 96: they can
+// withdraw a request that is still Pending.
 import { useCallback, useEffect, useState } from 'react'
 import api from '../../api/axios'
 import { useAuth } from '../../context/AuthContext'
@@ -48,7 +49,16 @@ export default function AdvisorExtraHours() {
     setReloadKey((key) => key + 1)
   }, [])
   const closeDetails = useCallback(() => setSelectedId(null), [])
-  const noop = useCallback(() => {}, [])
+  // Req 96: after a withdrawal, update that row in place and show the server's message.
+  const handleWithdrawn = useCallback((updated, message) => {
+    setResult((previous) =>
+      previous
+        ? { ...previous, requests: previous.requests.map((r) => (String(r.id) === String(updated.id) ? updated : r)) }
+        : previous
+    )
+    setNotice(message || 'Request withdrawn.')
+  }, [])
+  const reload = useCallback(() => setReloadKey((key) => key + 1), [])
 
   if (!isAdvisor) {
     return (
@@ -147,9 +157,10 @@ export default function AdvisorExtraHours() {
         <ExtraHoursDetails
           request={selected}
           viewerRole="advisor"
+          canWithdraw
           onClose={closeDetails}
-          onDecided={noop}
-          onConflict={noop}
+          onDecided={handleWithdrawn}
+          onConflict={reload}
         />
       )}
     </div>
