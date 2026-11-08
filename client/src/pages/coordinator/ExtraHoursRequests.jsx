@@ -301,6 +301,7 @@ export default function ExtraHoursRequests() {
       {selected && (
         <ExtraHoursDetails
           request={selected}
+          canDecide
           onClose={closeDetails}
           onDecided={handleDecided}
           onConflict={handleConflict}

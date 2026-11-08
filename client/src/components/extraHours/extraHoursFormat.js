@@ -43,6 +43,42 @@ export function formatDate(value) {
   return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
+export function formatDateTime(value) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return date.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+// Req 95: one line describing what happened in a history entry.
+export function historyEventLabel(entry) {
+  switch (entry.event) {
+    case 'Submitted':
+      return 'Request submitted'
+    case 'Decided':
+      return `${entry.decision} by the coordinator`
+    case 'Withdrawn':
+      return 'Request withdrawn'
+    case 'SettlementOptionChosen':
+      return `Payment choice: ${optionLabel(entry.settlementOption)}`
+    case 'SettlementStatusChanged':
+      return `Status changed to ${statusLabel(entry.settlementStatus)}`
+    default:
+      return entry.event
+  }
+}
+
+const ROLE_NAMES = { advisor: 'an advisor', coordinator: 'a coordinator', administrator: 'an administrator', system: 'the system' }
+
+// Req 95: who did it. Staff get a name (when the server sends one); students only see the role,
+// and their own actions as "you".
+export function historyActorLabel(by, viewerRole) {
+  if (!by?.role) return null
+  if (viewerRole === 'student') return by.role === 'student' ? 'you' : ROLE_NAMES[by.role] ?? by.role
+  if (by.name) return `${by.name} (${by.role})`
+  return ROLE_NAMES[by.role] ?? by.role
+}
+
 // Works with both the coordinator view ({ course: { id, courseCode, name } }) and the
 // student view ({ courseId, courseCode, name }). Code and name are null until the Course
 // model is on our branch, so the end of the course id is shown instead.

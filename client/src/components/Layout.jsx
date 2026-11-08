@@ -48,6 +48,11 @@ export default function Layout() {
             Advising students
           </Link>
         )}
+        {user.role === 'advisor' && (
+          <Link to="/advisor/extra-hours" style={{ color: 'var(--accent)' }}>
+            Extra-hours requests
+          </Link>
+        )}
         {user.role === 'coordinator' && (
           <Link to="/coordinator/extra-hours" style={{ color: 'var(--accent)' }}>
             Extra-hours requests

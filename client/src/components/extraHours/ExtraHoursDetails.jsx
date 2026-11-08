@@ -1,6 +1,7 @@
 // Req 84 details panel, with the req 87 Approve / Reject actions for Pending requests.
 import { useEffect, useState } from 'react'
 import DecisionDialog from './DecisionDialog'
+import ExtraHoursHistory from './ExtraHoursHistory'
 import { CostTable, DecisionBadge, EligibilitySummary, SettlementBadge } from './ExtraHoursUi'
 import { formatDate, optionLabel, styles, termLabel } from './extraHoursFormat'
 
@@ -24,7 +25,15 @@ function Row({ label, children }) {
 
 const personLabel = (person) => (person ? person.fullName || person.email || 'Unknown' : '—')
 
-export default function ExtraHoursDetails({ request, onClose, onDecided, onConflict }) {
+// canDecide: show Approve/Reject (coordinator only). viewerRole: who is looking, for the history.
+export default function ExtraHoursDetails({
+  request,
+  onClose,
+  onDecided,
+  onConflict,
+  canDecide = false,
+  viewerRole = 'coordinator',
+}) {
   const [pendingDecision, setPendingDecision] = useState(null) // 'Approved' | 'Rejected' | null
 
   // Escape closes the panel, unless the decision dialog is open (it handles Escape itself).
@@ -89,7 +98,7 @@ export default function ExtraHoursDetails({ request, onClose, onDecided, onConfl
           </button>
         </div>
 
-        {request.decision === 'Pending' && (
+        {canDecide && request.decision === 'Pending' && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <button type="button" style={styles.primaryButton} onClick={() => setPendingDecision('Approved')}>
               Approve
@@ -133,6 +142,16 @@ export default function ExtraHoursDetails({ request, onClose, onDecided, onConfl
         <section>
           <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>Eligibility summary</h3>
           <EligibilitySummary eligibility={request.eligibility} />
+        </section>
+
+        {/* Req 95. Reloads whenever the decision or settlement changes. */}
+        <section>
+          <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>History</h3>
+          <ExtraHoursHistory
+            requestId={request.id}
+            viewerRole={viewerRole}
+            refreshKey={`${request.decision}|${request.settlementOption}|${request.settlementStatus}`}
+          />
         </section>
       </aside>
 
