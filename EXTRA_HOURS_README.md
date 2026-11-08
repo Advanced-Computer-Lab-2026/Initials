@@ -8,15 +8,21 @@ Read this before you edit any extra-hours file. It lists every constant, attribu
 
 ## 1. Status
 
-| Part | Status |
-|---|---|
-| Foundation: config, model, rules service, empty route (commit `e01d15b`) | ✅ Done and pushed |
-| Req 83: advisor creates an extra-hours request (`POST /api/extra-hours`) | ⏸ On hold, see [section 9](#9-open-questions-must-be-answered-before-req-83) |
-| Req 85: coordinator searches requests by student ID (`GET /api/extra-hours/search`) | ✅ Backend done, see [section 7](#7-api-endpoints). No frontend yet |
-| Reqs 84, 86, 87, 88, 90, 96, 97 | ⏳ Not started |
-| Frontend | ⏳ Not started (no extra-hours page exists yet) |
+| Req | What | Status |
+|---|---|---|
+| Foundation | Config, model, rules service, route skeleton (`e01d15b`) | ✅ |
+| 83 | Advisor requests extra hours for an advising student | ✅ Backend + frontend |
+| 84 | Coordinator views all requests and their details | ✅ Backend + frontend (list from req 86, details panel) |
+| 85 | Coordinator searches by student ID (`076be7d`, UI `0743e7e`) | ✅ Backend + frontend |
+| 86 | Coordinator filters by advisor, decision, settlement option and status (`32036fb`, UI `0743e7e`) | ✅ Backend + frontend |
+| 87 | Coordinator approves or rejects with a note (`32036fb`, UI `0743e7e`) | ✅ Backend + frontend |
+| 88 | Advising student views approved requests (`d7a8fd4`, UI `0743e7e`) | ✅ Backend + frontend |
+| 90 | Advising student chooses Pay now or Defer | ✅ "Choice only", see [section 9](#9-decisions-and-open-questions) |
+| 95 | Status and decision history (`53dbab2`) | ✅ Backend + frontend |
+| 91, 92 | Payment and deferral (teammate's `origin/Extra-hours-checkout`) | ⏳ Not joined: it uses its own models |
+| 96, 97 | Withdraw / not specified here | ⏳ Not started |
 
-Because req 83 is on hold, there is no API to create requests yet, so the database has no real extra-hours requests.
+Check `git log` for the commits of anything without a hash above.
 
 ---
 
@@ -27,12 +33,20 @@ Because req 83 is on hold, there is no API to create requests yet, so the databa
 | `server/config/extraHours.js` | Every fixed number of the feature (limits, prices, allowance table) |
 | `server/models/ExtraHoursRequest.js` | The Mongoose model for one extra-hours request |
 | `server/services/extraHoursRules.js` | Pure rule functions (no database calls) |
-| `server/services/extraHoursService.js` | Database work (search by student ID) and the response shape |
-| `server/controllers/extraHoursController.js` | Thin handlers: `searchByStudentId` |
+| `server/services/extraHoursService.js` | All database work: create, preview, list, search, decide, settle, history, and the response shapes |
+| `server/controllers/extraHoursController.js` | Thin handlers, one per endpoint in [section 7](#7-api-endpoints) |
 | `server/routes/extraHoursRoutes.js` | Routes with auth and role checks |
 | `server/src/app.js` | Mounts the router: `app.use('/api/extra-hours', extraHoursRoutes)` |
+| `client/src/pages/advisor/AdvisorExtraHours.jsx` | `/advisor/extra-hours`: new-request form and the advisor's submitted requests (req 83) |
+| `client/src/pages/coordinator/ExtraHoursRequests.jsx` | `/coordinator/extra-hours`: search, filters, list, details, decide (reqs 84–87) |
+| `client/src/pages/student/MyExtraHours.jsx` | `/student/extra-hours`: approved requests, payment choice, history (reqs 88, 90, 95) |
+| `client/src/components/extraHours/` | `NewRequestForm`, `ExtraHoursFilters`, `ExtraHoursDetails`, `DecisionDialog`, `SettlementDialog`, `ExtraHoursHistory`, shared `ExtraHoursUi` components and `extraHoursFormat.js` helpers |
 
-No npm packages were added.
+Routes are in `client/src/App.jsx` and the nav links in `client/src/components/Layout.jsx`. No npm packages were added.
+
+### Teammates' data read directly
+
+The `Course`, `CourseResult` and `Term` models and `Student.gpa` are not on this branch, but their data is in the shared database. Until the models are merged, the service **reads** (never writes) these collections directly: `courses` (code, name, credit hours), `courseresults` (failed or passed results), `terms` (the term with `isCurrent: true`), and `gpa` from the student document. This is the same approach teammates use in `advisingApprovals.js`. Once the models are merged, `populateCourseAndTerm` takes over by itself.
 
 ---
 
@@ -60,7 +74,7 @@ From the CMS requirements sheet. **Do not change them.**
 | `PRICE_REPEAT` | `1000` (EGP per hour) | Req 83 |
 | `PRICE_NEW` | `800` (EGP per hour) | Req 83 |
 | `PROBATION_GPA` | `3.7` | Req 59 |
-| `PROBATION_REDUCTION` | `0.25` | Req 59. **Defined but not used yet**, see [section 9](#9-open-questions-must-be-answered-before-req-83) |
+| `PROBATION_REDUCTION` | `0.25` | Req 59. **Defined but not used yet**, see [section 9](#9-decisions-and-open-questions) |
 | `STANDARD_ALLOWANCE` | table below | Req 59 |
 
 `STANDARD_ALLOWANCE` is a frozen array of rows `{ fromSemester, toSemester, hours }`:
@@ -88,7 +102,7 @@ Saved in the `extrahoursrequests` collection. Has `createdAt` and `updatedAt` (`
 |---|---|---|
 | `student` | ObjectId → `User` | required. The advising student |
 | `advisor` | ObjectId → `User` | required. The advisor who made the request |
-| `term` | ObjectId → `Term` | optional. The team's term model is named `Term` (there is no `AcademicTerm` model) |
+| `term` | ObjectId → `Term` | optional in the schema, but req 83 always sets the current term. The team's term model is named `Term` |
 | `courses` | array of `requestedCourse` | default `[]`, see below |
 | `totalHours` | Number | min `0`, default `0` |
 | `totalCost` | Number | min `0`, default `0` (EGP) |
@@ -101,6 +115,21 @@ Saved in the `extrahoursrequests` collection. Has `createdAt` and `updatedAt` (`
 | `settlementOption` | String | one of `SETTLEMENT_OPTIONS`, default `null` |
 | `settlementStatus` | String | one of `SETTLEMENT_STATUSES`, default `'NotApplicable'` |
 | `settledAt` | Date | when it was paid or deferred |
+| `history` | array of `historyEntry` | req 95, default `[]`, see below |
+
+### `historyEntry` (each item of `history`, no `_id`)
+
+Every change pushes one entry **in the same update as the change**. Use `historyEntry()` from the service.
+
+| Attribute | Type | Rules |
+|---|---|---|
+| `at` | Date | required |
+| `event` | String | `Submitted`, `Decided`, `Withdrawn`, `SettlementOptionChosen` or `SettlementStatusChanged` |
+| `decision`, `settlementOption`, `settlementStatus` | String | the values **right after** the event |
+| `note` | String | optional (the coordinator's note on `Decided`) |
+| `by.user`, `by.role` | ObjectId, String | who acted. Role is a user role or `system` |
+
+Requests saved before this list existed get their missing steps rebuilt from `createdAt`, `decidedAt`, `withdrawnAt` and `settledAt`, marked `reconstructed: true`.
 
 ### `requestedCourse` (each item of `courses`, no `_id`)
 
@@ -122,7 +151,7 @@ Saved at request time so the decision can still be explained if the student's da
 | `gpa` | Number (0.7–5) | student's GPA at request time |
 | `onProbation` | Boolean | `gpa >= 3.7` |
 | `standardAllowance` | Number | from the req 59 table |
-| `currentExtraHours` | Number | hours already in this student's other open requests |
+| `currentExtraHours` | Number | hours from the student's other **active** requests (Paid or Deferred) in the same term |
 | `graduatingWithinYear` | Boolean | whether the student graduates within one year |
 | `maxTotalAllowed` | Number | the highest total this student may reach |
 | `passed` | Boolean | `true` if eligible |
@@ -223,7 +252,28 @@ Any code that counts a student's usable hours must use this function.
 
 ## 7. API endpoints
 
-All routes are mounted at `/api/extra-hours` and need `Authorization: Bearer <token>` from `POST /api/auth/login`.
+All routes are mounted at `/api/extra-hours` and need `Authorization: Bearer <token>` from `POST /api/auth/login`. Errors are always `{ message }` (plus `reasons` when eligibility fails).
+
+| Method and path | Who | Req | What |
+|---|---|---|---|
+| `POST /` | assigned advisor | 83 | Create a request. Body `{ student, courses: [courseId], requestedHours, graduatingWithinYear }`. 201 |
+| `POST /preview` | assigned advisor | 83 | Same checks and prices, nothing saved. Returns `{ eligible, reasons, courses, totalHours, totalCost, eligibility }` |
+| `GET /courses` | advisor | 83 | Courses to pick from: `{ courses: [{ id, courseCode, name, creditHours }] }` |
+| `GET /submitted` | advisor | 83, 95 | The advisor's own requests, same filters and paging as `GET /` |
+| `GET /` | coordinator | 84, 86 | All requests. Filters `advisor`, `decision`, `settlementOption` (`PayNow`, `Defer`, `none`), `settlementStatus`, `studentId`; paging `page`, `limit` (≤ 100) |
+| `GET /advisors` | coordinator | 86 | Advisors for the filter dropdown |
+| `GET /search?studentId=` | coordinator | 85 | One student's requests (details below) |
+| `PATCH /:id/decision` | coordinator | 87 | Body `{ decision: 'Approved' \| 'Rejected', note }` (note 1–500 chars) |
+| `GET /mine` | advising student | 88 | Own Approved requests |
+| `GET /mine/:id` | advising student | 88 | One own Approved request (others: 404) |
+| `POST /mine/:id/settlement` | advising student | 90 | Body `{ option: 'PayNow' \| 'Defer', confirm: true }` |
+| `GET /:id/history` | coordinator, submitting advisor, owning advising student | 95 | Current status + history. Staff see names, students see roles |
+
+**Create (req 83) checks, in order:** valid body (unknown fields, prices or totals are rejected) → student exists (404), is advising (400) and is assigned to this advisor (403) → a current term exists (409) → no other open request this term (409) → courses exist with valid credit hours (400) → no course already passed (400) → `requestedHours` equals the courses' total (400) → valid GPA (400) → semester has an allowance (400 for 1–2) → the req 83 rules (400 with `reasons`). Prices come from config: failed before = repeat (EGP 1,000/h), otherwise new (EGP 800/h).
+
+**Decide (req 87):** re-checks eligibility with the student's current data, then saves with one atomic update filtered on `decision: 'Pending'` (a second or simultaneous decision gets 409). Approval moves the request to `AwaitingPaymentChoice` and notifies the student. It never activates hours.
+
+**Settle (req 90):** saves only the choice; the status stays `AwaitingPaymentChoice`. Allowed only while Approved and Awaiting Payment Choice (409 otherwise); switching between options is allowed.
 
 ### `GET /api/extra-hours/search?studentId=64-12345` (req 85)
 
@@ -267,7 +317,7 @@ Response shape (200):
 Notes:
 
 - Users (`advisor`, `decidedBy`) are populated with `fullName` and `email` only, so passwords and reset codes can never be returned.
-- `course` gets `courseCode` and `name`, and `term` gets `academicYear` and `season`, **only when the `Course` and `Term` models are loaded**. They are not on this branch yet, so for now only `{ id }` is returned. This switches on by itself once those models are merged in.
+- `course` gets `courseCode` and `name`, and `term` gets `academicYear` and `season`: from the models when they are loaded, otherwise read from the `courses` and `terms` collections (see [section 2](#2-files)). An id that cannot be found is returned as `{ id }`.
 
 ---
 
@@ -287,23 +337,38 @@ Notes:
 
 ---
 
-## 9. Open questions (must be answered before req 83)
+## 9. Decisions and open questions
 
-These are **not specified by the course documents**. Ask the owner; do not guess.
+The course documents do not specify these. The owner decided:
+
+| Topic | Decision |
+|---|---|
+| Missing models | Do not merge. Read teammates' collections directly (section 2) |
+| Who may create | Only the student's **assigned** advisor (`Student.advisor`), otherwise 403 |
+| Repeated course | A **failed** result makes it a repeat; an already **passed** course is rejected (400); no history means new |
+| Graduating within one year | The **advisor answers** it on the form; saved in the eligibility snapshot |
+| Term | The term with **`isCurrent: true`**; 409 if none is set |
+| Semesters 1–2 | Rejected with 400 (no allowance defined) |
+| Probation | **GPA ≥ 3.70**; a missing GPA gives 400 |
+| Not eligible | **400** with `reasons` |
+| Open requests | Only **one open** request (Pending, or Approved and Awaiting Payment Choice) per student per term, otherwise 409 |
+| Response note (req 87) | Required for both decisions, 1–500 characters |
+| Approval re-check (req 87) | Uses current semester and GPA; "current extra hours" = active requests in the same term |
+| Notifications | The **student** is notified of the coordinator's decision |
+| Student visibility | Req 88 list: Approved only. Req 95 history: all of the student's own requests |
+| History names (req 95) | Staff see names; students see roles only |
+| Req 90 | **Choice only**: the status stays Awaiting Payment Choice until reqs 91/92 pay or confirm the deferral |
+
+Still open:
 
 | # | Question |
 |---|---|
-| 1 | **Missing models (blocker).** This branch is based on `main`, which has no `Course`, `Term`, GPA field or course history (`CourseResult`). They exist on `origin/sprint1-final`, which is not merged into `main`. Merge `sprint1-final` into this branch, or wait for the team to merge it into `main`? |
-| 2 | May **any** advisor create a request, or only the student's **assigned** advisor (`Student.advisor`)? |
-| 3 | How is a **repeated course** detected? Any earlier `CourseResult` for that course, or only a failed one? Reject if the course was already passed? What if the student has no history? |
-| 4 | How is **"graduating within one year"** decided? No data for it exists anywhere. |
-| 5 | Which **term** is a request for: the current term, or one the advisor picks? |
-| 6 | What happens for students in **semesters 1–2** (not in the allowance table)? |
-| 7 | Probation check: GPA only, or also `academicStanding === 'Probation'`? What if GPA is missing? |
-| 8 | Not-eligible response: **400** or **422**? |
-| 9 | May a student have **more than one open request per term**? |
-| 10 | Should coordinators be **notified** when a request is created (the notification service exists)? |
-| 11 | Req 59 says probation students get "25% fewer hours, decimals rounded up". Does that mean the allowance is rounded up (30 × 0.75 = 22.5 → 23) or the reduction is rounded up (7.5 → 8, so 22)? Not needed yet, since probation students are refused extra hours either way. |
+| 1 | Which data model does the team share for payments? Teammates' `Extra-hours-checkout` uses `ExtraHoursApproval` and `ExtraHoursCharge`. Until that is agreed, reqs 91/92 are not connected to these requests |
+| 2 | Should coordinators be notified when a request is created? |
+| 3 | May administrators see the request history (currently 403)? |
+| 4 | The one-open-request rule is checked before saving. Two submissions in the same instant could both pass; a unique index would need a team decision on the model |
+| 5 | Req 59's "25% fewer hours, decimals rounded up" for probation (allowance rounded up, or reduction rounded up)? Not needed yet, since probation students are refused extra hours either way |
+| 6 | The req 73 draft scheduler (teammate branch) counts approved-but-unpaid hours; it should count only active ones (`isActive`) |
 
 ### Role note
 
