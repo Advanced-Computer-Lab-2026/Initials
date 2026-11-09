@@ -162,15 +162,18 @@ exports.reviewGraduationPlan = async (req, res) => {
       return res.status(400).json({ message: "Only submitted plans can be reviewed" });
     }
 
-    plan.status = status;
+   // ... inside reviewGraduationPlan ...
     plan.responseNote = responseNote || "";
     
-    if (status === 'Rejected') {
-      plan.status = 'Rejected'; 
+    if (status === 'Accepted') {
+      plan.status = 'Accepted';
+    } else {
+      // Req 113: Rejection returns the plan to the Advisor as a private Draft
+      plan.status = 'Draft'; 
     }
 
     await plan.save();
-
+    
     return res.status(200).json({
       message: `Graduation plan ${status.toLowerCase()} successfully`,
       plan
