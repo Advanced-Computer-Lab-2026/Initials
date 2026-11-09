@@ -5,6 +5,7 @@ import RegisteredCoursesPage from './pages/RegisteredCoursesPage'
 import SwapGroupsPage from './pages/SwapGroupsPage'
 import RequestSwapPage from './pages/RequestSwapPage'
 import OpenSwapRequestsPage from './pages/OpenSwapRequestsPage'
+import MySwapRequestsPage from './pages/MySwapRequestsPage'
 import GroupsPage from './pages/GroupsPage'
 import LectureGroupEditorPage from './pages/LectureGroupEditorPage'
 import TutorialEditorPage from './pages/TutorialEditorPage'
@@ -32,6 +33,8 @@ export const studentScheduleRoutes = (
     <Route path="/student/swap-request" element={<NormalStudentOnly><RequestSwapPage /></NormalStudentOnly>} />
     {/* Req 36 */}
     <Route path="/student/swap-requests" element={<NormalStudentOnly><OpenSwapRequestsPage /></NormalStudentOnly>} />
+    {/* Req 38 + Req 39 (withdraw) */}
+    <Route path="/student/my-swap-requests" element={<NormalStudentOnly><MySwapRequestsPage /></NormalStudentOnly>} />
   </Route>
 );
 

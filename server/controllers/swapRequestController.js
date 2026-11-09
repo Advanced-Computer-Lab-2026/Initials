@@ -3,7 +3,7 @@ const Student = require('../models/Student');
 const Term = require('../models/Term');
 const SwapRequest = require('../models/SwapRequest');
 const WorkflowAction = require('../models/WorkflowAction');
-const { parseDesiredGroups, swapDeadlinePassed, canSeeSwapRequest } = require('../utils/swapRules');
+const { parseDesiredGroups, swapDeadlinePassed, canSeeSwapRequest, canWithdraw } = require('../utils/swapRules');
 const {
   termName,
   termSummary,
@@ -35,12 +35,8 @@ function sendError(res, error, fallback) {
   return res.status(500).json({ message: `${fallback}. Try again.` });
 }
 
-// Both requirements are for the signed-in Normal student, in a term they pick.
-async function loadContext(req, termId) {
-  if (!validId(termId)) {
-    throw new RequestError(400, 'Provide a valid termId');
-  }
-
+// Every swap request action is for the signed-in Normal student.
+async function loadNormalStudent(req) {
   const student = await Student.findById(req.user._id).select('fullName studentType major currentSemester');
   if (!student) {
     throw new RequestError(404, 'Student not found');
@@ -48,6 +44,16 @@ async function loadContext(req, termId) {
   if (student.studentType !== 'Normal') {
     throw new RequestError(403, 'Only Normal students can use whole-schedule swap requests');
   }
+  return student;
+}
+
+// The signed-in Normal student and the term they picked.
+async function loadContext(req, termId) {
+  if (!validId(termId)) {
+    throw new RequestError(400, 'Provide a valid termId');
+  }
+
+  const student = await loadNormalStudent(req);
 
   const term = await Term.findById(termId).select('season academicYear scheduleSwapDeadline').lean();
   if (!term) {
@@ -275,4 +281,115 @@ async function listOpenSwapRequests(req, res) {
   }
 }
 
-module.exports = { getMySwapRequest, createSwapRequest, listOpenSwapRequests };
+// ============================================================
+// Req 38: GET /api/swap-requests/history
+// Every whole-schedule swap request the student submitted, and every one they completed
+// for someone else, across all terms, newest first, with group details and status.
+// A request someone else submitted stays anonymous.
+// ============================================================
+async function listMySwapRequests(req, res) {
+  try {
+    const student = await loadNormalStudent(req);
+    await expireOverdueRequests(student._id);
+
+    const requests = await SwapRequest.find({
+      $or: [{ student: student._id }, { completedBy: student._id }],
+    })
+      .populate('term', 'season academicYear')
+      .sort({ createdAt: -1, _id: -1 })
+      .lean();
+
+    return res.status(200).json({
+      requests: requests.map((request) => {
+        const submitted = String(request.student) === String(student._id);
+        return {
+          id: request._id,
+          // "submitted": the student asked for this swap. "completed": they completed someone else's.
+          role: submitted ? 'submitted' : 'completed',
+          term: request.term ? { id: request.term._id, name: termName(request.term) } : null,
+          currentGroup: request.currentGroup,
+          desiredGroups: request.desiredGroups,
+          completedGroup: request.completedGroup ?? null,
+          status: request.status,
+          submittedAt: request.createdAt,
+          statusChangedAt: request.statusChangedAt ?? null,
+          canWithdraw: submitted && canWithdraw(request),
+        };
+      }),
+    });
+  } catch (error) {
+    return sendError(res, error, 'Could not load your swap requests');
+  }
+}
+
+// ============================================================
+// Req 39: POST /api/swap-requests/:id/withdraw
+// Withdraws the student's own Open request. A Completed, Withdrawn or Expired
+// request cannot be withdrawn.
+// ============================================================
+async function withdrawSwapRequest(req, res) {
+  try {
+    const { id } = req.params;
+    const student = await loadNormalStudent(req);
+    if (!validId(id)) {
+      throw new RequestError(404, 'Swap request not found');
+    }
+
+    // An Open request whose deadline has passed is Expired, not withdrawable.
+    await expireOverdueRequests(student._id);
+
+    let withdrawn = null;
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        // Matching on status: 'Open' makes the check and the change one step,
+        // so a request completed at the same moment can't also be withdrawn.
+        withdrawn = await SwapRequest.findOneAndUpdate(
+          { _id: id, student: student._id, status: 'Open' },
+          { status: 'Withdrawn', statusChangedAt: new Date() },
+          { returnDocument: 'after', session }
+        );
+        if (!withdrawn) return;
+
+        await WorkflowAction.create(
+          [{
+            student: student._id,
+            action: 'SWAP_WITHDRAWN',
+            completedAt: withdrawn.statusChangedAt,
+            performedBy: { name: student.fullName, role: 'student' },
+          }],
+          { session }
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    if (!withdrawn) {
+      // Only the student's own requests are looked up, so someone else's is "not found".
+      const existing = await SwapRequest.findOne({ _id: id, student: student._id }).select('status').lean();
+      if (!existing) {
+        throw new RequestError(404, 'Swap request not found');
+      }
+      throw new RequestError(
+        409,
+        `This request is ${existing.status.toLowerCase()}, so it can't be withdrawn. Only open requests can be withdrawn.`
+      );
+    }
+
+    return res.status(200).json({
+      message: 'Swap request withdrawn',
+      swapRequest: { id: withdrawn._id, status: withdrawn.status, statusChangedAt: withdrawn.statusChangedAt },
+    });
+  } catch (error) {
+    return sendError(res, error, 'Could not withdraw the swap request');
+  }
+}
+
+module.exports = {
+  getMySwapRequest,
+  createSwapRequest,
+  listOpenSwapRequests,
+  listMySwapRequests,
+  withdrawSwapRequest,
+};

@@ -22,6 +22,12 @@ const swapRequestSchema = new mongoose.Schema(
       },
     },
     status: { type: String, enum: SWAP_REQUEST_STATUSES, default: 'Open' },
+    // When the request stopped being Open (completed, withdrawn or expired).
+    statusChangedAt: { type: Date, default: null },
+    // Set when another student completes the swap (Req 37): who completed it
+    // and the group the requester moved into.
+    completedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Student', default: null },
+    completedGroup: { type: String, trim: true, default: null },
   },
   { timestamps: true }
 );
@@ -31,6 +37,9 @@ swapRequestSchema.index(
   { student: 1 },
   { unique: true, partialFilterExpression: { status: 'Open' } }
 );
+
+// Req 38 lists the requests a student completed for someone else.
+swapRequestSchema.index({ completedBy: 1 }, { sparse: true });
 
 // Req 36 looks up open requests that want a given group.
 swapRequestSchema.index({ term: 1, status: 1, major: 1, semester: 1, desiredGroups: 1 });

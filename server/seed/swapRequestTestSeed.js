@@ -81,7 +81,7 @@ async function clean() {
   const slotIds = offerings.flatMap((offering) => offering.slots);
 
   const removed = {
-    swapRequests: (await SwapRequest.deleteMany({ student: { $in: studentIds } })).deletedCount,
+    swapRequests: (await SwapRequest.deleteMany({ $or: [{ student: { $in: studentIds } }, { completedBy: { $in: studentIds } }] })).deletedCount,
     workflowActions: (await WorkflowAction.deleteMany({ student: { $in: studentIds } })).deletedCount,
     schedules: (await StudentSchedule.deleteMany({ student: { $in: studentIds } })).deletedCount,
     students: (await Student.deleteMany({ _id: { $in: studentIds } })).deletedCount,
@@ -182,6 +182,8 @@ async function create() {
   }
 
   const password = await bcrypt.hash(PASSWORD, 10);
+  const studentByEmail = new Map();
+  const scheduleByEmail = new Map();
   for (const info of STUDENTS) {
     const student = await Student.create({
       fullName: info.fullName, email: info.email, password, studentId: info.studentId,
@@ -197,14 +199,26 @@ async function create() {
       creditHours: offeringByCode.get(code).course.creditHours,
     }));
 
-    await StudentSchedule.create({
+    studentByEmail.set(info.email, student);
+    scheduleByEmail.set(info.email, await StudentSchedule.create({
       student: student._id, term: term._id, template: templateByTutorial.get(tutorial.number)._id,
       studyGroup: String(tutorial.number), status: 'Processed', courses,
       totalCreditHours: courses.reduce((sum, course) => sum + course.creditHours, 0),
       processedAt: new Date(),
-    });
+    }));
     await WorkflowAction.create({ student: student._id, action: 'SCHEDULE_ASSIGNED', performedBy: { name: 'Swap test seed', role: 'system' } });
   }
+
+  // Sample closed requests for Celine, so "My swap requests" (Req 38) can show the Completed and
+  // Expired statuses, which can't be produced from the pages yet. They are history only:
+  // the schedules are not actually swapped, and Celine can still submit a new request.
+  const celine = studentByEmail.get('swaptest.celine@student.guc.edu.eg');
+  const dalia = studentByEmail.get('swaptest.dalia@student.guc.edu.eg');
+  const history = { student: celine._id, term: term._id, schedule: scheduleByEmail.get(celine.email)._id, major: MAJOR, semester: SEMESTER, currentGroup: '3', courseCodes: ['SWPT501', 'SWPT502'] };
+  await SwapRequest.create([
+    { ...history, desiredGroups: ['2'], status: 'Expired', statusChangedAt: new Date(now - 2 * day), createdAt: new Date(now - 5 * day) },
+    { ...history, desiredGroups: ['1'], status: 'Completed', statusChangedAt: new Date(now - day), createdAt: new Date(now - 3 * day), completedBy: dalia._id, completedGroup: '1' },
+  ]);
 
   console.log(`Created test term "${TERM.season} ${TERM.academicYear}" (swap deadline ${term.scheduleSwapDeadline.toDateString()})`);
   console.table(STUDENTS.map((s) => ({ name: s.fullName, email: s.email, tutorial: s.tutorial, password: PASSWORD })));

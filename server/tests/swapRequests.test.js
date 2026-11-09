@@ -187,3 +187,88 @@ test('open requests show only eligible ones, without the requester identity', as
   assert.ok(request.sessions.length > 0);
   assert.doesNotMatch(JSON.stringify(body), /someone|fullName|studentId|email/);
 });
+
+// ---------- Req 38 and Req 39 ----------
+
+const { canWithdraw } = require('../utils/swapRules');
+
+// SwapRequest.find() is called twice: first to expire overdue requests (awaited after populate),
+// then for the history list (populate -> sort -> lean).
+function mockFindForHistory(t, history) {
+  t.mock.method(SwapRequest, 'find', () => ({
+    populate: () => Object.assign(Promise.resolve([]), { sort: () => ({ lean: async () => history }) }),
+  }));
+}
+
+test('only an open request can be withdrawn', () => {
+  assert.equal(canWithdraw({ status: 'Open' }), true);
+  for (const status of ['Completed', 'Withdrawn', 'Expired']) {
+    assert.equal(canWithdraw({ status }), false, status);
+  }
+});
+
+test('history lists submitted and completed requests with statuses, and keeps other students anonymous', async (t) => {
+  const { base, headers } = await startServer(t);
+  const term = { _id: TERM_ID, season: 'Winter', academicYear: '2026-2027' };
+  mockFindForHistory(t, [
+    { _id: 'a', student: VIEWER_ID, term, currentGroup: '2', desiredGroups: ['1', '3'], status: 'Open', createdAt: new Date() },
+    { _id: 'b', student: VIEWER_ID, term, currentGroup: '2', desiredGroups: ['1'], status: 'Withdrawn', createdAt: new Date(), statusChangedAt: new Date() },
+    { _id: 'c', student: '670000000000000000000b99', completedBy: VIEWER_ID, term, currentGroup: '4', desiredGroups: ['1'], completedGroup: '1', status: 'Completed', createdAt: new Date(), statusChangedAt: new Date() },
+  ]);
+
+  const response = await fetch(`${base}/history`, { headers });
+  assert.equal(response.status, 200);
+  const { requests } = await response.json();
+
+  assert.deepEqual(requests.map((r) => [r.id, r.role, r.status, r.canWithdraw]), [
+    ['a', 'submitted', 'Open', true],
+    ['b', 'submitted', 'Withdrawn', false],
+    ['c', 'completed', 'Completed', false],
+  ]);
+  assert.equal(requests[0].term.name, 'Winter 2026-2027');
+  assert.equal(requests[2].completedGroup, '1');
+  assert.doesNotMatch(JSON.stringify(requests), /670000000000000000000b99|"student"/);
+});
+
+async function startWithdrawServer(t, { updated, existing }) {
+  const server = await startServer(t);
+  const actions = [];
+  t.mock.method(SwapRequest, 'find', () => ({ populate: async () => [] }));
+  t.mock.method(mongoose, 'startSession', async () => ({ withTransaction: async (fn) => fn(), endSession: async () => {} }));
+  t.mock.method(SwapRequest, 'findOneAndUpdate', async (filter, update) => {
+    assert.equal(filter.status, 'Open', 'only an Open request is changed');
+    assert.equal(String(filter.student), VIEWER_ID, 'only the student\'s own request is changed');
+    return updated ? { _id: filter._id, ...update } : null;
+  });
+  t.mock.method(SwapRequest, 'findOne', () => ({ select: () => ({ lean: async () => existing }) }));
+  t.mock.method(WorkflowAction, 'create', async ([doc]) => { actions.push(doc); return [doc]; });
+  return { ...server, actions };
+}
+
+const REQUEST_ID = '670000000000000000000c01';
+
+test('a student withdraws their own open request', async (t) => {
+  const { base, headers, actions } = await startWithdrawServer(t, { updated: true });
+  const response = await fetch(`${base}/${REQUEST_ID}/withdraw`, { method: 'POST', headers });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).swapRequest.status, 'Withdrawn');
+  assert.equal(actions[0].action, 'SWAP_WITHDRAWN');
+});
+
+test('completed, withdrawn and expired requests cannot be withdrawn', async (t) => {
+  for (const status of ['Completed', 'Withdrawn', 'Expired']) {
+    await t.test(status, async (st) => {
+      const { base, headers, actions } = await startWithdrawServer(st, { updated: false, existing: { status } });
+      const response = await fetch(`${base}/${REQUEST_ID}/withdraw`, { method: 'POST', headers });
+      assert.equal(response.status, 409);
+      assert.match((await response.json()).message, /can't be withdrawn/);
+      assert.equal(actions.length, 0);
+    });
+  }
+});
+
+test('someone else\'s request, or one that does not exist, is not found', async (t) => {
+  const { base, headers } = await startWithdrawServer(t, { updated: false, existing: null });
+  assert.equal((await fetch(`${base}/${REQUEST_ID}/withdraw`, { method: 'POST', headers })).status, 404);
+  assert.equal((await fetch(`${base}/not-an-id/withdraw`, { method: 'POST', headers })).status, 404);
+});

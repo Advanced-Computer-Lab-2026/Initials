@@ -31,7 +31,10 @@ function ActiveRequest({ request }) {
         <dt className="text-muted">Submitted</dt>
         <dd className="font-medium">{formatDate(request.submittedAt)}</dd>
       </dl>
-      <p className="text-sm text-muted">You can only have one active swap request at a time.</p>
+      <p className="text-sm text-muted">
+        You can only have one active swap request at a time. To make a different one, withdraw this one in{' '}
+        <Link to="/student/my-swap-requests" className="font-medium text-brand underline">My swap requests</Link>.
+      </p>
     </section>
   )
 }

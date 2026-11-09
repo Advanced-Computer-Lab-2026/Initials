@@ -4,6 +4,8 @@ const {
   getMySwapRequest,
   createSwapRequest,
   listOpenSwapRequests,
+  listMySwapRequests,
+  withdrawSwapRequest,
 } = require('../controllers/swapRequestController');
 
 // Whole-schedule swap requests. Students act only on their own account (req.user),
@@ -18,5 +20,11 @@ router.post('/', createSwapRequest);
 
 // Req 36: open requests the student is eligible to complete.
 router.get('/open', listOpenSwapRequests);
+
+// Req 38: the student's submitted and completed requests, with statuses.
+router.get('/history', listMySwapRequests);
+
+// Req 39: withdraw the student's own open request.
+router.post('/:id/withdraw', withdrawSwapRequest);
 
 module.exports = router;

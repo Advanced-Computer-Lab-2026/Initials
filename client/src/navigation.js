@@ -71,6 +71,8 @@ export function navigationFor(user) {
         // Reqs 35 and 36: whole-schedule swap requests, also normal students only.
         ...(advising ? [] : [{ name: 'Request a swap', path: '/student/swap-request', icon: 'assign', description: 'Ask to swap your whole schedule into one or more tutorials.' }]),
         ...(advising ? [] : [{ name: 'Open swap requests', path: '/student/swap-requests', icon: 'search', description: 'Anonymous requests to swap into your tutorial that you could complete.' }]),
+        // Reqs 38 and 39.
+        ...(advising ? [] : [{ name: 'My swap requests', path: '/student/my-swap-requests', icon: 'records', description: 'Your submitted and completed swap requests, their statuses, and withdrawing an open one.' }]),
         ...(advising ? [{ name: 'Scheduling preferences', path: '/scheduling-preferences', icon: 'sliders', description: 'Tell your advisor which days and times suit you.' }] : []),
       ],
     })

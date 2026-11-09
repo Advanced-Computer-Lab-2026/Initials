@@ -114,7 +114,7 @@ async function expireOverdueRequests(studentId, now = new Date()) {
 
     const updated = await SwapRequest.findOneAndUpdate(
       { _id: request._id, status: 'Open' },
-      { status: 'Expired' }
+      { status: 'Expired', statusChangedAt: request.term?.scheduleSwapDeadline ?? now }
     );
     if (updated) {
       await WorkflowAction.create({

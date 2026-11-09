@@ -54,4 +54,9 @@ function canSeeSwapRequest({ request, requesterGroup, requesterCodes, viewerGrou
   );
 }
 
-module.exports = { swapDeadlinePassed, parseDesiredGroups, sameCourseCodes, canSeeSwapRequest };
+// Req 39: only an Open request can be withdrawn; Completed, Withdrawn and Expired ones cannot.
+function canWithdraw(request) {
+  return request?.status === 'Open';
+}
+
+module.exports = { swapDeadlinePassed, parseDesiredGroups, sameCourseCodes, canSeeSwapRequest, canWithdraw };
