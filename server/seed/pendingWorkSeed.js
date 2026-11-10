@@ -1,7 +1,9 @@
-// Development seed for the pending-work dashboard (req 122): one sample student for every
-// workflow status, so each status and blocking step shows up on the page.
+// Development seed for the pending-work dashboard (req 122) and the schedule history (req 123).
 //   Normal students:   "No schedule yet" + the 5 normal statuses (6 students)
-//   Advising students: the 10 advising statuses (10 students)
+//   Advising students: the 10 advising statuses, plus 2 that were processed and reopened more than once (12 students)
+// The pending-work page shows one student for every status. The schedule history page shows their
+// PROCESSED and REOPENED entries, each with a staff name, GUC email and role, a version, and for a
+// reopen the reason.
 // The sample data lives in pendingWorkSamples.js.
 // Only touches the accounts in that file (advisors matched by email, students by studentId 59-xxxx),
 // and every sample student's workflow history is replaced each run, so it is safe to re-run.
@@ -16,15 +18,27 @@ const User = require('../models/User');
 const Student = require('../models/Student');
 const WorkflowAction = require('../models/WorkflowAction');
 const { setStudentAdvisor } = require('../services/advisorAssignment');
+const { SCHEDULE_ACTIONS, recordScheduleAction } = require('../services/scheduleHistory');
 const { advisors, buildSamples, NORMAL, ADVISING } = require('./pendingWorkSamples');
 
 // Development only: every seeded account uses this fixed password.
 const SEED_PASSWORD = '1234';
 
+// Who "processed" and "reopened" the sample schedules, in turn. The history keeps a copy of these
+// details, so the coordinator needs no account here (the seed creates none).
+const SAMPLE_COORDINATOR = { fullName: 'Dr. Mona Abdelrahman', email: 'mona.abdelrahman@guc.edu.eg', role: 'coordinator' };
+const REOPEN_REASONS = [
+  'Student needs a different lab group',
+  'Course offering capacity changed',
+  'Timetable clash found after processing',
+  'Advisor corrected a missing course',
+];
+
 async function seed() {
   await connectDB();
 
   const advisorIdByEmail = new Map();
+  const advisorDocs = [];
   for (const advisor of advisors) {
     let doc = await User.findOne({ email: advisor.email });
     if (!doc) {
@@ -36,9 +50,12 @@ async function seed() {
       await doc.save();
     }
     advisorIdByEmail.set(advisor.email, doc._id);
+    advisorDocs.push(doc);
   }
+  const staff = [...advisorDocs, SAMPLE_COORDINATOR];
 
   const samples = buildSamples();
+  let scheduleEntries = 0;
   for (const { student, actions, advisor } of samples) {
     let doc = await Student.findOne({ studentId: student.studentId });
     if (doc) {
@@ -56,11 +73,25 @@ async function seed() {
     const end = Date.now() - doc.currentSemester * 60 * 60 * 1000;
     const start = end - actions.length * 60 * 60 * 1000;
     for (const [i, action] of actions.entries()) {
-      await WorkflowAction.create({ student: doc._id, action, completedAt: new Date(start + i * 60 * 60 * 1000) });
+      const completedAt = new Date(start + i * 60 * 60 * 1000);
+      if (SCHEDULE_ACTIONS.includes(action)) {
+        // The same function the processing and reopening features call, so the version is worked out for us.
+        await recordScheduleAction({
+          studentId: doc._id,
+          action,
+          staff: staff[scheduleEntries % staff.length],
+          reason: action === 'REOPENED' ? REOPEN_REASONS[scheduleEntries % REOPEN_REASONS.length] : undefined,
+          completedAt,
+        });
+        scheduleEntries += 1;
+      } else {
+        await WorkflowAction.create({ student: doc._id, action, completedAt });
+      }
     }
   }
 
   console.log(`Seeded ${samples.length} sample students (${NORMAL.length} Normal, ${ADVISING.length} Advising) and ${advisors.length} advisors.`);
+  console.log(`Recorded ${scheduleEntries} schedule history entries (processed or reopened).`);
   console.log(`New accounts use the password ${SEED_PASSWORD}.`);
 }
 

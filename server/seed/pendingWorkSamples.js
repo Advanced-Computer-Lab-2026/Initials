@@ -1,4 +1,5 @@
-// Sample data for the pending-work seed (req 122). Pure data, so tests can check it without a database.
+// Sample data for the pending-work and schedule-history seed (reqs 122 and 123).
+// Pure data, so tests can check it without a database.
 // Each entry is [first name, last name, workflow actions completed so far, advisor email or null].
 // The last action decides the status (see services/workflowStatus.js); no actions means the initial state.
 
@@ -27,6 +28,11 @@ const ADVISING = [
   ['Yara', 'Gamal', ['DRAFT_SAVED', 'SENT_FOR_REVIEW', 'STUDENT_ACCEPTED', 'APPROVED', 'PAYMENT_CHOSEN'], 'ahmed.fathy@guc.edu.eg'],
   ['Mazen', 'Anwar', ['DRAFT_SAVED', 'SENT_FOR_REVIEW', 'STUDENT_ACCEPTED', 'APPROVED', 'PAYMENT_CHOSEN', 'PROCESSED'], 'sara.adel@guc.edu.eg'],
   ['Lina', 'Ragab', ['DRAFT_SAVED', 'SENT_FOR_REVIEW', 'STUDENT_ACCEPTED', 'APPROVED', 'PAYMENT_CHOSEN', 'PROCESSED', 'REOPENED'], 'ahmed.fathy@guc.edu.eg'],
+  // These two go through several versions, so the schedule history shows Version 1 and Version 2.
+  // Processed, reopened, then processed again (now Version 2).
+  ['Basma', 'Kamel', ['DRAFT_SAVED', 'SENT_FOR_REVIEW', 'STUDENT_ACCEPTED', 'APPROVED', 'PAYMENT_CHOSEN', 'PROCESSED', 'REOPENED', 'DRAFT_SAVED', 'SENT_FOR_REVIEW', 'STUDENT_ACCEPTED', 'APPROVED', 'PAYMENT_CHOSEN', 'PROCESSED'], 'sara.adel@guc.edu.eg'],
+  // Reopened twice, so it is waiting to be reprocessed as Version 3.
+  ['Wael', 'Darwish', ['DRAFT_SAVED', 'SENT_FOR_REVIEW', 'STUDENT_ACCEPTED', 'APPROVED', 'PAYMENT_CHOSEN', 'PROCESSED', 'REOPENED', 'DRAFT_SAVED', 'SENT_FOR_REVIEW', 'STUDENT_ACCEPTED', 'APPROVED', 'PAYMENT_CHOSEN', 'PROCESSED', 'REOPENED'], 'ahmed.fathy@guc.edu.eg'],
 ];
 
 const MAJORS = ['CS', 'DMET'];
