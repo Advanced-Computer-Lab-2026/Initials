@@ -23,6 +23,7 @@ const { advisors, buildSamples, NORMAL, ADVISING } = require('./pendingWorkSampl
 
 // Development only: every seeded account uses this fixed password.
 const SEED_PASSWORD = '1234';
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Who "processed" and "reopened" the sample schedules, in turn. The history keeps a copy of these
 // details, so the coordinator needs no account here (the seed creates none).
@@ -69,11 +70,12 @@ async function seed() {
 
     await WorkflowAction.deleteMany({ student: doc._id });
 
-    // Space actions an hour apart, ending at a different time per student, so order is unambiguous.
+    // Space actions a day apart, ending at a different time per student. The order is unambiguous, and the
+    // schedule history spreads over about two weeks, so its date range filter has something to filter.
     const end = Date.now() - doc.currentSemester * 60 * 60 * 1000;
-    const start = end - actions.length * 60 * 60 * 1000;
+    const start = end - actions.length * DAY_MS;
     for (const [i, action] of actions.entries()) {
-      const completedAt = new Date(start + i * 60 * 60 * 1000);
+      const completedAt = new Date(start + i * DAY_MS);
       if (SCHEDULE_ACTIONS.includes(action)) {
         // The same function the processing and reopening features call, so the version is worked out for us.
         await recordScheduleAction({
