@@ -32,6 +32,9 @@ const ADVISING = [
   // Processed, reopened, then processed again (now Version 2).
   ['Basma', 'Kamel', ['DRAFT_SAVED', 'SENT_FOR_REVIEW', 'STUDENT_ACCEPTED', 'APPROVED', 'PAYMENT_CHOSEN', 'PROCESSED', 'REOPENED', 'DRAFT_SAVED', 'SENT_FOR_REVIEW', 'STUDENT_ACCEPTED', 'APPROVED', 'PAYMENT_CHOSEN', 'PROCESSED'], 'sara.adel@guc.edu.eg'],
   // Reopened twice, so it is waiting to be reprocessed as Version 3.
+  // An Arabic name, to check that the schedule history CSV export keeps it intact in Excel. The fifth entry is the
+  // email name, because an email address cannot hold Arabic letters.
+  ['منى', 'حسن', ['DRAFT_SAVED', 'SENT_FOR_REVIEW', 'STUDENT_ACCEPTED', 'APPROVED', 'PAYMENT_CHOSEN', 'PROCESSED'], 'sara.adel@guc.edu.eg', 'mona.hassan'],
   ['Wael', 'Darwish', ['DRAFT_SAVED', 'SENT_FOR_REVIEW', 'STUDENT_ACCEPTED', 'APPROVED', 'PAYMENT_CHOSEN', 'PROCESSED', 'REOPENED', 'DRAFT_SAVED', 'SENT_FOR_REVIEW', 'STUDENT_ACCEPTED', 'APPROVED', 'PAYMENT_CHOSEN', 'PROCESSED', 'REOPENED'], 'ahmed.fathy@guc.edu.eg'],
 ];
 
@@ -52,10 +55,10 @@ function buildSamples() {
     advisor: null,
   }));
 
-  const advising = ADVISING.map(([first, last, actions, advisor], i) => ({
+  const advising = ADVISING.map(([first, last, actions, advisor, emailName], i) => ({
     student: {
       fullName: `${first} ${last}`,
-      email: `${first}.${last}@student.guc.edu.eg`.toLowerCase(),
+      email: `${emailName ?? `${first}.${last}`}@student.guc.edu.eg`.toLowerCase(),
       studentId: `59-${2001 + i}`,
       studentType: 'Advising',
       major: MAJORS[i % 2],

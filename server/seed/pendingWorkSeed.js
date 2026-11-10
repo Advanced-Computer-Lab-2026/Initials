@@ -28,8 +28,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // Who "processed" and "reopened" the sample schedules, in turn. The history keeps a copy of these
 // details, so the coordinator needs no account here (the seed creates none).
 const SAMPLE_COORDINATOR = { fullName: 'Dr. Mona Abdelrahman', email: 'mona.abdelrahman@guc.edu.eg', role: 'coordinator' };
+// The first four are used first, and are on purpose: Arabic text, a comma with quotes, and text that starts like a
+// spreadsheet formula, to check that the schedule history CSV export keeps them intact and never runs them.
 const REOPEN_REASONS = [
   'Student needs a different lab group',
+  'طلب الطالب تغيير المجموعة',
+  'Student asked for "Group 3", then changed their mind',
+  '=1+1 typed by mistake in the reason',
   'Course offering capacity changed',
   'Timetable clash found after processing',
   'Advisor corrected a missing course',
@@ -57,6 +62,7 @@ async function seed() {
 
   const samples = buildSamples();
   let scheduleEntries = 0;
+  let reopenings = 0;
   for (const { student, actions, advisor } of samples) {
     let doc = await Student.findOne({ studentId: student.studentId });
     if (doc) {
@@ -82,7 +88,7 @@ async function seed() {
           studentId: doc._id,
           action,
           staff: staff[scheduleEntries % staff.length],
-          reason: action === 'REOPENED' ? REOPEN_REASONS[scheduleEntries % REOPEN_REASONS.length] : undefined,
+          reason: action === 'REOPENED' ? REOPEN_REASONS[reopenings++ % REOPEN_REASONS.length] : undefined,
           completedAt,
         });
         scheduleEntries += 1;

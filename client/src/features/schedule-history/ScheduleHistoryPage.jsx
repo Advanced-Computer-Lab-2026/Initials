@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { fetchScheduleHistory } from './scheduleHistoryApi.js'
+import { downloadScheduleHistoryCsv, fetchScheduleHistory } from './scheduleHistoryApi.js'
+import { describeExport } from './exportInfo.js'
 import ScheduleHistoryTable from './ScheduleHistoryTable.jsx'
 import FilterBar from '../../components/FilterBar'
+import Icon from '../../components/Icon'
 import { isCompleteDate } from '../../components/dateInput.js'
+import { saveBlob } from '../../utils/downloadFile.js'
 import { detailsUrl } from '../student-workflow/studentFormat.js'
 import { EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../../components/ui'
 
@@ -14,12 +17,15 @@ const ACTIONS = [{ value: 'processed', text: 'Processed' }, { value: 'reopened',
 
 // Every time an advising student's schedule was processed or reopened, newest first (req 123),
 // filtered by action type and date range (req 124) and searched by student ID or staff name or email (req 125).
+// "Export CSV" (req 126) saves ALL the entries matching the current search and filters, not only the page on screen.
 // Coordinators and administrators both see it; it is read-only.
 // The search, the filters and the page number live in the address (?q=&action=&from=&to=&page=), so a refresh
 // or a shared link keeps them. The search and the filters must all match.
 function ScheduleHistoryPage() {
   const [result, setResult] = useState({ key: null })
   const [reload, setReload] = useState(0)
+  // The last export: { status: 'working' | 'done' | 'failed', key, info or message }.
+  const [exportState, setExportState] = useState({ status: 'idle' })
   const [params, setParams] = useSearchParams()
   const location = useLocation()
   const navigate = useNavigate()
@@ -75,6 +81,26 @@ function ScheduleHistoryPage() {
   ]
   const filtered = Boolean(searchText || action || from || to)
   const { data, error } = result
+
+  // The export holds everything matching the search and filters, whatever page is showing, so the page number
+  // is not part of what an export belongs to. A message about an export is shown only while the search and
+  // filters are still the ones it was made for.
+  const exportKey = [searchText, action, from, to].join('|')
+  const exporting = exportState.status === 'working'
+  const hasEntries = !rangeError && !loading && !error && data?.total > 0
+  async function exportCsv() {
+    setExportState({ status: 'working', key: exportKey })
+    try {
+      const { blob, info } = await downloadScheduleHistoryCsv({ action, from, to, q: searchText })
+      saveBlob(blob, info.filename)
+      setExportState({ status: 'done', key: exportKey, info })
+    } catch (err) {
+      setExportState({ status: 'failed', key: exportKey, message: err.message })
+    }
+  }
+  const exportNote = exportState.key === exportKey && exportState.status === 'done' ? describeExport(exportState.info) : null
+  const exportFailed = exportState.key === exportKey && exportState.status === 'failed'
+
   // The details page offers a link back to this page, with the same filters and page number.
   const openStudent = (id) => navigate(detailsUrl(id, base), { state: { returnTo: location.pathname + location.search } })
   const firstShown = data ? (data.page - 1) * data.pageSize + 1 : 0
@@ -116,7 +142,23 @@ function ScheduleHistoryPage() {
 
   return (
     <div className="page">
-      <PageHeader title="Schedule history" description="Every time an advising student's schedule was processed or reopened, newest first. Select a row to open the student." />
+      <PageHeader
+        title="Schedule history"
+        description="Every time an advising student's schedule was processed or reopened, newest first. Select a row to open the student."
+        actions={(
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={exportCsv}
+            disabled={!hasEntries || exporting}
+            aria-busy={exporting}
+            title={hasEntries ? 'Save all the entries matching the current search and filters as a CSV file' : 'There are no entries to export'}
+          >
+            {exporting ? <span className="spinner" aria-hidden="true" /> : <Icon name="download" />}
+            {exporting ? 'Exporting…' : 'Export CSV'}
+          </button>
+        )}
+      />
 
       <FilterBar
         search={search}
@@ -132,6 +174,9 @@ function ScheduleHistoryPage() {
         onClear={reset}
         clearLabel="Reset"
       />
+
+      {exportFailed && <ErrorNotice error={exportState.message} title="The export failed" onRetry={exportCsv} />}
+      {exportNote && <Notice tone={exportNote.tone} title={exportNote.title}>{exportNote.message}</Notice>}
 
       {content}
     </div>

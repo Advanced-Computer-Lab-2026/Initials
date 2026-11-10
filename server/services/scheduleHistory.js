@@ -261,19 +261,27 @@ function selectionStages({ studentId, filters } = {}) {
   ];
 }
 
+// Which entries, in which order: newest first. The list below and the CSV export (req 126) both use exactly this,
+// so what the page shows and what the file holds can never disagree.
+function matchingStages({ studentId, filters } = {}) {
+  return [...selectionStages({ studentId, filters }), { $sort: { completedAt: -1, _id: -1 } }];
+}
+
+// The fields of an entry that toHistoryEntry needs.
+const ROW_FIELDS = { action: 1, student: 1, scheduleVersion: 1, completedAt: 1, reopeningReason: 1, performedBy: 1, 'studentDoc.studentId': 1, 'studentDoc.fullName': 1 };
+
 // The history, newest first, one page at a time. Pass studentId to list one student's entries only, and
 // filters (from readFilters) to narrow it: the total and the pages then count only the matching entries.
 // Resolves to { entries, page, pageSize, total, totalPages, filters }.
 async function listScheduleHistory({ studentId, page = 1, pageSize = DEFAULT_PAGE_SIZE, filters = {} } = {}) {
   const [result] = await WorkflowAction.aggregate([
-    ...selectionStages({ studentId, filters }),
-    { $sort: { completedAt: -1, _id: -1 } },
+    ...matchingStages({ studentId, filters }),
     {
       $facet: {
         rows: [
           { $skip: (page - 1) * pageSize },
           { $limit: pageSize },
-          { $project: { action: 1, student: 1, scheduleVersion: 1, completedAt: 1, reopeningReason: 1, performedBy: 1, 'studentDoc.studentId': 1, 'studentDoc.fullName': 1 } },
+          { $project: ROW_FIELDS },
         ],
         total: [{ $count: 'count' }],
       },
@@ -297,6 +305,8 @@ module.exports = {
   ScheduleHistoryError,
   recordScheduleAction,
   listScheduleHistory,
+  matchingStages,
+  ROW_FIELDS,
   readPaging,
   readFilters,
   filterStages,
