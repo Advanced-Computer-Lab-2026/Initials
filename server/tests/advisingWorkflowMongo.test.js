@@ -7,7 +7,7 @@ const app = require('../src/app')
 
 // RUN_MONGO_WORKFLOW_TESTS=1 node --test tests/advisingWorkflowMongo.test.js
 // All writes and cleanup are confined to a uniquely named temporary database.
-test('MongoDB: validation, review access, requests, approval/payment blocks, processing race and reasoned reopening', { skip: process.env.RUN_MONGO_WORKFLOW_TESTS !== '1' }, async () => {
+test('MongoDB: review, atomic request decisions/final-seat race, approval/payment blocks, processing race and reopening', { skip: process.env.RUN_MONGO_WORKFLOW_TESTS !== '1' }, async () => {
   const dbName = `initials_wf_${randomBytes(8).toString('hex')}`
   const id = n => new mongoose.Types.ObjectId(String(n).padStart(24, '0'))
   const originalSecret = process.env.JWT_SECRET
@@ -55,8 +55,9 @@ test('MongoDB: validation, review access, requests, approval/payment blocks, pro
     const workflow = (action, payload = {}) => request(`/advising-drafts/${student}/${action}`, advisor, 'POST', { termId: String(term), ...payload })
     const validate = () => request(`/advising-drafts/${student}/validation?termId=${term}`, coordinator)
     const view = () => request(`/students/${student}/schedule?termId=${term}`, student)
-    const submit = (who = student) => request('/advising-slot-requests', who, 'POST', { termId: String(term), originalSlotId: String(lecture), replacementSlotId: String(alternate), studentId: String(otherStudent) })
+    const submit = (who = student, original = lecture, replacement = alternate) => request('/advising-slot-requests', who, 'POST', { termId: String(term), originalSlotId: String(original), replacementSlotId: String(replacement), studentId: String(otherStudent) })
     const withdraw = requestId => request(`/advising-slot-requests/${requestId}`, student, 'DELETE', { termId: String(term) })
+    const decide = (requestId, decision, replacementSlot, targetStudent = student, note = '') => request(`/advising-drafts/${targetStudent}/slot-requests/${requestId}/decision`, advisor, 'POST', { termId: String(term), decision, ...(replacementSlot ? { replacementSlotId: String(replacementSlot) } : {}), responseNote: note })
 
     assert.equal((await view()).status, 404)
     assert.equal((await submit()).status, 409)
@@ -83,6 +84,51 @@ test('MongoDB: validation, review access, requests, approval/payment blocks, pro
     assert.equal((await workflow('process')).status, 409)
     assert.ok((await validate()).body.validation.issues.some(issue => issue.code === 'PENDING_SLOT_REQUESTS'))
     assert.equal((await withdraw(pending.body.request._id)).status, 200)
+
+    // Approve the exact replacement, reject a later request without changing seats, then restore the lecture.
+    pending = await submit()
+    const staffOptions = await request(`/advising-drafts/${student}/slot-requests/${pending.body.request._id}/options?termId=${term}`, advisor)
+    assert.equal(staffOptions.status, 200)
+    assert.equal(staffOptions.body.alternatives.find(slot => slot.id === String(alternate)).remainingCapacity, 2)
+    assert.equal((await decide(pending.body.request._id, 'approve', alternate, student, 'This session is available.')).status, 200)
+    assert.equal((await db.collection('slots').findOne({ _id: lecture })).assignedCount, 0)
+    assert.equal((await db.collection('slots').findOne({ _id: alternate })).assignedCount, 1)
+    assert.equal((await view()).body.schedule.status, 'Ready for Student Review')
+    const studentHistory = await request(`/advising-slot-requests?termId=${term}`, student)
+    assert.ok(studentHistory.body.requests.some(row => row.status === 'Approved' && row.responseNote === 'This session is available.' && row.approvedSlot._id === String(alternate)))
+    assert.equal((await decide(pending.body.request._id, 'approve', alternate)).status, 409)
+    const rejected = await submit(student, alternate, lecture)
+    assert.equal((await decide(rejected.body.request._id, 'reject', undefined, student, 'Please keep the approved lecture.')).status, 200)
+    assert.equal((await db.collection('slots').findOne({ _id: alternate })).assignedCount, 1)
+    pending = await submit(student, alternate, lecture)
+    assert.equal((await decide(pending.body.request._id, 'approve', lecture)).status, 200)
+
+    // Two independent completed schedules compete for the same final replacement seat.
+    const otherLecture = id(64), otherTutorial = id(65), otherLab = id(66), finalSeat = id(67)
+    await db.collection('slots').insertMany([
+      { _id: otherLecture, type: 'lecture', day: 'Monday', assignedCount: 1 },
+      { _id: otherTutorial, type: 'tutorial', day: 'Tuesday', assignedCount: 1 },
+      { _id: otherLab, type: 'lab', day: 'Wednesday', assignedCount: 1 },
+      { _id: finalSeat, type: 'lecture', day: 'Thursday', assignedCount: 0 },
+    ].map(row => ({ ...row, startTime: '12:00', endTime: '14:00', capacity: 1, groupNumber: 2, room: 'Isolated decision room' })))
+    await db.collection('courseofferings').updateOne({ _id: offering }, { $push: { slots: { $each: [otherLecture, otherTutorial, otherLab, finalSeat] } } })
+    await db.collection('courseresults').insertMany([{ student: otherStudent, course, term, outcome: 'failed', countsTowardCompletion: false }, { student: otherStudent, course: rpw, term, outcome: 'passed', countsTowardCompletion: true }])
+    await db.collection('studentschedules').insertOne({ student: otherStudent, term, status: 'Ready for Student Review', scheduleType: 'Advising', readyAt: new Date(), totalCreditHours: 4, courses: [{ courseOffering: offering, creditHours: 4, lectureSlots: [otherLecture], tutorialSlots: [otherTutorial], labSlots: [otherLab] }], extraHours: { total: 0, approvalStatus: 'Not Required', paymentStatus: 'Not Required' } })
+    const seatRequests = [await submit(student, lecture, finalSeat), await submit(otherStudent, otherLecture, finalSeat)]
+    assert.ok(seatRequests.every(row => row.status === 201), JSON.stringify(seatRequests))
+    const decisions = await Promise.all(seatRequests.map((row, i) => decide(row.body.request._id, 'approve', finalSeat, i ? otherStudent : student)))
+    assert.deepEqual(decisions.map(row => row.status).sort(), [200, 409], JSON.stringify(decisions))
+    assert.equal((await db.collection('slots').findOne({ _id: finalSeat })).assignedCount, 1)
+    const loser = decisions.findIndex(row => row.status === 409)
+    const loserRequest = await db.collection('slotchangerequests').findOne({ _id: new mongoose.Types.ObjectId(seatRequests[loser].body.request._id) })
+    assert.equal(loserRequest.status, 'Pending')
+    assert.equal((await db.collection('slots').findOne({ _id: loser ? otherLecture : lecture })).assignedCount, 1)
+    assert.equal((await decide(loserRequest._id, 'reject', undefined, loser ? otherStudent : student)).status, 200)
+    if (decisions[0].status === 200) {
+      const restore = await submit(student, finalSeat, lecture)
+      assert.equal((await decide(restore.body.request._id, 'approve', lecture)).status, 200)
+    }
+    assert.equal((await db.collection('studentschedules').findOne({ student })).status, 'Ready for Student Review')
 
     const approval = { student, term, courses: [course], hours: 2, status: 'Pending' }
     const inserted = await db.collection('extrahoursapprovals').insertOne(approval)

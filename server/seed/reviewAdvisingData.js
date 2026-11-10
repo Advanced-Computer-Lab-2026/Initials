@@ -10,6 +10,8 @@ const StudentSchedule = require('../models/StudentSchedule')
 const Term = require('../models/Term')
 const CourseOffering = require('../models/CourseOffering')
 const { pickCurrentTerm } = require('../utils/termRules')
+const { Slot } = require('../models/Slot')
+const { findOverlap } = require('../utils/groupRules')
 
 async function main() {
   const studentId = process.argv[process.argv.indexOf('--student-id') + 1]
@@ -25,6 +27,29 @@ async function main() {
       CourseResult.find({ student: student._id }).lean(), Registration.find({ student: student._id }).lean(),
       StudentSchedule.find({ student: student._id }).lean(), student.curriculum ? Curriculum.findById(student.curriculum).lean() : null,
     ])
+    if (process.argv.includes('--clash-test')) {
+      const schedule = schedules.find(row => String(row.term) === String(term?._id))
+      if (!schedule) throw Error('No schedule in the current term.')
+      const fields = ['lectureSlots', 'tutorialSlots', 'labSlots']
+      const selectedIds = schedule.courses.flatMap(row => fields.flatMap(field => row[field] || [])).map(String)
+      const relevant = offerings.filter(row => schedule.courses.some(assignment => String(assignment.courseOffering) === String(row._id)))
+      const allSlots = await Slot.find({ _id: { $in: [...new Set([...selectedIds, ...relevant.flatMap(row => row.slots.map(String))])] } }).lean()
+      const selectedSlots = allSlots.filter(slot => selectedIds.includes(String(slot._id)))
+      const courseFor = slot => code(relevant.find(row => row.slots.some(id => String(id) === String(slot._id)))?.course)
+      const describe = slot => ({ course: courseFor(slot), type: slot.type, group: slot.groupNumber, day: slot.day, time: `${slot.startTime}-${slot.endTime}` })
+      const clashes = [], safe = []
+      for (const original of selectedSlots) {
+        const offering = relevant.find(row => row.slots.some(id => String(id) === String(original._id)))
+        for (const alternative of allSlots.filter(slot => slot.type === original.type && !selectedIds.includes(String(slot._id)) && offering.slots.some(id => String(id) === String(slot._id)))) {
+          const conflict = selectedSlots.find(slot => String(slot._id) !== String(original._id) && findOverlap([slot, alternative]))
+          const candidate = { original: describe(original), replacement: describe(alternative), remainingCapacity: alternative.capacity - alternative.assignedCount, ...(conflict ? { clashesWith: describe(conflict) } : {}) }
+          if (conflict) clashes.push(candidate)
+          else if (candidate.remainingCapacity > 0) safe.push(candidate)
+        }
+      }
+      console.log(JSON.stringify({ studentId, name: student.fullName, status: schedule.status, term: `${term.season} ${term.academicYear}`, assigned: selectedSlots.map(describe), clashExamples: clashes.slice(0, 3), safeExamples: safe.slice(0, 3) }, null, 2))
+      continue
+    }
     if (process.argv.includes('--summary')) {
       const schedule = schedules.find(row => String(row.term) === String(term?._id))
       const validation = schedule ? await require('../services/advisingScheduleValidation').validateAdvisingSchedule(student, term, schedule) : null

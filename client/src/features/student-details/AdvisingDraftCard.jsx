@@ -5,6 +5,7 @@ import MandatoryCourseSelection from './MandatoryCourseSelection'
 import EligibleCourseList from './EligibleCourseList'
 import CourseSlotSelection from './CourseSlotSelection'
 import AdvisingWorkflowActions from './AdvisingWorkflowActions'
+import StaffSlotRequests from './StaffSlotRequests'
 import './AdvisingDraftCard.css'
 import { creditHoursSummary, focusError, readableError, readScheduleResponse } from './selectionFeedback'
 
@@ -137,6 +138,11 @@ export default function AdvisingDraftCard({ studentId }) {
     }} /></div>}
     {data?.schedule && <div className="panel-body"><CourseSlotSelection key={`slots-${studentId}-${data.termId}`} studentId={studentId} termId={data.termId} version={`${reload}-${mandatoryVersion}-${optionalVersion}`} disabled={saving || currentPreview?.dirty} onSaved={schedule => {
       setData(current => ({ ...current, schedule }))
+      announce(data.terms.find(term => String(term._id) === String(data.termId)), true)
+    }} /></div>}
+    {data?.studentType === 'Advising' && data.schedule && <div className="panel-body"><StaffSlotRequests studentId={studentId} termId={data.termId} version={`${reload}-${mandatoryVersion}-${optionalVersion}-${data.schedule.updatedAt}`} status={data.schedule.status} onChanged={schedule => {
+      setData(current => ({ ...current, schedule }))
+      setOptionalVersion(value => value + 1)
       announce(data.terms.find(term => String(term._id) === String(data.termId)), true)
     }} /></div>}
     {data?.studentType === 'Advising' && data.schedule && <div className="panel-body"><AdvisingWorkflowActions studentId={studentId} termId={data.termId} version={`${reload}-${mandatoryVersion}-${optionalVersion}-${data.schedule.updatedAt}`} editable={data.canEdit} dirty={Boolean(currentPreview?.dirty)} onChanged={schedule => {

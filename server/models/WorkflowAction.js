@@ -8,6 +8,10 @@ const workflowActionSchema = new mongoose.Schema(
     term: { type: mongoose.Schema.Types.ObjectId, ref: 'Term', default: null },
     action: { type: String, required: true, enum: ALL_ACTIONS },
     reason: { type: String, trim: true, maxlength: 2000, required: function () { return ['REOPENED', 'REVIEW_WITHDRAWN'].includes(this.action); } },
+    slotChangeRequest: { type: mongoose.Schema.Types.ObjectId, ref: 'SlotChangeRequest' },
+    originalSlot: { type: mongoose.Schema.Types.ObjectId, ref: 'Slot' },
+    replacementSlot: { type: mongoose.Schema.Types.ObjectId, ref: 'Slot' },
+    responseNote: { type: String, trim: true, maxlength: 2000 },
     completedAt: { type: Date, required: true, default: Date.now },
     performedBy: {
       name: { type: String, trim: true },

@@ -8,6 +8,14 @@ const schema = new mongoose.Schema({
   courseOffering: { type: mongoose.Schema.Types.ObjectId, ref: 'CourseOffering', required: true },
   originalSlot: { type: mongoose.Schema.Types.ObjectId, ref: 'Slot', required: true },
   replacementSlot: { type: mongoose.Schema.Types.ObjectId, ref: 'Slot', required: true },
+  approvedSlot: { type: mongoose.Schema.Types.ObjectId, ref: 'Slot' },
+  responseNote: { type: String, trim: true, maxlength: 2000 },
+  decidedAt: Date,
+  decidedBy: {
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    name: String,
+    role: String,
+  },
   status: { type: String, enum: ['Pending', 'Approved', 'Rejected', 'Withdrawn', 'Cancelled'], default: 'Pending' },
   resolutionReason: { type: String, trim: true, maxlength: 2000 },
 }, { timestamps: true })

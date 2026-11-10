@@ -7,6 +7,7 @@ const { changeOptionalCourse } = require('../controllers/optionalCourseControlle
 const { getSavedCourses, getCourseSlots, assignCourseSlots, changeAssignedSlot, removeAssignedSlot } = require('../controllers/advisingSlotController')
 const router = express.Router()
 const workflow = require('../controllers/advisingWorkflowController')
+const slotDecisions = require('../controllers/advisingSlotDecisionController')
 
 router.use(protect, (req, res, next) => {
   if (req.user.role !== 'coordinator' && !isAdvisor(req.user)) return res.status(403).json({ message: 'Only Advisors and Coordinators may manage advising drafts.' })
@@ -26,6 +27,9 @@ router.put('/:studentId/courses/:offeringId/slots/:slotId', loadDraftStudent, ch
 router.delete('/:studentId/courses/:offeringId/slots/:slotId', loadDraftStudent, removeAssignedSlot)
 router.get('/:studentId/course-times', loadDraftStudent, getSavedCourses)
 router.get('/:studentId/validation', workflow.loadWorkflowStudent, workflow.getValidation)
+router.get('/:studentId/slot-requests', workflow.loadWorkflowStudent, slotDecisions.listRequests)
+router.get('/:studentId/slot-requests/:requestId/options', workflow.loadWorkflowStudent, slotDecisions.getAlternatives)
+router.post('/:studentId/slot-requests/:requestId/decision', workflow.loadWorkflowStudent, slotDecisions.decideRequest)
 for (const action of ['ready', 'process', 'reopen', 'return-to-draft']) {
   router.post(`/:studentId/${action}`, workflow.loadWorkflowStudent, (req, _res, next) => { req.params.workflowAction = action; next() }, workflow.transition)
 }

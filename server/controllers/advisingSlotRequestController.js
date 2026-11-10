@@ -51,7 +51,7 @@ function sendError(err, res, next) {
 async function getRequests(req, res, next) {
   try {
     const term = termOf(req)
-    const requests = await SlotChangeRequest.find({ student: req.user._id, term }).sort({ createdAt: -1 }).lean()
+    const requests = await SlotChangeRequest.find({ student: req.user._id, term }).populate('approvedSlot').populate({ path: 'courseOffering', populate: { path: 'course', select: 'courseCode name' } }).sort({ createdAt: -1 }).lean()
     return res.json({ requests })
   } catch (err) { sendError(err, res, next) }
 }

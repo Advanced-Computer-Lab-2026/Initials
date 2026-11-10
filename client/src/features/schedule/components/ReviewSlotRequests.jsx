@@ -75,7 +75,7 @@ export default function ReviewSlotRequests({ schedule, onChanged }) {
         {original && !loadingOptions && options.length === 0 && <p className="field-hint">No alternative sessions are available for this course and session type.</p>}
         <div><button type="submit" className="btn btn-primary" disabled={busy || !replacement || loadingOptions}>{busy ? 'Saving...' : 'Submit change request'}</button></div>
       </form> : <p className="field-hint">This schedule is final. New pre-processing slot-change requests are closed.</p>}
-      {requests?.map(request => <div key={request._id} className="workflow-stage-action"><span>{schedule.sessions.find(slot => slot.id === request.originalSlot)?.courseCode || 'Session change'} <Badge plain>{request.status}</Badge></span>{canRequest && request.status === 'Pending' && <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => save(request._id)}>Withdraw request</button>}</div>)}
+      {requests?.map(request => <div key={request._id} className="stack"><div className="workflow-stage-action"><span>{request.courseOffering?.course?.courseCode || schedule.sessions.find(slot => slot.id === request.originalSlot)?.courseCode || 'Session change'} <Badge plain>{request.status}</Badge></span>{canRequest && request.status === 'Pending' && <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => save(request._id)}>Withdraw request</button>}</div>{request.approvedSlot && <p className="field-hint">Approved: {label(request.approvedSlot)}</p>}{request.responseNote && <p className="field-hint">Advisor response: {request.responseNote}</p>}</div>)}
     </div>
   </section>
 }

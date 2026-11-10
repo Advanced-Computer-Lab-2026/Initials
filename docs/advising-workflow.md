@@ -40,7 +40,17 @@ Payment-choice and Pending-request issues block processing, rather than preventi
 - POST `{termId, originalSlotId, replacementSlotId}`: creates a Pending request without changing assigned slots or reserving the replacement seat.
 - DELETE `/:requestId` with `{termId}`: withdraws the student's own Pending request before processing.
 
-Slot-change approval and its atomic seat exchange remain with the request-management feature. Its model should use the shared `SlotChangeRequest` collection and update terminal status when resolving a request.
+## Staff slot-change decisions (48)
+
+Under `/api/advising-drafts/:studentId/slot-requests`:
+
+- GET `?termId=...`: all requests for this student/term, including original/requested/approved sessions and any response note.
+- GET `/:requestId/options?termId=...`: current same-course, same-type alternatives, remaining capacities and clash flags.
+- POST `/:requestId/decision` with `{termId, decision: "approve" | "reject", replacementSlotId?, responseNote?}`: records the decision. Approval requires the exact replacement ID; the note is optional and limited to 2000 characters.
+
+An active advisor or coordinator may decide requests for any advising student. Only Pending requests on a schedule physically Ready for Student Review can be decided. Approval revalidates the selected replacement, reserves its seat using a guarded atomic increment, releases the original seat, checks the updated schedule and saves the schedule/request/audit in one transaction. Every failure rolls back all changes. Rejection changes no courses or seat counts. The student's requested replacement is preserved separately from the exact approved replacement. The weekly schedule continues to report Ready for Student Review; the separate workflow status can report remaining Pending requests.
+
+The schedule remains Ready for Student Review after either decision. Remaining Pending requests continue to block processing. Processed/reopened schedules reject decisions, and duplicate decisions cannot consume another seat. Students see the decision and response note in My schedule. To test reopening: submit a request as the student, decide it as staff, resolve all Pending requests, process, and then reopen with a reason.
 
 ## Integration contracts
 
