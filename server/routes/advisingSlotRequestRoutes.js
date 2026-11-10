@@ -1,0 +1,10 @@
+const express = require('express')
+const { protect } = require('../middleware/authMiddleware')
+const controller = require('../controllers/advisingSlotRequestController')
+const router = express.Router()
+router.use(protect, controller.requireAdvisingStudent)
+router.get('/', controller.getRequests)
+router.get('/options', controller.getOptions)
+router.post('/', controller.submitRequest)
+router.delete('/:requestId', controller.withdrawRequest)
+module.exports = router

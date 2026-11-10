@@ -7,6 +7,7 @@ const workflowActionSchema = new mongoose.Schema(
     student: { type: mongoose.Schema.Types.ObjectId, ref: 'Student', required: true },
     term: { type: mongoose.Schema.Types.ObjectId, ref: 'Term', default: null },
     action: { type: String, required: true, enum: ALL_ACTIONS },
+    reason: { type: String, trim: true, maxlength: 2000, required: function () { return ['REOPENED', 'REVIEW_WITHDRAWN'].includes(this.action); } },
     completedAt: { type: Date, required: true, default: Date.now },
     performedBy: {
       name: { type: String, trim: true },
@@ -19,7 +20,8 @@ const workflowActionSchema = new mongoose.Schema(
 workflowActionSchema.index({ student: 1, completedAt: -1 });
 
 workflowActionSchema.pre('validate', async function () {
-  const student = await mongoose.model('Student').findById(this.student).select('studentType').lean();
+  const query = mongoose.model('Student').findById(this.student).select('studentType');
+  const student = await (this.$session() ? query.session(this.$session()) : query).lean();
   if (!student) {
     throw new Error('Student not found');
   }

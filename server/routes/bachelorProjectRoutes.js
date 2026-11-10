@@ -1,7 +1,7 @@
 const express = require('express')
 const { protect } = require('../middleware/authMiddleware')
 const { isAdvisor } = require('../utils/roles')
-const { loadStudent, getBachelorProject, saveBachelorProject } = require('../controllers/bachelorProjectController')
+const { loadStudent, getBachelorProject, saveBachelorProject, saveNormalBachelorPlan } = require('../controllers/bachelorProjectController')
 const router = express.Router()
 
 router.use(protect, (req, res, next) => {
@@ -12,5 +12,6 @@ router.use(protect, (req, res, next) => {
 })
 router.get('/:studentId', loadStudent, getBachelorProject)
 router.put('/:studentId', loadStudent, saveBachelorProject)
+router.put('/:studentId/semester-plan', loadStudent, saveNormalBachelorPlan)
 
 module.exports = router

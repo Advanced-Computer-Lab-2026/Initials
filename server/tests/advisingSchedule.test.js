@@ -60,3 +60,44 @@ test('Saved advising drafts show real courses and missing slots to staff, while 
     WorkflowAction.aggregate = originalActions
   }
 })
+
+test('Normal bachelor drafts show missing slots to staff and stay hidden from students', async () => {
+  const studentId = '000000000000000000000011'
+  const termId = '000000000000000000000012'
+  const originalStudent = Student.findById
+  const originalSchedule = StudentSchedule.findOne
+  const schedule = {
+    _id: '000000000000000000000013', status: 'Draft',
+    term: { _id: termId, season: 'Spring', academicYear: '2026-2027' },
+    bachelorProject: { season: 'Spring' },
+    courses: [{ courseOffering: {
+      _id: '000000000000000000000014', slots: [],
+      course: { courseCode: 'CSEN 501', name: 'Databases', lectureHours: 2, tutorialHours: 2, labHours: 0 },
+    }, creditHours: 6, lectureSlots: [], tutorialSlots: [], labSlots: [] }],
+  }
+  Student.findById = () => ({ select: async () => ({ _id: studentId, studentType: 'Normal', currentSemester: 8 }) })
+  StudentSchedule.findOne = filter => {
+    const value = filter.status && filter.status !== schedule.status ? null : schedule
+    const query = { populate() { return query }, then(resolve, reject) { return Promise.resolve(value).then(resolve, reject) } }
+    return query
+  }
+  async function request(user) {
+    const res = { code: 200, status(code) { this.code = code; return this }, json(body) { this.body = body; return this } }
+    await getProcessedWeeklySchedule({ params: { studentId }, query: { termId }, user }, res)
+    return res
+  }
+  try {
+    for (const staff of [{ role: 'coordinator' }, { role: 'ta', inAdvisingSystem: true }]) {
+      const result = await request(staff)
+      assert.equal(result.code, 200)
+      assert.equal(result.body.schedule.status, 'Draft')
+      assert.equal(result.body.schedule.visibleToStudent, false)
+      assert.equal(result.body.schedule.missing.length, 2)
+    }
+    assert.equal((await request({ role: 'student', _id: studentId })).code, 404)
+    assert.equal((await request({ role: 'ta', inAdvisingSystem: false })).code, 403)
+  } finally {
+    Student.findById = originalStudent
+    StudentSchedule.findOne = originalSchedule
+  }
+})

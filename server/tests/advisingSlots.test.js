@@ -16,7 +16,7 @@ test('Req 75–76 lists saved-course slots and reserves seats transactionally wi
   const oldSecret = process.env.JWT_SECRET
   process.env.JWT_SECRET = 'advising-slots-test'
   const users = [{ _id: id(1), role: 'coordinator', isActive: true }, { _id: id(2), role: 'ta', inAdvisingSystem: true, isActive: true }, { _id: id(3), role: 'student', isActive: true }, { _id: id(4), role: 'ta', inAdvisingSystem: false, isActive: true }]
-  const students = [10, 11].map(n => ({ _id: id(n), role: 'student', studentType: 'Advising', isActive: true }))
+  const students = [10, 11].map(n => ({ _id: id(n), advisor: id(99), role: 'student', studentType: 'Advising', isActive: true }))
   const term = { _id: id(20) }
   const slots = [
     { _id: id(50), type: 'lecture', day: 'Monday', startTime: '09:00', endTime: '11:00', capacity: 1 },
@@ -35,7 +35,10 @@ test('Req 75–76 lists saved-course slots and reserves seats transactionally wi
   const originals = targets.map(([target, key]) => target[key])
   const query = value => ({ populate() { return this }, session() { return this }, async lean() { return value } })
   User.findById = value => ({ select: async () => users.find(user => user._id === String(value)) })
-  Student.findOne = filter => query(students.find(student => student._id === String(filter._id)))
+  Student.findOne = filter => {
+    assert.equal(Object.hasOwn(filter, 'advisor'), false, 'Student assignment must not restrict advising access')
+    return query(students.find(student => student._id === String(filter._id)))
+  }
   Term.findById = value => query(String(value) === term._id ? term : null)
   StudentSchedule.findOne = filter => {
     const row = schedules.find(schedule => schedule.student === String(filter.student) && schedule.term === String(filter.term))
@@ -104,6 +107,15 @@ test('Req 75–76 lists saved-course slots and reserves seats transactionally wi
       assert.equal(response.body.slots[0].remainingCapacity, 1)
       assert.equal(response.body.slots[0].instructor, 'Mona Ashraf')
       assert.equal(actions.length, 0)
+    })
+    await t.test('an advisor can assign, change and remove slots for another advisor\'s student', async () => {
+      assert.notEqual(students[0].advisor, users[1]._id)
+      assert.equal((await request({ user: users[1], ids: [slots[0]._id] })).status, 200)
+      assert.equal((await request({ user: users[1], oldId: slots[0]._id, replacementId: slots[1]._id })).status, 200)
+      assert.equal((await request({ user: users[1], oldId: slots[1]._id, remove: true })).status, 200)
+      assert.deepEqual(schedules[0].courses[0].lectureSlots, [])
+      assert.equal(slots[0].assignedCount, 0)
+      assert.equal(slots[1].assignedCount, 0)
     })
     await t.test('rejects wrong offerings, excess sessions, unpublished and locked drafts', async () => {
       assert.equal((await request({ ids: [slots[4]._id] })).status, 400)

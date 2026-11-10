@@ -18,7 +18,7 @@ test('Req 60 saves and reloads a project draft, enforces roles, and rejects inva
   const id = number => String(number).padStart(24, '0')
   const originalSecret = process.env.JWT_SECRET
   process.env.JWT_SECRET = 'bachelor-project-test-secret'
-  const student = { _id: id(1), studentType: 'Advising', isActive: true, currentSemester: 7, major: 'CS', gpa: 2, curriculum: id(2) }
+  const student = { _id: id(1), studentType: 'Advising', isActive: true, currentSemester: 8, major: 'CS', gpa: 2, curriculum: id(2) }
   const accounts = [
     { _id: id(3), role: 'coordinator', isActive: true },
     { _id: id(4), role: 'ta', isActive: true, inAdvisingSystem: true },
@@ -27,7 +27,7 @@ test('Req 60 saves and reloads a project draft, enforces roles, and rejects inva
     { _id: id(7), role: 'ta', isActive: true, inAdvisingSystem: false },
   ]
   const rpw = { _id: id(10), name: 'Research Paper Writing', courseCode: 'RPW 401', recommendedSemester: 4 }
-  const core = { _id: id(11), name: 'Databases', courseCode: 'CSEN 501', recommendedSemester: 5, courseType: 'core', creditHours: 6, prerequisites: [] }
+  const core = { _id: id(11), name: 'Databases', courseCode: 'CSEN 501', recommendedSemester: 5, courseType: 'core', creditHours: 6, prerequisites: [], offeringSeason: ['Winter'] }
   const curriculum = { requirements: [rpw, core].map(course => ({ courseIds: [course._id], requiredCount: 1 })) }
   const results = [
     { course: rpw._id, outcome: 'passed', countsTowardCompletion: true },
@@ -38,7 +38,7 @@ test('Req 60 saves and reloads a project draft, enforces roles, and rejects inva
     { _id: id(21), season: 'Spring', academicYear: '2026-2027', termStart: '2027-02-01' },
     { _id: id(22), season: 'Summer Round 1', academicYear: '2026-2027' },
   ]
-  const offering = { _id: id(30), term: terms[0]._id, course: core, isPublished: true, eligibleGroups: [{ major: 'CS', semester: 7 }] }
+  const offering = { _id: id(30), term: terms[0]._id, course: core, isPublished: true, eligibleGroups: [{ major: 'CS', semester: 8 }] }
   let saved = null
   let history = []
   let action = null
@@ -61,12 +61,13 @@ test('Req 60 saves and reloads a project draft, enforces roles, and rejects inva
     const found = saved && String(filter.term) === String(saved.term) ? saved : null
     return { lean: async () => found, session: async () => found }
   }
-  StudentSchedule.find = () => {
-    const query = { populate: () => query, session: () => query, lean: async () => history.map(row => ({ ...row, term: terms.find(term => term._id === row.term) })) }
+  StudentSchedule.find = filter => {
+    const query = { populate: () => query, session: () => query, lean: async () => history.filter(row => !filter['bachelorProject.season'] || row.bachelorProject?.season).map(row => ({ ...row, term: terms.find(term => term._id === row.term) })) }
     return query
   }
   Student.updateOne = async (_filter, update, options) => {
-    assert.equal(update.$inc.__v, 1)
+    if (update.$inc) assert.equal(update.$inc.__v, 1)
+    if (update.$set) student.bachelorSemester = update.$set.bachelorSemester
     assert.ok(options.session)
     return { matchedCount: 1 }
   }
@@ -81,7 +82,8 @@ test('Req 60 saves and reloads a project draft, enforces roles, and rejects inva
   WorkflowAction.create = async rows => { action = rows[0].action; return rows }
   mongoose.startSession = async () => ({ async withTransaction(work) { await work() }, async endSession() {} })
   mandatorySelectionService.loadMandatorySelection = async () => ({
-    mandatory: [{ id: core._id, offeringId: offering._id, unavailableReason: null }],
+    mandatory: student.studentType === 'Normal' ? [] : [{ id: core._id, offeringId: offering._id, unavailableReason: null }],
+    offerings: [offering], completed: new Set([rpw._id]),
     allowance: { allowedHours: 28, increaseAllowed: student.gpa < 3.7 }, approvals: [],
   })
 
@@ -98,6 +100,18 @@ test('Req 60 saves and reloads a project draft, enforces roles, and rejects inva
     assert.equal((await request(null)).status, 401)
     for (const user of accounts.slice(2)) assert.equal((await request(user, body)).status, 403)
     assert.equal((await request(accounts[0])).status, 200)
+    for (const semester of [7, 11]) {
+      student.currentSemester = semester
+      const blocked = await request(accounts[1], body)
+      assert.equal(blocked.status, 409)
+      assert.match((await blocked.json()).message, /semesters 8, 9 or 10/)
+    }
+    for (const semester of [8, 9, 10]) {
+      student.currentSemester = semester
+      const view = await (await request(accounts[0])).json()
+      assert.equal(view.eligibility.eligible, true)
+    }
+    student.currentSemester = 8
     let response = await request(accounts[1], body)
     assert.equal(response.status, 200)
     assert.equal(saved.bachelorProject.season, 'Winter')
@@ -114,7 +128,7 @@ test('Req 60 saves and reloads a project draft, enforces roles, and rejects inva
     offering.eligibleGroups = []
     const unavailable = await (await request(accounts[0])).json()
     assert.match(unavailable.offerings[0].unavailableReason, /major and semester/)
-    offering.eligibleGroups = [{ major: 'CS', semester: 7 }]
+    offering.eligibleGroups = [{ major: 'CS', semester: 8 }]
     saved.extraHours = { total: 6, approvalStatus: 'Approved', paymentStatus: 'Paid' }
     assert.equal((await request(accounts[0], body)).status, 200)
     assert.equal(saved.extraHours.approvalStatus, 'Approved')
@@ -161,6 +175,71 @@ test('Req 60 saves and reloads a project draft, enforces roles, and rejects inva
     await request(accounts[0], body)
     saved.status = 'Processed'
     assert.equal((await request(accounts[0], body)).status, 409)
+
+    // Normal bachelor students use the same eligibility and project limits without advising mandatory priority.
+    saved = null
+    history = []
+    action = null
+    student.studentType = 'Normal'
+    const draftBase = base.replace('/bachelor-projects/', '/advising-drafts/')
+    async function normalDraft(path = '', method = 'GET', payload, user = accounts[0]) {
+      return fetch(draftBase + path + (method === 'GET' ? `?termId=${terms[0]._id}` : ''), {
+        method, headers: { Authorization: `Bearer ${jwt.sign({ id: user._id }, process.env.JWT_SECRET)}`, 'Content-Type': 'application/json' },
+        ...(payload ? { body: JSON.stringify(payload) } : {}),
+      })
+    }
+    for (const semester of [7, 9, 11]) {
+      student.currentSemester = semester
+      assert.equal((await normalDraft('', 'POST', { termId: terms[0]._id })).status, 409)
+      const blocked = await request(accounts[0], body)
+      assert.equal(blocked.status, 409)
+      assert.match((await blocked.json()).message, /semester 8 or 10/)
+    }
+    student.currentSemester = 8
+    async function chooseProjectSemester(projectSemester) {
+      return fetch(base + '/semester-plan', {
+        method: 'PUT', headers: { Authorization: `Bearer ${jwt.sign({ id: accounts[0]._id }, process.env.JWT_SECRET)}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectSemester }),
+      })
+    }
+    assert.equal((await chooseProjectSemester(9)).status, 400)
+    assert.equal((await chooseProjectSemester(10)).status, 200)
+    assert.equal(student.bachelorSemester, 10)
+    const deferredView = await (await request(accounts[0])).json()
+    assert.equal(deferredView.normalPlan.curriculumSemester, 10)
+    assert.equal(deferredView.eligibility.eligible, false)
+    assert.equal(deferredView.canBuildSchedule, true)
+    assert.equal((await request(accounts[0], body)).status, 409)
+    core.recommendedSemester = 10
+    core.courseType = 'elective'
+    offering.eligibleGroups = [{ major: 'CS', semester: 10 }]
+    const exchangedCourses = await (await normalDraft('/eligible-courses')).json()
+    assert.equal(exchangedCourses.courses[0].offeringId, offering._id)
+    assert.equal(exchangedCourses.courses[0].courseType, 'elective')
+    assert.equal((await chooseProjectSemester(8)).status, 200)
+    core.recommendedSemester = 5
+    core.courseType = 'core'
+    offering.eligibleGroups = [{ major: 'CS', semester: 8 }]
+    assert.equal((await normalDraft('', 'POST', { termId: terms[2]._id })).status, 400)
+    assert.equal((await normalDraft('', 'POST', { termId: terms[0]._id }, accounts[3])).status, 403)
+    assert.equal((await normalDraft('', 'POST', { termId: terms[0]._id })).status, 201)
+    const normalView = await (await normalDraft()).json()
+    assert.equal(normalView.studentType, 'Normal')
+    assert.equal(normalView.canEdit, true)
+    assert.equal((await normalDraft('/courses', 'POST', { termId: terms[0]._id, offeringId: offering._id })).status, 201)
+    assert.equal((await chooseProjectSemester(10)).status, 409) // Never reclassify an already selected schedule.
+    assert.equal((await request(accounts[1], body)).status, 200)
+    assert.equal(saved.bachelorProject.season, 'Winter')
+    assert.equal(saved.extraHours.total, 6)
+    assert.equal((await normalDraft(`/courses/${offering._id}`, 'DELETE', { termId: terms[0]._id })).status, 200)
+    assert.equal(saved.courses.length, 0)
+    assert.equal((await normalDraft('/courses', 'POST', { termId: terms[0]._id, offeringId: offering._id })).status, 201)
+    assert.equal((await request(accounts[0], { termId: terms[1]._id, offeringIds: [] })).status, 409)
+    saved.bachelorProject = undefined
+    saved.status = 'Processed'
+    assert.equal((await normalDraft('', 'POST', { termId: terms[0]._id })).status, 200)
+    assert.equal(saved.status, 'Draft')
+    assert.equal(saved.courses.length, 1) // Starting a draft preserves an assigned schedule's courses.
   } finally {
     targets.forEach(([target, key], index) => { target[key] = originals[index] })
     if (originalSecret === undefined) delete process.env.JWT_SECRET

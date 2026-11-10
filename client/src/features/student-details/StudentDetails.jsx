@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext'
 import DataTable from '../../components/DataTable'
 import { Badge, EmptyState, ErrorNotice, Loading, PageHeader } from '../../components/ui'
 import StudentScheduleCard from './StudentScheduleCard.jsx'
+import NormalBachelorSchedule from './NormalBachelorSchedule.jsx'
 import AdvisingStudentRecords from './AdvisingStudentRecords.jsx'
 import './AdvisingWorkspace.css'
 
@@ -81,6 +82,7 @@ function StudentDetails() {
           </section>
 
           {student.studentType === 'Advising' && <AdvisingInfoCard studentId={student.id} />}
+          {student.studentType === 'Normal' && user.role === 'coordinator' && <NormalBachelorSchedule key={student.id} student={student} onSaved={() => setReload(value => value + 1)} />}
           <StudentScheduleCard studentId={student.id} />
 
           {user.role === 'coordinator' && student.studentType === 'Advising' && <AdvisingStudentRecords studentId={student.id} />}
@@ -104,7 +106,7 @@ function StudentDetails() {
                   {student.history.map((entry, index) => (
                     <tr key={entry.id}>
                       <td>{index + 1}</td>
-                      <td>{entry.action}</td>
+                      <td>{entry.action}{entry.reason && <span className="cell-sub">{entry.reason}</span>}</td>
                       <td>{entry.status ?? '—'}</td>
                       <td>{entry.performedBy ? `${entry.performedBy.name}${entry.performedBy.role ? ` (${entry.performedBy.role})` : ''}` : '—'}</td>
                       <td style={{ whiteSpace: 'nowrap' }}>{formatDate(entry.completedAt)}</td>

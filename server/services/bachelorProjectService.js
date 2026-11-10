@@ -1,3 +1,4 @@
+const { offeringMatchesStudent } = require('./normalBachelorPlan')
 // Req. 60 has a narrower humanities list than the catalogue's general 'huma' type.
 function courseCategory(course) {
   const name = course.name.trim().toLowerCase()
@@ -44,7 +45,7 @@ function offeringProblem(offering, student, completed) {
   if (!offering.isPublished) return 'This offering is not published.'
   if (completed.has(String(course._id))) return 'Already completed.'
   if ((course.prerequisites || []).some(id => !completed.has(String(id)))) return 'Prerequisites are incomplete.'
-  if (!(offering.eligibleGroups || []).some(group => group.major === student.major && group.semester === student.currentSemester)) {
+  if (!offeringMatchesStudent(offering, student)) {
     return "Not offered to this student's major and semester."
   }
   return null

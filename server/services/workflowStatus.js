@@ -7,6 +7,7 @@ const WORKFLOWS = {
   Normal: {
     initial: { status: null, blockingStep: 'Schedule assignment' },
     actions: {
+      DRAFT_SAVED: { status: 'Draft', blockingStep: 'Staff completes bachelor schedule' },
       SCHEDULE_ASSIGNED: { status: 'Schedule Assigned', blockingStep: null },
       SWAP_REQUESTED: { status: 'Swap Request Open', blockingStep: 'Swap request completion' },
       SWAP_COMPLETED: { status: 'Swap Completed', blockingStep: null },
@@ -19,6 +20,7 @@ const WORKFLOWS = {
     actions: {
       DRAFT_SAVED: { status: 'Draft', blockingStep: 'Advisor sends schedule for student review' },
       SENT_FOR_REVIEW: { status: 'Ready for Student Review', blockingStep: 'Student reviews schedule' },
+      REVIEW_WITHDRAWN: { status: 'Draft', blockingStep: 'Advisor revises schedule' },
       CHANGE_REQUESTED: { status: 'Change Request Pending', blockingStep: 'Advisor handles change request' },
       STUDENT_ACCEPTED: { status: 'Pending Approval', blockingStep: 'Schedule approval' },
       APPROVED: { status: 'Awaiting Payment Choice', blockingStep: 'Student chooses payment option' },

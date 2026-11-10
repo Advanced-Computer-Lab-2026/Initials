@@ -30,12 +30,15 @@ const studentScheduleSchema = new mongoose.Schema(
     template: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "ScheduleTemplate",
-      required: function () { return this.status === 'Processed'; },
+      required: function () { return this.status === 'Processed' && this.scheduleType !== 'Advising'; },
     },
-    studyGroup: { type: String, required: function () { return this.status === 'Processed'; }, trim: true },
+    studyGroup: { type: String, required: function () { return this.status === 'Processed' && this.scheduleType !== 'Advising'; }, trim: true },
+    scheduleType: { type: String, enum: ['Standard', 'Advising'], default: 'Standard' },
+    readyAt: Date,
+    requestRevision: { type: Number, default: 0 },
     status: {
       type: String,
-      enum: ["Draft", "Processed"],
+      enum: ["Draft", "Ready for Student Review", "Processed"],
       default: "Processed",
     },
     courses: [courseAssignmentSchema],

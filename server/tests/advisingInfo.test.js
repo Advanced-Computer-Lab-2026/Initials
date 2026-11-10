@@ -37,7 +37,8 @@ test('Req 59 authenticates staff, rejects other users, and derives status from e
       const data = await response.json()
       assert.equal(data.scheduleStatus, 'Draft')
       assert.equal(data.creditHourAllowance.allowedHours, 23)
-      assert.equal(data.bachelorEligibility.eligible, null)
+      assert.equal(data.bachelorEligibility.eligible, false)
+      assert.match(data.bachelorEligibility.reason, /semesters 8, 9 or 10/)
       assert.equal(data.advisingReason, 'Probation')
     }
     for (const user of staff.slice(3)) assert.equal((await request(user)).status, 403)

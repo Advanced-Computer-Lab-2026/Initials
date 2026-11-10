@@ -22,7 +22,8 @@ test('Req 62 creates an open draft with optional preferences and preserves exist
     { _id: id(5), role: 'student', isActive: true },
     { _id: id(6), role: 'dr', isActive: true },
   ]
-  const student = { _id: id(10), role: 'student', studentType: 'Advising', isActive: true, curriculum: null }
+  // Assigned to someone other than the signed-in advisor: assignment is not an access boundary.
+  const student = { _id: id(10), advisor: id(99), role: 'student', studentType: 'Advising', isActive: true, curriculum: null }
   const term = { _id: id(20), season: 'Winter', academicYear: '2026-2027', isCurrent: true }
   let schedule = null
   let actions = []
@@ -34,7 +35,10 @@ test('Req 62 creates an open draft with optional preferences and preserves exist
     [SchedulingPreference, 'findOne'], [mongoose, 'startSession'], [WorkflowAction, 'aggregate']]
   const originals = targets.map(([target, key]) => target[key])
   User.findById = userId => ({ select: async () => accounts.find(user => user._id === String(userId)) })
-  Student.findOne = filter => ({ lean: async () => filter._id === student._id && student.role === filter.role && student.studentType === filter.studentType && student.isActive === filter.isActive ? student : null })
+  Student.findOne = filter => {
+    assert.equal(Object.hasOwn(filter, 'advisor'), false, 'Advisors must be able to manage students assigned to another advisor')
+    return { lean: async () => filter._id === student._id && student.role === filter.role && filter.studentType.$in.includes(student.studentType) && student.isActive === filter.isActive ? student : null }
+  }
   Term.find = () => ({ sort: () => ({ lean: async () => [term] }) })
   Term.findById = termId => ({ lean: async () => termId === term._id ? term : null })
   StudentSchedule.findOne = () => ({ lean: async () => schedule, session: async () => schedule })
@@ -110,7 +114,7 @@ test('Req 62 creates an open draft with optional preferences and preserves exist
       assert.equal((await request(accounts[0], 'POST', { termId: id(99) })).status, 404)
       assert.equal((await request(accounts[0], 'GET', undefined, `/api/advising-drafts/${student._id}?termId=invalid`)).status, 400)
       student.studentType = 'Normal'
-      assert.equal((await request(accounts[0], 'POST', { termId: term._id })).status, 404)
+      assert.equal((await request(accounts[0], 'POST', { termId: term._id })).status, 409)
       student.studentType = 'Advising'
       student.isActive = false
       assert.equal((await request(accounts[0], 'POST', { termId: term._id })).status, 404)

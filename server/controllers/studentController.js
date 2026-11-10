@@ -118,6 +118,7 @@ async function getStudentDetails(req, res) {
         status: getWorkflowState(student.studentType, a.action).status,
         completedAt: a.completedAt,
         performedBy: a.performedBy?.name ? a.performedBy : null,
+        reason: a.reason || null,
       })),
     });
   } catch (err) {

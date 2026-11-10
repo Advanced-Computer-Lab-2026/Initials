@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Student = require('../models/Student');
 const StudentSchedule = require('../models/StudentSchedule');
 const ScheduleTemplate = require('../models/ScheduleTemplate');
+const { normalBachelorPlan } = require('../services/normalBachelorPlan');
 
 // Register models used by populate().
 require('../models/Term');
@@ -143,7 +144,7 @@ async function getSwapEligibleGroups(req, res) {
 
     // 3. Load the student.
     const student = await Student.findById(studentId).select(
-      "studentId fullName studentType major currentSemester"
+      "studentId fullName studentType major currentSemester bachelorSemester"
     );
 
     if (!student) {
@@ -203,7 +204,7 @@ async function getSwapEligibleGroups(req, res) {
       term: termId,
       isPublished: true,
       major: student.major,
-      semester: student.currentSemester,
+      semester: normalBachelorPlan(student)?.curriculumSemester ?? student.currentSemester,
       studyGroup: { $ne: schedule.studyGroup },
     }).populate({
       path: "slots",

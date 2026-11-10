@@ -115,7 +115,9 @@ test('Req 63 saves mandatory courses first and requires real scoped extra-hour a
     student.gpa = 2
     removed = [courses[1]._id]
     const exempted = await (await request(accounts[0])).json()
-    assert.equal(exempted.candidates.length, 1)
+    assert.equal(exempted.candidates.length, 2)
+    assert.equal(exempted.candidates.find(course => course.id === courses[1]._id).removalApproved, true)
+    assert.deepEqual((await eligible(accounts[0])).data.courses.map(course => course.code), ['C3'])
     removed = []
 
     schedule.courses = [assignment(0)]
@@ -153,11 +155,14 @@ test('Req 63 saves mandatory courses first and requires real scoped extra-hour a
     assert.ok(released.includes(id(61)))
     assert.equal((await optional(accounts[0], 2, true)).status, 404)
     offerings[2].isPublished = true
-    // Req 69's approval reader changes classification; no approval is fabricated by these endpoints.
+    // Approved removals stay in Required courses with optional selection, never in Other courses.
     removed = [courses[1]._id]
     schedule.courses = [assignment(0)]
-    assert.equal((await optional(accounts[0], 1)).status, 201)
-    assert.equal((await optional(accounts[1], 1, true)).status, 200)
+    assert.equal((await eligible(accounts[0])).data.missingMandatory, 0)
+    assert.equal((await optional(accounts[0], 1)).status, 409)
+    assert.equal((await request(accounts[0], [offerings[0]._id, offerings[1]._id])).status, 200)
+    assert.equal((await request(accounts[1], [offerings[0]._id])).status, 200)
+    assert.deepEqual(schedule.courses.map(course => String(course.courseOffering)), [offerings[0]._id])
     removed = []
     assert.equal((await optional(accounts[0], 1)).status, 409)
 

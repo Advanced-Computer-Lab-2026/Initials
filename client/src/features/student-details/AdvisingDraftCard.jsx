@@ -4,6 +4,7 @@ import { Badge, ErrorNotice, Loading, Notice } from '../../components/ui'
 import MandatoryCourseSelection from './MandatoryCourseSelection'
 import EligibleCourseList from './EligibleCourseList'
 import CourseSlotSelection from './CourseSlotSelection'
+import AdvisingWorkflowActions from './AdvisingWorkflowActions'
 import './AdvisingDraftCard.css'
 import { creditHoursSummary, focusError, readableError, readScheduleResponse } from './selectionFeedback'
 
@@ -109,8 +110,9 @@ export default function AdvisingDraftCard({ studentId }) {
             {!data.terms.length && <option value="">No academic terms available</option>}
             {data.terms.map(term => <option key={term._id} value={term._id}>{term.season} {term.academicYear}{term.isCurrent ? ' (current term)' : ''}</option>)}
           </select></label>
-          <p className="field-hint draft-summary">{data.schedule ? <><Badge plain>{data.schedule.status === 'Draft' ? 'Draft' : 'Processed'}</Badge> {data.schedule.status === 'Draft' ? `${data.schedule.courses.length} courses saved` : 'Reopen before editing.'}</> : 'Create a draft to start selecting courses.'}</p>
-          <div className="draft-actions">{!data.schedule && <button className="btn btn-primary" type="submit" disabled={!data.termId || saving}>{saving ? 'Creating draft...' : 'Create draft'}</button>}
+          <p className="field-hint draft-summary">{data.schedule ? <><Badge plain>{data.schedule.status}</Badge> {data.schedule.status === 'Draft' ? `${data.schedule.courses.length} courses saved` : 'Selections are read-only.'}</> : 'Create a draft to start selecting courses.'}</p>
+          {data.studentType === 'Normal' && data.schedule?.status === 'Processed' && !data.schedule.bachelorProject?.season && <p className="field-hint">Starting a draft keeps the assigned courses and seats. The schedule is hidden from the student while it is a draft.</p>}
+          <div className="draft-actions">{(!data.schedule || (data.studentType === 'Normal' && data.schedule.status === 'Processed' && !data.schedule.bachelorProject?.season)) && <button className="btn btn-primary" type="submit" disabled={!data.termId || saving}>{saving ? 'Creating draft...' : data.schedule ? 'Edit assigned schedule as a draft' : 'Create draft'}</button>}
           {data.canEdit && <button type="button" className="btn btn-primary" onClick={saveDraft} disabled={saving}>{saving ? 'Saving...' : 'Save draft'}</button>}
           {data.schedule && <a className="draft-schedule-link" href="#student-weekly-schedule">View weekly schedule <span aria-hidden="true">↗</span></a>}</div>
         </>}
@@ -121,7 +123,7 @@ export default function AdvisingDraftCard({ studentId }) {
         {data.schedule?.updatedAt && <p className="field-hint">Last saved {new Date(data.schedule.updatedAt).toLocaleString()}</p>}
       </div>}
     </div>
-    {data?.schedule?.status === 'Draft' && <div className="panel-body"><MandatoryCourseSelection key={`${studentId}-${data.termId}-${reload}-${optionalVersion}`} studentId={studentId} termId={data.termId} disabled={saving || data.canEdit === false} onSelectionChange={setPreview} onSaved={schedule => {
+    {data?.studentType !== 'Normal' && data?.schedule?.status === 'Draft' && <div className="panel-body"><MandatoryCourseSelection key={`${studentId}-${data.termId}-${reload}-${optionalVersion}`} studentId={studentId} termId={data.termId} disabled={saving || data.canEdit === false} onSelectionChange={setPreview} onSaved={schedule => {
       setData(current => ({ ...current, schedule }))
       setPreview(null)
       setMandatoryVersion(value => value + 1)
@@ -135,6 +137,13 @@ export default function AdvisingDraftCard({ studentId }) {
     }} /></div>}
     {data?.schedule && <div className="panel-body"><CourseSlotSelection key={`slots-${studentId}-${data.termId}`} studentId={studentId} termId={data.termId} version={`${reload}-${mandatoryVersion}-${optionalVersion}`} disabled={saving || currentPreview?.dirty} onSaved={schedule => {
       setData(current => ({ ...current, schedule }))
+      announce(data.terms.find(term => String(term._id) === String(data.termId)), true)
+    }} /></div>}
+    {data?.studentType === 'Advising' && data.schedule && <div className="panel-body"><AdvisingWorkflowActions studentId={studentId} termId={data.termId} version={`${reload}-${mandatoryVersion}-${optionalVersion}-${data.schedule.updatedAt}`} editable={data.canEdit} dirty={Boolean(currentPreview?.dirty)} onChanged={schedule => {
+      setData(current => ({ ...current, schedule, canEdit: schedule.status === 'Draft' }))
+      setPreview(null)
+      setMandatoryVersion(value => value + 1)
+      setOptionalVersion(value => value + 1)
       announce(data.terms.find(term => String(term._id) === String(data.termId)), true)
     }} /></div>}
   </section>

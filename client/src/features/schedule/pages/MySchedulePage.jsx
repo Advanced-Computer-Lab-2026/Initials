@@ -15,6 +15,7 @@ import {
 } from '../components/ui'
 import { downloadSchedulePdf } from '../utils/downloadSchedulePdf'
 import { placementLabel } from '../utils/groups'
+import ReviewSlotRequests from '../components/ReviewSlotRequests'
 
 // Req 31: view my current weekly schedule.
 // Req 49: download or print my processed schedule.
@@ -91,7 +92,7 @@ export default function MySchedulePage() {
         description={[
           schedule.student.fullName + (schedule.student.studentId ? ` (${schedule.student.studentId})` : ''),
           schedule.term.name,
-          placementLabel(schedule.studyGroup),
+          schedule.studyGroup ? placementLabel(schedule.studyGroup) : 'Individual schedule',
         ].filter(Boolean).join(', ')}
         actions={
           canExport && (
@@ -125,6 +126,7 @@ export default function MySchedulePage() {
 
       {schedule.bachelorProject?.season && <Notice title="Bachelor project">{schedule.bachelorProject.season}</Notice>}
       <WeeklySchedule sessions={schedule.sessions} />
+      {user.studentType === 'Advising' && <ReviewSlotRequests schedule={schedule} onChanged={reload} />}
     </div>
   );
 }

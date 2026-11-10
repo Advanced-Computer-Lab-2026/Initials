@@ -59,6 +59,16 @@
 .advising-workspace .table-wrap.is-flush { border: 0; border-radius: 0; background: transparent; }
 .advising-workspace .bachelor-footer { border-top: 0; padding-top: 4px; }
 .advising-workspace .bachelor-footer p { margin: 0; }
+.workflow-checks-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+.workflow-checks-heading h3 { margin: 0; }
+.workflow-issue-group { padding: 16px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--warning-soft); }
+.workflow-issue-group ul { margin: 10px 0 0; padding-left: 20px; font-size: .875rem; line-height: 1.7; }
+.workflow-issue-group li + li { margin-top: 6px; }
+.workflow-stage-action { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.workflow-stage-action p { flex: 1 1 300px; }
+.workflow-deferred { border-top: 1px solid var(--border-subtle); padding-top: 14px; color: var(--text-muted); font-size: .875rem; }
+.workflow-deferred summary { cursor: pointer; font-weight: 600; }
+.workflow-deferred ul { line-height: 1.7; padding-left: 20px; }
 
 .student-profile-section, .student-history-section {
   border: 0;

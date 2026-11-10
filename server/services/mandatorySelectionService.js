@@ -3,35 +3,54 @@ const Course = require('../models/Course')
 const CourseResult = require('../models/CourseResult')
 const Registration = require('../models/Registration')
 const CourseOffering = require('../models/CourseOffering')
+const Term = require('../models/Term')
 const { buildMandatoryCandidates } = require('./mandatoryCourseService')
 const approvalsService = require('./advisingApprovals')
-const { calculateAllowance } = require('./advisingEligibility')
+const { calculateAllowance, calculateBachelorEligibility } = require('./advisingEligibility')
 const { offeringProblem } = require('./bachelorProjectService')
 
-async function loadMandatorySelection(student, termId) {
-  const [curriculum, results, registrations, offerings, approvals] = await Promise.all([
-    student.curriculum ? Curriculum.findById(student.curriculum).lean() : null,
-    CourseResult.find({ student: student._id }).lean(),
-    Registration.find({ student: student._id, status: 'current' }).lean(),
-    CourseOffering.find({ term: termId }).populate('course').lean(),
-    approvalsService.getExtraHoursApprovals(student, termId),
-  ])
+async function loadMandatorySelection(student, termId, { session, term } = {}) {
+  const scope = query => session ? query.session(session) : query
+  const reads = [
+    () => student.curriculum ? scope(Curriculum.findById(student.curriculum)).lean() : null,
+    () => scope(CourseResult.find({ student: student._id })).lean(),
+    () => scope(Registration.find({ student: student._id, status: 'current' })).lean(),
+    () => scope(CourseOffering.find({ term: termId }).populate('course')).lean(),
+    () => approvalsService.getExtraHoursApprovals(student, termId, { session }),
+    () => term || scope(Term.findById(termId)).lean(),
+  ]
+  const values = []
+  if (session) { for (const read of reads) values.push(await read()) }
+  else values.push(...await Promise.all(reads.map(read => read())))
+  const [curriculum, results, registrations, offerings, approvals, selectedTerm] = values
   const ids = [...new Set([...(curriculum?.requirements || []).flatMap(row => row.courseIds || []).map(String), ...results.map(row => String(row.course))])]
-  const courses = await Course.find({ _id: { $in: ids } }).lean()
-  let candidates = buildMandatoryCandidates(student, curriculum, courses, results, registrations)
-  const removed = await approvalsService.getApprovedMandatoryCourseIds(student, candidates.map(course => course.id))
-  candidates = candidates.filter(course => !removed.includes(course.id))
+  const courses = await scope(Course.find({ _id: { $in: ids } })).lean()
+  // Normal bachelor students choose their accompanying courses; advising mandatory priority does not apply.
+  let candidates = student.studentType === 'Normal' ? [] : buildMandatoryCandidates(student, curriculum, courses, results, registrations)
+  const removed = candidates.length ? await approvalsService.getApprovedMandatoryCourseIds(student, candidates.map(course => course.id), { session }) : []
+  candidates = candidates.map(course => ({ ...course, removalApproved: removed.includes(course.id) }))
   const completed = new Set(results.filter(row => row.countsTowardCompletion).map(row => String(row.course)))
+  const inProgress = new Set(registrations.map(row => String(row.course)))
   const mandatory = candidates.map(course => {
     const offering = offerings.find(offering => String(offering.course?._id) === course.id)
     let unavailableReason = 'No published offering in this term.'
     if (offering) {
       // Mandatory English courses need not belong to the bachelor humanities list.
       unavailableReason = offeringProblem({ ...offering, course: { ...offering.course, courseType: 'core' } }, student, completed)
+      if (!unavailableReason && selectedTerm && !(offering.course.offeringSeason || []).includes(selectedTerm.season)) unavailableReason = `Not offered in ${selectedTerm.season}.`
     }
-    return { ...course, offeringId: offering?._id || null, unavailableReason }
+    const catalogue = courses.find(row => String(row._id) === course.id)
+    const waitingFor = (catalogue?.prerequisites || []).filter(id => !completed.has(String(id))).map(id => ({
+      id: String(id), code: courses.find(row => String(row._id) === String(id))?.courseCode || 'Prerequisite course', inProgress: inProgress.has(String(id)),
+    }))
+    if (waitingFor.length) unavailableReason = `Complete ${waitingFor.map(row => `${row.code}${row.inProgress ? ' (currently taking)' : ''}`).join(', ')} first.`
+    return { ...course, offeringId: offering?._id || null, unavailableReason, waitingFor, requiredThisTerm: !course.removalApproved && !unavailableReason }
   })
-  return { mandatory, offerings, approvals, completed, allowance: calculateAllowance(student) }
+  return { mandatory, offerings, approvals, completed, allowance: calculateAllowance(student), bachelorEligibility: calculateBachelorEligibility(curriculum, courses, results) }
+}
+
+function isMandatoryDue(course) {
+  return !course.removalApproved && (course.requiredThisTerm ?? !course.unavailableReason)
 }
 
 function approvedHoursFor(courses, approvals) {
@@ -54,7 +73,7 @@ function approvedHoursFor(courses, approvals) {
 function validateMandatoryPriority(selection, courses, { bachelor = false } = {}) {
   const selected = new Set(courses.map(course => String(course._id)))
   const mandatory = new Set(selection.mandatory.map(course => course.id))
-  const missing = selection.mandatory.filter(course => !course.unavailableReason && !selected.has(course.id))
+  const missing = selection.mandatory.filter(course => isMandatoryDue(course) && !selected.has(course.id))
   const optional = courses.some(course => !mandatory.has(String(course._id)))
   if (optional && missing.length) return 'Select all available mandatory courses before adding other courses.'
   const hours = courses.reduce((total, course) => total + course.creditHours, 0)
@@ -67,4 +86,4 @@ function validateMandatoryPriority(selection, courses, { bachelor = false } = {}
   return null
 }
 
-module.exports = { loadMandatorySelection, approvedHoursFor, validateMandatoryPriority }
+module.exports = { loadMandatorySelection, approvedHoursFor, validateMandatoryPriority, isMandatoryDue }

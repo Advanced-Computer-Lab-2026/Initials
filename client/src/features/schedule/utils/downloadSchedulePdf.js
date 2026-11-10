@@ -102,7 +102,7 @@ function drawHeader(doc, schedule, pageWidth) {
 
   doc.setTextColor(...MUTED);
   doc.text(
-    `${schedule.term.name}, ${placementLabel(schedule.studyGroup)}`,
+    `${schedule.term.name}, ${schedule.studyGroup ? placementLabel(schedule.studyGroup) : 'Individual schedule'}`,
     PAGE_MARGIN,
     PAGE_MARGIN + 14.5,
     { baseline: 'top' },

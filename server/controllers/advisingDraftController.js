@@ -7,12 +7,26 @@ const { pickCurrentTerm } = require('../utils/termRules')
 const { calculateAllowance } = require('../services/advisingEligibility')
 const { getLatestActions } = require('../services/studentWorkflow')
 const { getWorkflowState } = require('../services/workflowStatus')
+const { getAdvisingInfo } = require('../services/advisingInfoService')
+const { normalBachelorPlan, bachelorSemesterProblem, lockNormalPlan } = require('../services/normalBachelorPlan')
+const academicModels = { Curriculum: require('../models/Curriculum'), Course: require('../models/Course'), CourseResult: require('../models/CourseResult') }
 
 async function loadDraftStudent(req, res, next) {
   try {
     if (!mongoose.isObjectIdOrHexString(req.params.studentId)) return res.status(400).json({ message: 'Invalid student record ID.' })
-    req.draftStudent = await Student.findOne({ _id: req.params.studentId, role: 'student', studentType: 'Advising', isActive: true }).lean()
-    if (!req.draftStudent) return res.status(404).json({ message: 'Active advising student not found.' })
+    req.draftStudent = await Student.findOne({ _id: req.params.studentId, role: 'student', studentType: { $in: ['Advising', 'Normal'] }, isActive: true }).lean()
+    if (!req.draftStudent) return res.status(404).json({ message: 'Active student not found.' })
+    if (req.draftStudent.studentType === 'Normal') {
+      const semesterProblem = bachelorSemesterProblem(req.draftStudent)
+      if (semesterProblem) return res.status(409).json({ message: semesterProblem })
+      const info = await getAdvisingInfo(req.draftStudent, academicModels)
+      if (info.bachelorEligibility.eligible !== true) return res.status(409).json({ message: info.bachelorEligibility.reason })
+      const termId = req.body?.termId || req.query.termId
+      if (termId && mongoose.isObjectIdOrHexString(termId)) {
+        const term = await Term.findById(termId).lean()
+        if (term && !['Winter', 'Spring'].includes(term.season)) return res.status(400).json({ message: 'Normal bachelor drafts require a Winter or Spring term.' })
+      }
+    }
     res.set('Cache-Control', 'private, no-store')
     next()
   } catch (error) { next(error) }
@@ -20,13 +34,13 @@ async function loadDraftStudent(req, res, next) {
 
 async function getAdvisingDraft(req, res, next) {
   try {
-    const terms = await Term.find({}).sort({ termStart: -1 }).lean()
+    const terms = await Term.find(req.draftStudent.studentType === 'Normal' ? { season: { $in: ['Winter', 'Spring'] } } : {}).sort({ termStart: -1 }).lean()
     const termId = req.query.termId || pickCurrentTerm(terms)?._id
     if (termId && !terms.some(term => String(term._id) === String(termId))) return res.status(400).json({ message: 'Select a valid academic term.' })
     const schedule = termId ? await StudentSchedule.findOne({ student: req.draftStudent._id, term: termId }).lean() : null
     const latest = termId ? (await getLatestActions([req.draftStudent._id], termId)).get(String(req.draftStudent._id)) : null
     const editable = ['Not Started', 'Draft', 'Reopened'].includes(getWorkflowState('Advising', latest?.action).status)
-    return res.json({ terms, termId, schedule, canEdit: schedule?.status === 'Draft' && editable, creditHourAllowance: calculateAllowance(req.draftStudent) })
+    return res.json({ terms, termId, schedule, studentType: req.draftStudent.studentType, normalPlan: normalBachelorPlan(req.draftStudent), canEdit: schedule?.status === 'Draft' && editable, creditHourAllowance: calculateAllowance(req.draftStudent) })
   } catch (error) { next(error) }
 }
 
@@ -42,11 +56,24 @@ async function createAdvisingDraft(req, res, next) {
     let created = false
     try {
       await session.withTransaction(async () => {
+        await lockNormalPlan(req.draftStudent, session)
         created = false
         schedule = await StudentSchedule.findOne({ student: req.draftStudent._id, term: term._id }).session(session)
-        if (schedule) return // Repeated clicks never erase courses or create another workflow action.
+        if (schedule) {
+          // Explicitly start a bachelor draft from a normal student's assigned schedule, keeping seats and courses.
+          if (req.draftStudent.studentType !== 'Normal' || schedule.status !== 'Processed' || schedule.bachelorProject?.season) return
+          schedule.status = 'Draft'
+          schedule.processedAt = undefined
+          await schedule.save({ session })
+          await WorkflowAction.create([{
+            student: req.draftStudent._id, term: term._id, action: 'DRAFT_SAVED',
+            performedBy: { name: req.user.fullName, role: req.user.role },
+          }], { session })
+          return
+        }
         ;[schedule] = await StudentSchedule.create([{
           student: req.draftStudent._id, term: term._id, status: 'Draft', courses: [], totalCreditHours: 0,
+          scheduleType: req.draftStudent.studentType === 'Advising' ? 'Advising' : 'Standard',
         }], { session })
         await WorkflowAction.create([{
           student: req.draftStudent._id, term: term._id, action: 'DRAFT_SAVED',
@@ -59,6 +86,7 @@ async function createAdvisingDraft(req, res, next) {
     if (!created && schedule.status !== 'Draft') return res.status(409).json({ message: 'A processed schedule already exists. Reopen it through the scheduling workflow instead.' })
     return res.status(created ? 201 : 200).json({ message: created ? 'Empty draft created. You can add courses and groups next.' : 'A draft already exists for this term. Its saved selections were preserved.', schedule })
   } catch (error) {
+    if (error.status === 409) return res.status(409).json({ message: error.message })
     if (error.code === 11000) return res.status(409).json({ message: 'A schedule was created for this term. Reload to view it.' })
     next(error)
   }

@@ -1,5 +1,6 @@
 const { calculateAllowance, calculateBachelorEligibility } = require('./advisingEligibility')
 const { getWorkflowState } = require('./workflowStatus')
+const { bachelorSemesterProblem } = require('./normalBachelorPlan')
 
 async function getAdvisingInfo(student, models, latest) {
   let curriculum = null
@@ -28,7 +29,9 @@ async function getAdvisingInfo(student, models, latest) {
     advisingReason: student.advisingReason || 'Not recorded',
     creditHourAllowance: calculateAllowance(student),
     scheduleStatus: workflow.status,
-    bachelorEligibility: calculateBachelorEligibility(curriculum, courses, results),
+    bachelorEligibility: !bachelorSemesterProblem(student)
+      ? calculateBachelorEligibility(curriculum, courses, results)
+      : { eligible: false, reason: bachelorSemesterProblem(student), outstandingFailedCourses: [] },
   }
 }
 

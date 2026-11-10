@@ -61,9 +61,11 @@ export default function MandatoryCourseSelection({ studentId, termId, onSaved, o
   const creditIssue = creditLimitMessage([...selected.map(course => ({ id: course.id, creditHours: course.creditHours })), ...(data?.otherCourses || [])], data?.allowedHours, data?.creditApprovals || [], data?.extraHoursAllowed)
   const total = mandatoryHours + otherHours
   const remaining = data?.allowedHours === null ? null : data?.allowedHours - total
+  const currentCandidates = (data?.candidates || []).filter(course => !course.unavailableReason || selectedIds.includes(String(course.offeringId)))
+  const deferredCandidates = (data?.candidates || []).filter(course => course.unavailableReason && !selectedIds.includes(String(course.offeringId)))
 
   return <section className="draft-section" aria-labelledby="mandatory-selection-title">
-    <h3 id="mandatory-selection-title">Required courses</h3><p className="field-hint">Select failed or unattended courses before choosing optional courses.</p>
+    <h3 id="mandatory-selection-title">Required courses for this term</h3><p className="field-hint">Select eligible failed or unattended courses first. Courses waiting for prerequisites or another offering stay under Later courses.</p>
     <div className="stack">
       {error && <div ref={errorRef} tabIndex={-1}><ErrorNotice error={error} onRetry={() => setReload(value => value + 1)} /></div>}
       {message && <Notice tone="success">{message}</Notice>}
@@ -71,9 +73,9 @@ export default function MandatoryCourseSelection({ studentId, termId, onSaved, o
         <div aria-live="polite">
           {creditIssue ? <p className="selection-error" role="alert">{creditIssue}</p> : remaining !== null && remaining <= 0 && <p className="selection-help">The standard allowance is full. Additional courses require extra-hours approval.</p>}
         </div>
-        {!data.candidates.length && <p className="field-hint">No failed or unattended mandatory courses remain.</p>}
-        {data.candidates.map(course => <label key={course.id} className="bachelor-course">
-          <input type="checkbox" checked={selectedIds.includes(String(course.offeringId))} disabled={disabled || saving || data.schedule?.status !== 'Draft' || Boolean(course.unavailableReason)} onChange={() => {
+        {!currentCandidates.length && <p className="field-hint">No required courses are available for selection in this term.</p>}
+        {currentCandidates.map(course => <label key={course.id} className="bachelor-course">
+          <input type="checkbox" checked={selectedIds.includes(String(course.offeringId))} disabled={disabled || saving || data.schedule?.status !== 'Draft' || (Boolean(course.unavailableReason) && !selectedIds.includes(String(course.offeringId)))} onChange={() => {
             setError(''); setMessage('')
             const id = String(course.offeringId)
             const next = selectedIds.includes(id) ? selectedIds.filter(value => value !== id) : [...selectedIds, id]
@@ -82,8 +84,9 @@ export default function MandatoryCourseSelection({ studentId, termId, onSaved, o
             onSelectionChange?.({ termId, offeringIds: next, hours: otherHours + data.candidates.filter(candidate => next.includes(String(candidate.offeringId))).reduce((hours, candidate) => hours + candidate.creditHours, 0), dirty: next.length !== saved.length || next.some(value => !saved.includes(value)) })
           }} />
           <span><strong>{course.code} - {course.name}</strong><small style={{ display: 'block', color: 'var(--text-muted)' }}>{course.creditHours} hours - {course.reasons.map(reason => reason === 'failed' ? 'Failed' : 'Unattended').join(', ')}</small>{course.unavailableReason && <small style={{ display: 'block', color: 'var(--text-muted)' }}>{course.unavailableReason}</small>}</span>
-          <Badge plain>Required</Badge>
+          <Badge plain>{course.removalApproved ? 'Optional — removal approved' : course.unavailableReason ? 'Unavailable this term' : 'Required'}</Badge>
         </label>)}
+        {deferredCandidates.length > 0 && <details className="workflow-deferred"><summary>Later courses ({deferredCandidates.length})</summary><ul>{deferredCandidates.map(course => <li key={course.id}><strong>{course.code}</strong> — {course.unavailableReason}</li>)}</ul></details>}
         <button className="btn btn-primary" disabled={disabled || saving || data.schedule?.status !== 'Draft'} type="submit">{saving ? 'Saving...' : 'Save mandatory courses'}</button>
         {data.schedule?.status !== 'Draft' && <p className="field-hint">Create or reopen a draft before selecting mandatory courses.</p>}
       </form>}

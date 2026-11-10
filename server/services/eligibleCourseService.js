@@ -1,4 +1,5 @@
 const { courseCategory } = require('./bachelorProjectService')
+const { normalBachelorPlan, offeringMatchesStudent } = require('./normalBachelorPlan')
 
 // Req. 70 lists academic eligibility. Course addition and credit-limit checks belong to Req. 71.
 function eligibleOtherCourses(student, term, selection, schedule) {
@@ -11,8 +12,9 @@ function eligibleOtherCourses(student, term, selection, schedule) {
     if (mandatory.has(String(course._id)) || selection.completed.has(String(course._id))) return false
     if (!Array.isArray(course.prerequisites) || course.prerequisites.some(id => !selection.completed.has(String(id)))) return false
     if (!Array.isArray(course.offeringSeason) || !course.offeringSeason.includes(term.season)) return false
-    if (!Number.isInteger(course.recommendedSemester) || course.recommendedSemester < 1 || course.recommendedSemester > student.currentSemester) return false
-    if (!(offering.eligibleGroups || []).some(group => group.major === student.major && group.semester === student.currentSemester)) return false
+    const progression = normalBachelorPlan(student)?.curriculumSemester ?? student.currentSemester
+    if (!Number.isInteger(course.recommendedSemester) || course.recommendedSemester < 1 || course.recommendedSemester > progression) return false
+    if (!offeringMatchesStudent(offering, student)) return false
     return typeof (course.courseCode || course.code) === 'string' && typeof course.name === 'string' && Number.isFinite(course.creditHours) && course.creditHours > 0
   }).map(offering => ({
     offeringId: String(offering._id), courseId: String(offering.course._id),

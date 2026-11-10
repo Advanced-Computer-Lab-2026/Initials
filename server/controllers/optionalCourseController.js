@@ -9,6 +9,7 @@ const { validateMandatoryPriority, approvedHoursFor } = require('../services/man
 const { validateBachelorCourses, extraHoursFor } = require('../services/bachelorProjectService')
 
 const conflict = message => Object.assign(new Error(message), { status: 409 })
+const { lockNormalPlan } = require('../services/normalBachelorPlan')
 
 async function changeOptionalCourse(req, res, next) {
   try {
@@ -34,6 +35,7 @@ async function changeOptionalCourse(req, res, next) {
     let schedule
     try {
       await session.withTransaction(async () => {
+        await lockNormalPlan(student, session)
         schedule = await StudentSchedule.findOne({ student: student._id, term: term._id }).session(session)
         if (!schedule || schedule.status !== 'Draft') throw conflict('Create or reopen a draft before changing its courses.')
         const existing = schedule.courses.find(course => String(course.courseOffering) === id)

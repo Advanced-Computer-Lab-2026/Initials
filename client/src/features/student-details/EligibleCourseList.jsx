@@ -78,8 +78,8 @@ export default function EligibleCourseList({ studentId, termId, onChanged, disab
   }
 
   return <section className="draft-section" aria-labelledby="eligible-courses-title">
-    <h3 id="eligible-courses-title">Other eligible courses {data && <Badge plain>{data.courses.length}</Badge>}</h3>
-    <p className="field-hint">{data ? `${data.term.season} ${data.term.academicYear}. ` : ''}Add courses after selecting the required courses above.</p>
+    <h3 id="eligible-courses-title">{data?.normalPlan?.courseworkNow ? 'Semester-10 coursework' : data?.studentType === 'Normal' ? 'Accompanying courses' : 'Other eligible courses'} {data && <Badge plain>{data.courses.length}</Badge>}</h3>
+    <p className="field-hint">{data ? `${data.term.season} ${data.term.academicYear}. ` : ''}{data?.normalPlan?.courseworkNow ? `Semester-10 coursework is taken in semester ${data.normalPlan.currentSemester}; the project semester is ${data.normalPlan.projectSemester}. Regular credit-hour limits apply.` : data?.studentType === 'Normal' ? 'Select or exchange the courses that accompany the bachelor project.' : 'Add courses after selecting the required courses above.'}</p>
     {error && <div ref={errorRef} tabIndex={-1}><ErrorNotice error={error} onRetry={() => setReload(value => value + 1)} /></div>}
     {message && <Notice tone="success">{message}</Notice>}
     {!data && !error && <Loading label="Checking course eligibility..." />}
