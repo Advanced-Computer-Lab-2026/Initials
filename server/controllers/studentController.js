@@ -22,6 +22,7 @@ async function getFilterOptions(_req, res, next) {
 }
 const { getLatestActions, buildPendingWork } = require('../services/studentWorkflow');
 const { getPendingRequests } = require('../services/pendingRequests');
+const { listScheduleHistory, MAX_PAGE_SIZE } = require('../services/scheduleHistory');
 
 const ADVISOR_FIELDS = 'fullName email';
 
@@ -124,9 +125,14 @@ async function getStudentDetails(req, res) {
       .sort({ completedAt: 1, _id: 1 })
       .lean();
     const latest = actions[actions.length - 1];
+    // Processing and reopening history (req 123); only advising students have one.
+    const { entries: scheduleHistory } = student.studentType === 'Advising'
+      ? await listScheduleHistory({ studentId: student._id, pageSize: MAX_PAGE_SIZE })
+      : { entries: [] };
 
     res.json({
       ...toStudentRow(student, latest),
+      scheduleHistory,
       history: actions.map((a) => ({
         id: a._id,
         action: a.action,

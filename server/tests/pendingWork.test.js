@@ -104,3 +104,15 @@ test('the pending-work seed has a sample student for every workflow status', () 
   }
   assert.equal(new Set(samples.map((s) => s.student.studentId)).size, samples.length);
 });
+
+test('the seed schedule actions alternate, starting with PROCESSED, so every entry can be recorded', () => {
+  const { buildSamples } = require('../seed/pendingWorkSamples');
+  let total = 0;
+  for (const { student, actions } of buildSamples()) {
+    const scheduleActions = actions.filter((action) => action === 'PROCESSED' || action === 'REOPENED');
+    scheduleActions.forEach((action, i) => assert.equal(action, i % 2 === 0 ? 'PROCESSED' : 'REOPENED', student.studentId));
+    if (scheduleActions.length > 0) assert.equal(student.studentType, 'Advising');
+    total += scheduleActions.length;
+  }
+  assert.ok(total >= 8);
+});
