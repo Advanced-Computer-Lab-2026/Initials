@@ -8,11 +8,15 @@ import { detailsUrl } from '../student-workflow/studentFormat.js'
 import { EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../../components/ui'
 
 const PAGE_SIZE = 25
+const SEARCH_MAX_LENGTH = 100 // the server refuses longer search text
+const SEARCH_DELAY_MS = 300
 const ACTIONS = [{ value: 'processed', text: 'Processed' }, { value: 'reopened', text: 'Reopened' }]
 
 // Every time an advising student's schedule was processed or reopened, newest first (req 123),
-// filtered by action type and date range (req 124). Coordinators and administrators both see it; it is read-only.
-// The filters and the page number live in the address (?action=&from=&to=&page=), so a refresh or a shared link keeps them.
+// filtered by action type and date range (req 124) and searched by student ID or staff name or email (req 125).
+// Coordinators and administrators both see it; it is read-only.
+// The search, the filters and the page number live in the address (?q=&action=&from=&to=&page=), so a refresh
+// or a shared link keeps them. The search and the filters must all match.
 function ScheduleHistoryPage() {
   const [result, setResult] = useState({ key: null })
   const [reload, setReload] = useState(0)
@@ -22,6 +26,8 @@ function ScheduleHistoryPage() {
   const base = location.pathname.startsWith('/admin') ? '/admin' : ''
 
   // Anything in the address that is not a valid filter value is ignored, so a mistyped link still opens the page.
+  const search = params.get('q') ?? ''
+  const searchText = search.trim().slice(0, SEARCH_MAX_LENGTH)
   const requestedAction = (params.get('action') ?? '').toLowerCase()
   const action = ACTIONS.some((option) => option.value === requestedAction) ? requestedAction : ''
   const from = isCompleteDate(params.get('from')) ? params.get('from') : ''
@@ -32,19 +38,19 @@ function ScheduleHistoryPage() {
 
   // The results on screen belong to one exact set of filters and one page. While they differ from what the
   // address asks for, the page is loading, so old results are never shown next to new filters.
-  const key = [action, from, to, page, reload].join('|')
+  const key = [searchText, action, from, to, page, reload].join('|')
   const loading = !rangeError && result.key !== key
 
   useEffect(() => {
     if (rangeError) return undefined
     let cancelled = false
-    fetchScheduleHistory({ page, pageSize: PAGE_SIZE, action, from, to })
+    fetchScheduleHistory({ page, pageSize: PAGE_SIZE, action, from, to, q: searchText })
       .then((data) => { if (!cancelled) setResult({ key, data }) })
       .catch((err) => { if (!cancelled) setResult({ key, error: err.message }) })
     return () => { cancelled = true }
-  }, [key, rangeError, page, action, from, to])
+  }, [key, rangeError, page, action, from, to, searchText])
 
-  // Changing a filter always goes back to page 1.
+  // Changing the search or a filter always goes back to page 1.
   function changeFilter(name, value) {
     setParams((previous) => {
       const next = new URLSearchParams(previous)
@@ -67,7 +73,7 @@ function ScheduleHistoryPage() {
     { key: 'from', label: 'From date', type: 'date', value: from, max: to || undefined },
     { key: 'to', label: 'To date', type: 'date', value: to, min: from || undefined },
   ]
-  const filtered = Boolean(action || from || to)
+  const filtered = Boolean(searchText || action || from || to)
   const { data, error } = result
   // The details page offers a link back to this page, with the same filters and page number.
   const openStudent = (id) => navigate(detailsUrl(id, base), { state: { returnTo: location.pathname + location.search } })
@@ -84,7 +90,7 @@ function ScheduleHistoryPage() {
   } else if (data.total === 0) {
     content = filtered ? (
       <EmptyState title="No entries match these filters" action={<button type="button" className="btn btn-secondary btn-sm" onClick={reset}>Reset the filters</button>}>
-        Try a different action type or date range.
+        Try a different search, action type or date range.
       </EmptyState>
     ) : (
       <EmptyState title="No history yet">Entries appear here when an advising student's schedule is processed or reopened.</EmptyState>
@@ -112,8 +118,20 @@ function ScheduleHistoryPage() {
     <div className="page">
       <PageHeader title="Schedule history" description="Every time an advising student's schedule was processed or reopened, newest first. Select a row to open the student." />
 
-      {/* Req 125 adds its search box here: pass `search`, `onSearch` and `placeholder` to FilterBar, and send the text as one more filter. */}
-      <FilterBar fields={fields} emptyValue="" onChange={changeFilter} onClear={reset} clearLabel="Reset" />
+      <FilterBar
+        search={search}
+        onSearch={(value) => changeFilter('q', value)}
+        placeholder="Search by student ID, staff name or email"
+        searchLabel="Search the schedule history"
+        searchDelay={SEARCH_DELAY_MS}
+        searchChip
+        searchMaxLength={SEARCH_MAX_LENGTH}
+        fields={fields}
+        emptyValue=""
+        onChange={changeFilter}
+        onClear={reset}
+        clearLabel="Reset"
+      />
 
       {content}
     </div>

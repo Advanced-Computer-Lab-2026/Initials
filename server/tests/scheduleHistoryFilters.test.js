@@ -177,7 +177,7 @@ test('the filter is applied after the advising-student check and before the coun
   assert.equal(rows.find((stage) => '$skip' in stage).$skip, 3);
   assert.equal(rows.find((stage) => '$limit' in stage).$limit, 3);
   assert.deepEqual(total, [{ $count: 'count' }]);
-  assert.deepEqual(result, { entries: [], page: 2, pageSize: 3, total: 7, totalPages: 3, filters: { action: 'REOPENED', from: '2026-01-10', to: '2026-01-11' } });
+  assert.deepEqual(result, { entries: [], page: 2, pageSize: 3, total: 7, totalPages: 3, filters: { action: 'REOPENED', from: '2026-01-10', to: '2026-01-11', search: null } });
 });
 
 test('a filter that matches nothing returns an empty page, not an error', async (t) => {
@@ -219,7 +219,7 @@ test('the endpoint filters, pages with the filters on, and refuses bad input wit
     const response = await get('?action=Reopened&from=2026-01-10&to=2026-01-11&page=2&pageSize=10');
     assert.equal(response.status, 200);
     const data = await response.json();
-    assert.deepEqual(data.filters, { action: 'REOPENED', from: '2026-01-10', to: '2026-01-11' });
+    assert.deepEqual(data.filters, { action: 'REOPENED', from: '2026-01-10', to: '2026-01-11', search: null });
     assert.deepEqual([data.page, data.pageSize, data.total, data.totalPages], [2, 10, 40, 4]);
     const sent = pipelines.at(-1);
     assert.equal(sent.find((stage) => stage.$match?.$and).$match.$and.length, 3);
@@ -235,7 +235,7 @@ test('the endpoint filters, pages with the filters on, and refuses bad input wit
       pipelines = [];
       const response = await get(query);
       assert.equal(response.status, 200, query);
-      assert.deepEqual((await response.json()).filters, { action: null, from: null, to: null });
+      assert.deepEqual((await response.json()).filters, { action: null, from: null, to: null, search: null });
       assert.equal(pipelines[0].some((stage) => stage.$match?.$and), false);
     }
   });

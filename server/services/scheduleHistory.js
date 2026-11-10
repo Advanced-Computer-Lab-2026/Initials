@@ -13,6 +13,7 @@ const { getWorkflowState } = require('./workflowStatus');
 const SCHEDULE_ACTIONS = ['PROCESSED', 'REOPENED'];
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
+const SEARCH_MAX_LENGTH = 100;
 
 class ScheduleHistoryError extends Error {
   constructor(code, message) {
@@ -119,7 +120,7 @@ function readPaging(query = {}) {
   };
 }
 
-// ---------- Filters (req 124) ----------
+// ---------- Search and filters (reqs 124 and 125) ----------
 
 // The history's days are Cairo days, so "5 November" means 5 November in Africa/Cairo, whatever the server's own clock says.
 const HISTORY_TIME_ZONE = 'Africa/Cairo';
@@ -162,18 +163,23 @@ function readDay(text, name) {
   return { year, month, day };
 }
 
-// Reads ?action, ?from and ?to. Leaving one out, or leaving it empty, means no filter on it.
+// Reads ?action, ?from, ?to and ?q. Leaving one out, or leaving it empty, means no filter on it.
 //   action  Processed or Reopened (any letter case); "all" also means no filter.
 //   from    first day to include, as 2026-11-05.
 //   to      last day to include. Both end days count in full, in Cairo time, so from=to is one whole day.
+//   q       search text (req 125): part of a student ID, or of the staff member's name or GUC email.
 // Throws a ScheduleHistoryError with code INVALID_FILTER and a message fit to show the user for an unknown
-// action type, a date that is not real, or a from date after the to date.
-// Returns { action, from, until, fromText, toText }: 'until' is the first moment AFTER the last day, so the
+// action type, a date that is not real, a from date after the to date, or search text that is too long.
+// Returns { action, from, until, fromText, toText, search }: 'until' is the first moment AFTER the last day, so the
 // last day is included right up to its final millisecond.
 function readFilters(query = {}) {
   const actionText = readOne(query.action, 'action type');
   const fromText = readOne(query.from, 'from date');
   const toText = readOne(query.to, 'to date');
+  const search = readOne(query.q, 'search text');
+  if (search.length > SEARCH_MAX_LENGTH) {
+    throw filterError(`The search text is too long. Use at most ${SEARCH_MAX_LENGTH} characters.`);
+  }
 
   let action;
   if (actionText && actionText.toLowerCase() !== 'all') {
@@ -195,18 +201,28 @@ function readFilters(query = {}) {
     until: to ? startOfCairoDay(to.year, to.month, to.day + 1) : undefined,
     fromText: fromText || undefined,
     toText: toText || undefined,
+    search: search || undefined,
   };
 }
 
-// The $match stage that applies the filters. Every filter is one entry in 'conditions', and all of them must hold.
-// Req 125 (search) adds its own condition to this list, so search and these filters combine without changes
-// anywhere else.
-function filterStages({ action, from, until } = {}) {
+// Makes text safe to use inside a regular expression: every special character is matched as itself.
+function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// The $match stage that applies the search and the filters. Each one is an entry in 'conditions', and all of them
+// must hold, so a search narrows an action type or a date range, and the other way round.
+function filterStages({ action, from, until, search } = {}) {
   const conditions = [];
   if (action) conditions.push({ action });
   if (from) conditions.push({ completedAt: { $gte: from } });
   if (until) conditions.push({ completedAt: { $lt: until } });
-  // <- req 125: push the search condition here, for example { $or: [ ...student ID, staff name, staff email ] }.
+  if (search) {
+    // Req 125: part of the student ID, or of the staff member's name or GUC email. Upper or lower case, and the
+    // text is matched literally (escaped), never as a pattern, so characters like ( . * + mean themselves.
+    const contains = { $regex: escapeRegex(search), $options: 'i' };
+    conditions.push({ $or: [{ 'studentDoc.studentId': contains }, { 'performedBy.name': contains }, { 'performedBy.email': contains }] });
+  }
   return conditions.length > 0 ? [{ $match: { $and: conditions } }] : [];
 }
 
@@ -232,7 +248,7 @@ function toHistoryEntry(row) {
 
 // The steps of the history query that decide WHICH entries are listed, before they are sorted and paged.
 // By this point each entry has its student attached as `studentDoc` and its staff details as `performedBy`.
-// The filters (req 124) are applied at the marked place; req 125 adds its search to filterStages.
+// The filters (req 124) and the search (req 125) are applied at the marked place, in filterStages.
 function selectionStages({ studentId, filters } = {}) {
   return [
     { $match: { action: { $in: SCHEDULE_ACTIONS }, ...(studentId ? { student: new mongoose.Types.ObjectId(String(studentId)) } : {}) } },
@@ -240,7 +256,7 @@ function selectionStages({ studentId, filters } = {}) {
     { $unwind: '$studentDoc' },
     // Advising students only.
     { $match: { 'studentDoc.studentType': 'Advising' } },
-    // The filters (req 124), and req 125's search, narrow the entries here, before they are counted and paged.
+    // The search (req 125) and the filters (req 124) narrow the entries here, before they are counted and paged.
     ...filterStages(filters),
   ];
 }
@@ -271,7 +287,7 @@ async function listScheduleHistory({ studentId, page = 1, pageSize = DEFAULT_PAG
     pageSize,
     total,
     totalPages: Math.max(1, Math.ceil(total / pageSize)),
-    filters: { action: filters.action ?? null, from: filters.fromText ?? null, to: filters.toText ?? null },
+    filters: { action: filters.action ?? null, from: filters.fromText ?? null, to: filters.toText ?? null, search: filters.search ?? null },
   };
 }
 

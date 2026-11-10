@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 // What a plain text box reports: every keystroke counts, and an emptied box means "no value".
 const readText = (input) => ({ kind: 'apply', value: input.value })
@@ -11,12 +11,21 @@ const readText = (input) => ({ kind: 'apply', value: input.value })
 //
 // `read` turns the box into a decision (see readDateBox in dateInput.js): apply a value, clear it, or wait.
 // Only 'apply' and 'clear' call `onCommit`, so the address never sees a half-finished entry.
-// When the value is changed from outside (Reset, a removed chip, the back button), the box follows it.
-// The address repeating back what the box just sent is recognised and ignored, so it never overwrites typing.
-export default function DraftInput({ value, onCommit, read = readText, ...inputProps }) {
+// `delay` (milliseconds, off by default) waits for a pause in typing before an 'apply' goes through, so a search
+// does not fire on every keystroke. Pressing Enter sends it at once, and emptying the box clears it at once.
+// When the value is changed from outside (Reset, a removed chip, the back button), the box follows it, and a
+// pending delayed apply is dropped. The address repeating back what the box just sent is recognised and ignored,
+// so it never overwrites typing.
+export default function DraftInput({ value, onCommit, read = readText, delay = 0, onKeyDown, ...inputProps }) {
   const [draft, setDraft] = useState(value)
   const [lastValue, setLastValue] = useState(value)
   const [committed, setCommitted] = useState(value)
+  const timer = useRef(null)
+  const latest = useRef({ draft, committed, onCommit })
+
+  // The newest values, for a delayed apply, which runs long after the render that scheduled it.
+  useEffect(() => { latest.current = { draft, committed, onCommit } })
+  useEffect(() => () => clearTimeout(timer.current), [])
 
   if (value !== lastValue) {
     setLastValue(value)
@@ -26,15 +35,38 @@ export default function DraftInput({ value, onCommit, read = readText, ...inputP
     }
   }
 
+  function commit(next) {
+    if (next === latest.current.committed) return
+    latest.current.committed = next
+    setCommitted(next)
+    latest.current.onCommit(next)
+  }
+
   function handleChange(event) {
-    setDraft(event.target.value)
+    const typed = event.target.value
+    setDraft(typed)
+    latest.current.draft = typed
+    clearTimeout(timer.current)
+
     const decision = read(event.target)
     if (decision.kind === 'wait') return
     const next = decision.kind === 'clear' ? '' : decision.value
-    if (next === committed) return
-    setCommitted(next)
-    onCommit(next)
+    if (delay > 0 && next !== '') {
+      // Dropped if the box was changed from outside, or typed in again, before the pause ends.
+      timer.current = setTimeout(() => { if (latest.current.draft === typed) commit(next) }, delay)
+    } else {
+      commit(next)
+    }
   }
 
-  return <input {...inputProps} value={draft} onChange={handleChange} />
+  function handleKeyDown(event) {
+    onKeyDown?.(event)
+    if (delay > 0 && event.key === 'Enter') {
+      clearTimeout(timer.current)
+      const decision = read(event.target)
+      if (decision.kind === 'apply') commit(decision.value)
+    }
+  }
+
+  return <input {...inputProps} value={draft} onChange={handleChange} onKeyDown={handleKeyDown} />
 }

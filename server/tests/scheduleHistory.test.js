@@ -191,7 +191,7 @@ test('the list asks for processing and reopening of advising students only, newe
   const { rows } = pipeline.find((stage) => stage.$facet).$facet;
   assert.equal(rows.find((stage) => '$skip' in stage).$skip, 40);
   assert.equal(rows.find((stage) => stage.$limit).$limit, 20);
-  assert.deepEqual(result, { entries: [], page: 3, pageSize: 20, total: 53, totalPages: 3, filters: { action: null, from: null, to: null } });
+  assert.deepEqual(result, { entries: [], page: 3, pageSize: 20, total: 53, totalPages: 3, filters: { action: null, from: null, to: null, search: null } });
 });
 
 test('listing one student limits the entries to that student', async (t) => {
@@ -204,7 +204,7 @@ test('listing one student limits the entries to that student', async (t) => {
 
 test('an empty history comes back as an empty page, not an error', async (t) => {
   stub(t, WorkflowAction, 'aggregate', async () => []);
-  assert.deepEqual(await listScheduleHistory(), { entries: [], page: 1, pageSize: 25, total: 0, totalPages: 1, filters: { action: null, from: null, to: null } });
+  assert.deepEqual(await listScheduleHistory(), { entries: [], page: 1, pageSize: 25, total: 0, totalPages: 1, filters: { action: null, from: null, to: null, search: null } });
 });
 
 // ---------- The endpoints ----------
