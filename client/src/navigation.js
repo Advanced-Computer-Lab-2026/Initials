@@ -22,6 +22,12 @@ export function navigationFor(user) {
         { name: 'Students', path: '/admin/students', icon: 'users', description: 'Find a student and follow their scheduling progress.' },
       ],
     })
+    groups.push({
+      label: 'Oversight',
+      items: [
+        { name: 'Schedule history', path: '/admin/schedule-history', icon: 'records', description: 'See who processed or reopened each advising schedule, and when.' },
+      ],
+    })
   }
 
   if (user.role === 'coordinator') {
@@ -36,6 +42,7 @@ export function navigationFor(user) {
       label: 'Oversight',
       items: [
         { name: 'Pending work', path: '/pending-work', icon: 'layers', description: 'See what is holding each student up and which requests need a decision.' },
+        { name: 'Schedule history', path: '/schedule-history', icon: 'records', description: 'See who processed or reopened each advising schedule, and when.' },
       ],
     })
     groups.push({

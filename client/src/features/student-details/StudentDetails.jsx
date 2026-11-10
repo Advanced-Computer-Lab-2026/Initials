@@ -7,6 +7,7 @@ import DataTable from '../../components/DataTable'
 import { Badge, EmptyState, ErrorNotice, Loading, PageHeader } from '../../components/ui'
 import StudentScheduleCard from './StudentScheduleCard.jsx'
 import AdvisingStudentRecords from './AdvisingStudentRecords.jsx'
+import ScheduleHistoryTable from '../schedule-history/ScheduleHistoryTable.jsx'
 
 function StudentDetails() {
   const { id: studentId } = useParams()
@@ -15,9 +16,11 @@ function StudentDetails() {
   const base = location.pathname.startsWith('/admin') ? '/admin' : ''
   // Go back to the list or search the user came from, with its filters intact.
   const returnTo = location.state?.returnTo
-  const cameFromPendingWork = returnTo?.split('?')[0] === '/pending-work'
+  // Pages other than the student list that can open a student, and the label for going back to each.
+  const OTHER_RETURN_LABELS = { '/pending-work': 'Back to pending work', [base + '/schedule-history']: 'Back to schedule history' }
+  const returnLabel = OTHER_RETURN_LABELS[returnTo?.split('?')[0]]
   const cameFromList = returnTo && [base + '/students', base + '/student-search'].includes(returnTo.split('?')[0])
-  const backUrl = cameFromList || cameFromPendingWork ? returnTo : base + '/students'
+  const backUrl = cameFromList || returnLabel ? returnTo : base + '/students'
   const [student, setStudent] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -59,7 +62,7 @@ function StudentDetails() {
     <div className="page">
       <PageHeader
         backTo={backUrl}
-        backLabel={cameFromPendingWork ? 'Back to pending work' : 'Back to students'}
+        backLabel={returnLabel ?? 'Back to students'}
         title={student ? student.fullName : 'Student'}
         description={student && `${student.studentId} · ${student.studentType} student`}
         actions={student && <Badge plain>{student.workflowStatus ?? 'No schedule yet'}</Badge>}
@@ -114,6 +117,17 @@ function StudentDetails() {
               </DataTable>
             )}
           </section>
+
+          {student.studentType === 'Advising' && (
+            <section className="panel">
+              <div className="panel-header"><div><h2>Schedule history</h2><p>Each time this student’s schedule was processed or reopened, newest first.</p></div></div>
+              {student.scheduleHistory.length === 0 ? (
+                <EmptyState boxed={false} title="No history yet">Entries appear here when this schedule is processed or reopened.</EmptyState>
+              ) : (
+                <ScheduleHistoryTable entries={student.scheduleHistory} />
+              )}
+            </section>
+          )}
         </div>
       )}
     </div>

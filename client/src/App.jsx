@@ -21,6 +21,7 @@ import ManageOfferingsPage from './pages/admin/ManageOfferingsPage'
 import ManageUsersPage from './pages/admin/ManageUsersPage'
 import StudentWorkflowList from './features/student-workflow/StudentWorkflowList'
 import PendingWorkDashboard from './features/student-workflow/PendingWorkDashboard'
+import ScheduleHistoryPage from './features/schedule-history/ScheduleHistoryPage'
 import StudentSearch from './features/student-search/StudentSearch'
 import StudentDetails from './features/student-details/StudentDetails'
 import { useAuth } from './context/AuthContext'
@@ -81,6 +82,7 @@ function App() {
         <Route element={<AppShell />}>
           <Route path="/advisors" element={<AdvisorsPage />} />
           <Route path="/pending-work" element={<PendingWorkDashboard />} />
+          <Route path="/schedule-history" element={<ScheduleHistoryPage />} />
           {coordinatorScheduleRoutes}
         </Route>
       </Route>
@@ -120,6 +122,7 @@ function App() {
           <Route path="students" element={<StudentWorkflowList />} />
           <Route path="student-search" element={<StudentSearch />} />
           <Route path="students/:id" element={<StudentDetails />} />
+          <Route path="schedule-history" element={<ScheduleHistoryPage />} />
           <Route path="profile" element={<Profile />} />
           <Route path="notifications" element={<Notifications />} />
         </Route>
