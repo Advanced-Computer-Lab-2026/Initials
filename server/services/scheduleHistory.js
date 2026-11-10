@@ -119,6 +119,97 @@ function readPaging(query = {}) {
   };
 }
 
+// ---------- Filters (req 124) ----------
+
+// The history's days are Cairo days, so "5 November" means 5 November in Africa/Cairo, whatever the server's own clock says.
+const HISTORY_TIME_ZONE = 'Africa/Cairo';
+const zoneParts = new Intl.DateTimeFormat('en-US', {
+  timeZone: HISTORY_TIME_ZONE, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+});
+
+// How far Cairo's clock is ahead of UTC at a given moment, in milliseconds (Egypt uses summer time).
+function cairoOffsetMs(instantMs) {
+  const parts = Object.fromEntries(zoneParts.formatToParts(new Date(instantMs)).map(({ type, value }) => [type, Number(value)]));
+  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second) - Math.floor(instantMs / 1000) * 1000;
+}
+
+// The first moment of a calendar day in Cairo. A day number past the end of the month rolls into the next month.
+// The second look at the offset keeps days on which the clocks change correct.
+function startOfCairoDay(year, month, day) {
+  const guess = Date.UTC(year, month - 1, day);
+  const firstTry = guess - cairoOffsetMs(guess);
+  return new Date(guess - cairoOffsetMs(firstTry));
+}
+
+function filterError(message) {
+  return new ScheduleHistoryError('INVALID_FILTER', message);
+}
+
+function readOne(value, name) {
+  if (value === undefined) return '';
+  if (typeof value !== 'string') throw filterError(`Give only one ${name}.`);
+  return value.trim();
+}
+
+// Reads a date like 2026-11-05 and checks it is a real calendar day.
+function readDay(text, name) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  const [year, month, day] = match ? match.slice(1).map(Number) : [];
+  const real = match && new Date(Date.UTC(year, month - 1, day));
+  if (!match || real.getUTCFullYear() !== year || real.getUTCMonth() !== month - 1 || real.getUTCDate() !== day) {
+    throw filterError(`The ${name} date must be a real date written like 2026-11-05.`);
+  }
+  return { year, month, day };
+}
+
+// Reads ?action, ?from and ?to. Leaving one out, or leaving it empty, means no filter on it.
+//   action  Processed or Reopened (any letter case); "all" also means no filter.
+//   from    first day to include, as 2026-11-05.
+//   to      last day to include. Both end days count in full, in Cairo time, so from=to is one whole day.
+// Throws a ScheduleHistoryError with code INVALID_FILTER and a message fit to show the user for an unknown
+// action type, a date that is not real, or a from date after the to date.
+// Returns { action, from, until, fromText, toText }: 'until' is the first moment AFTER the last day, so the
+// last day is included right up to its final millisecond.
+function readFilters(query = {}) {
+  const actionText = readOne(query.action, 'action type');
+  const fromText = readOne(query.from, 'from date');
+  const toText = readOne(query.to, 'to date');
+
+  let action;
+  if (actionText && actionText.toLowerCase() !== 'all') {
+    action = actionText.toUpperCase();
+    if (!SCHEDULE_ACTIONS.includes(action)) {
+      throw filterError(`Unknown action type "${actionText.slice(0, 40)}". Choose Processed or Reopened.`);
+    }
+  }
+
+  const from = fromText ? readDay(fromText, 'from') : null;
+  const to = toText ? readDay(toText, 'to') : null;
+  if (from && to && Date.UTC(from.year, from.month - 1, from.day) > Date.UTC(to.year, to.month - 1, to.day)) {
+    throw filterError('The from date must be on or before the to date.');
+  }
+
+  return {
+    action,
+    from: from ? startOfCairoDay(from.year, from.month, from.day) : undefined,
+    until: to ? startOfCairoDay(to.year, to.month, to.day + 1) : undefined,
+    fromText: fromText || undefined,
+    toText: toText || undefined,
+  };
+}
+
+// The $match stage that applies the filters. Every filter is one entry in 'conditions', and all of them must hold.
+// Req 125 (search) adds its own condition to this list, so search and these filters combine without changes
+// anywhere else.
+function filterStages({ action, from, until } = {}) {
+  const conditions = [];
+  if (action) conditions.push({ action });
+  if (from) conditions.push({ completedAt: { $gte: from } });
+  if (until) conditions.push({ completedAt: { $lt: until } });
+  // <- req 125: push the search condition here, for example { $or: [ ...student ID, staff name, staff email ] }.
+  return conditions.length > 0 ? [{ $match: { $and: conditions } }] : [];
+}
+
 // One history entry as the API returns it.
 function toHistoryEntry(row) {
   return {
@@ -141,23 +232,25 @@ function toHistoryEntry(row) {
 
 // The steps of the history query that decide WHICH entries are listed, before they are sorted and paged.
 // By this point each entry has its student attached as `studentDoc` and its staff details as `performedBy`.
-// Search and filters (reqs 124 and 125) add their $match stages at the marked place.
-function selectionStages({ studentId } = {}) {
+// The filters (req 124) are applied at the marked place; req 125 adds its search to filterStages.
+function selectionStages({ studentId, filters } = {}) {
   return [
     { $match: { action: { $in: SCHEDULE_ACTIONS }, ...(studentId ? { student: new mongoose.Types.ObjectId(String(studentId)) } : {}) } },
     { $lookup: { from: User.collection.name, localField: 'student', foreignField: '_id', as: 'studentDoc' } },
     { $unwind: '$studentDoc' },
     // Advising students only.
     { $match: { 'studentDoc.studentType': 'Advising' } },
-    // <- reqs 124 and 125: add their search and filter $match stages here.
+    // The filters (req 124), and req 125's search, narrow the entries here, before they are counted and paged.
+    ...filterStages(filters),
   ];
 }
 
-// The history, newest first, one page at a time. Pass studentId to list one student's entries only.
-// Resolves to { entries, page, pageSize, total, totalPages }.
-async function listScheduleHistory({ studentId, page = 1, pageSize = DEFAULT_PAGE_SIZE } = {}) {
+// The history, newest first, one page at a time. Pass studentId to list one student's entries only, and
+// filters (from readFilters) to narrow it: the total and the pages then count only the matching entries.
+// Resolves to { entries, page, pageSize, total, totalPages, filters }.
+async function listScheduleHistory({ studentId, page = 1, pageSize = DEFAULT_PAGE_SIZE, filters = {} } = {}) {
   const [result] = await WorkflowAction.aggregate([
-    ...selectionStages({ studentId }),
+    ...selectionStages({ studentId, filters }),
     { $sort: { completedAt: -1, _id: -1 } },
     {
       $facet: {
@@ -178,6 +271,7 @@ async function listScheduleHistory({ studentId, page = 1, pageSize = DEFAULT_PAG
     pageSize,
     total,
     totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    filters: { action: filters.action ?? null, from: filters.fromText ?? null, to: filters.toText ?? null },
   };
 }
 
@@ -188,5 +282,8 @@ module.exports = {
   recordScheduleAction,
   listScheduleHistory,
   readPaging,
+  readFilters,
+  filterStages,
+  startOfCairoDay,
   toHistoryEntry,
 };
