@@ -26,6 +26,15 @@ router.get('/', protect, authorizeRoles('coordinator', 'administrator'), async (
   }
 });
 
+router.get('/charge/:chargeId', protect, authorizeRoles('coordinator', 'administrator'), async (req, res) => {
+  try {
+    const record = await payments.financialRecord(req.params.chargeId);
+    res.set('Cache-Control', 'no-store').json(record);
+  } catch (error) {
+    res.status(error.status || 500).json({ message: error.status ? error.message : 'Financial record details could not be loaded.' });
+  }
+});
+
 router.get('/student/:studentId', protect, authorizeRoles('coordinator', 'administrator'), async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.studentId)) return res.status(404).json({ message: 'Student not found.' });
   try {

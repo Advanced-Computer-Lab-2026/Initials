@@ -84,6 +84,12 @@ async function financialRecords(filters = {}) {
       .some(value => String(value).toLowerCase().includes(search));
   });
 }
+async function financialRecord(id) {
+  if (!mongoose.isObjectIdOrHexString(id)) fail(404, 'Financial record not found.');
+  const [record] = await records({ _id: id }, true);
+  if (!record) fail(404, 'Financial record not found.');
+  return record;
+}
 async function settle(student, id, method, verified) {
   return transaction(async session => {
     const charge = await owned(student, id, session);
@@ -179,4 +185,4 @@ async function receipt(student, id) {
 async function activeEntitlements(student, term) {
   return Approval.find({ student, term, status: 'approved', activatedAt: { $ne: null } }).select('hours courses activatedAt').lean();
 }
-module.exports = { list, history, financialRecords, owned, settle, start, sync, receipt, verifyCheckout, activeEntitlements };
+module.exports = { list, history, financialRecords, financialRecord, owned, settle, start, sync, receipt, verifyCheckout, activeEntitlements };

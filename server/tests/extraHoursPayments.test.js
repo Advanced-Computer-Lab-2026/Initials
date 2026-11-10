@@ -140,6 +140,10 @@ test('financial records are available only to staff for the selected student', a
   });
   let receivedFilters = null;
   t.mock.method(service, 'financialRecords', async filters => { receivedFilters = filters; return [{ charge: { _id: 'all-charge' }, status: 'paid' }]; });
+  t.mock.method(service, 'financialRecord', async id => {
+    assert.equal(id, '670000000000000000000005');
+    return { charge: { _id: id }, status: 'paid' };
+  });
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   t.after(() => { server.closeAllConnections(); server.close(); if (oldSecret === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = oldSecret; });
@@ -154,6 +158,9 @@ test('financial records are available only to staff for the selected student', a
   assert.deepEqual(await allRecords.json(), [{ charge: { _id: 'all-charge' }, status: 'paid' }]);
   assert.deepEqual(receivedFilters, { q: '61-1006', date: '2026-11-07', option: 'wallet', status: 'paid' });
   assert.equal((await fetch(`${allUrl}?status=not-a-status`, { headers })).status, 400);
+  const details = await fetch(`${allUrl}/charge/670000000000000000000005`, { headers });
+  assert.equal(details.status, 200);
+  assert.deepEqual(await details.json(), { charge: { _id: '670000000000000000000005' }, status: 'paid' });
   role = 'student';
   assert.equal((await fetch(url, { headers })).status, 403);
   role = 'administrator';
