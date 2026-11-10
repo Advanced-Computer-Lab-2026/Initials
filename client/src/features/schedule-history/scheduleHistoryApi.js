@@ -1,8 +1,13 @@
 import { API_BASE_URL, authHeader } from '../../api/axios.js'
 
 // One page of the schedule history of every advising student, newest first (req 123).
-export async function fetchScheduleHistory({ page = 1, pageSize = 25 } = {}) {
+// `action` ('processed' or 'reopened'), `from` and `to` (as 2026-11-05) narrow it (req 124); leave them out for no filter.
+// Both end days count in full, in Cairo time. A refused filter rejects with the server's message.
+export async function fetchScheduleHistory({ page = 1, pageSize = 25, action, from, to } = {}) {
   const params = new URLSearchParams({ page, pageSize })
+  if (action) params.set('action', action)
+  if (from) params.set('from', from)
+  if (to) params.set('to', to)
   const res = await fetch(`${API_BASE_URL}/students/schedule-history?${params}`, { headers: authHeader() })
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
