@@ -6,6 +6,7 @@ import Home from './pages/Home'
 import Profile from './pages/Profile'
 import Notifications from './pages/Notifications'
 import AdvisingStudents from './pages/AdvisingStudents'
+import StaffSlotChangeRequests from './pages/StaffSlotChangeRequests'
 import AdvisorsPage from './pages/AdvisorsPage'
 import MyAdvisor from './pages/MyAdvisor'
 import MyCourses from './pages/MyCourses'
@@ -43,6 +44,10 @@ function AdvisingStudentsPage() {
   const { user } = useAuth()
   return user.inAdvisingSystem ? <AdvisingStudents /> : <Navigate to="/dashboard" replace />
 }
+function AdvisorSlotChangeRequestsPage() {
+  const { user } = useAuth()
+  return user.inAdvisingSystem ? <StaffSlotChangeRequests /> : <Navigate to="/dashboard" replace />
+}
 // Only advising students have an advisor or a wallet; a normal student is sent back to the home page.
 function AdvisingStudentOnly({ children }) {
   const { user } = useAuth()
@@ -67,6 +72,7 @@ function App() {
       <Route element={<ProtectedRoute roles={['ta']} />}>
         <Route element={<AppShell />}>
           <Route path="/advisor/students" element={<AdvisingStudentsPage />} />
+          <Route path="/advisor/slot-change-requests" element={<AdvisorSlotChangeRequestsPage />} />
         </Route>
       </Route>
 
@@ -79,6 +85,7 @@ function App() {
       <Route element={<ProtectedRoute roles={['coordinator']} />}>
         <Route element={<AppShell />}>
           <Route path="/advisors" element={<AdvisorsPage />} />
+          <Route path="/coordinator/slot-change-requests" element={<StaffSlotChangeRequests />} />
           {coordinatorScheduleRoutes}
         </Route>
       </Route>

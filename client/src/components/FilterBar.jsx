@@ -3,7 +3,7 @@ import Icon from './Icon'
 
 // Search box, a "Filters" button that opens the filters in place, and a removable chip per active filter.
 // Each field is { key, label, all, value, options: [{ value, text }] }; `emptyValue` is what "no filter" looks like.
-export default function FilterBar({ search, onSearch, placeholder, fields, emptyValue = '', onChange, onClear }) {
+export default function FilterBar({ search, onSearch, placeholder, searchLabel = 'Search students', fields, emptyValue = '', onChange, onClear }) {
   const [open, setOpen] = useState(false)
   const panelId = useId()
   const active = fields.filter((field) => field.value !== emptyValue)
@@ -14,7 +14,7 @@ export default function FilterBar({ search, onSearch, placeholder, fields, empty
       <div className="toolbar">
         <label className="search-field">
           <Icon name="search" />
-          <input type="search" aria-label="Search students" placeholder={placeholder} value={search} onChange={(event) => onSearch(event.target.value)} />
+          <input type="search" aria-label={searchLabel} placeholder={placeholder} value={search} onChange={(event) => onSearch(event.target.value)} />
         </label>
         <button type="button" className="btn btn-secondary" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
           <Icon name="filter" />Filters{active.length > 0 && <span className="filter-count">{active.length}</span>}

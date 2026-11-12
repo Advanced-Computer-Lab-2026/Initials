@@ -30,6 +30,7 @@ export function navigationFor(user) {
       items: [
         { name: 'Groups and tutorials', path: '/coordinator/groups', icon: 'grid', description: 'Build the standard schedule groups for each term.' },
         { name: 'Assign students', path: '/coordinator/assign', icon: 'assign', description: 'Place normal students in a published tutorial.' },
+        { name: 'Slot-change requests', path: '/coordinator/slot-change-requests', icon: 'swap', description: 'Search and compare advising-student slot-change requests.' },
       ],
     })
     groups.push({
@@ -56,6 +57,7 @@ export function navigationFor(user) {
       label: 'Advising',
       items: [
         { name: 'Advising students', path: '/advisor/students', icon: 'users', description: 'Review each advising student’s profile, schedule and records.' },
+        { name: 'Slot-change requests', path: '/advisor/slot-change-requests', icon: 'swap', description: 'Review requests from your assigned advising students.' },
       ],
     })
   }
