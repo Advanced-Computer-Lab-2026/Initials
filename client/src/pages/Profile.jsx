@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import api from '../api/axios'
 import AdvisorHistoryTable from '../components/AdvisorHistoryTable'
 import { AccountStatus, ErrorNotice, Loading, PageHeader, ROLE_LABELS, initialsOf } from '../components/ui'
+import CalendarConnectCard from '../components/CalendarConnectCard'
 
 // Requirement 4: what a student sees about themselves. A row with no value is left out.
 const STUDENT_ROWS = [
@@ -66,7 +67,7 @@ export default function Profile() {
               </div>
             </section>
           )}
-
+          {profile.role === 'student' && <CalendarConnectCard />}
           {['ta', 'dr'].includes(profile.role) && (
             <section className="panel">
               <div className="panel-header">

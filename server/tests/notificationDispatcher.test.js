@@ -13,7 +13,10 @@ function makeFakes({ student, advisor, coordinators = [] }) {
     overrides: {
       Student: { findById: () => query(student) },
       User: {
-        findOne: () => query(advisor || null),
+        findOne: (filter) => {
+          sent.advisorFilter = filter;
+          return query(advisor || null);
+        },
         find: () => query(coordinators),
       },
       Notification: {
@@ -119,7 +122,40 @@ test('unknown event name throws', async () => {
 test('every event has a valid audience, title, message and link', () => {
   for (const [name, e] of Object.entries(EVENTS)) {
     assert.ok(['student', 'advisor', 'coordinator'].includes(e.audience), `${name} audience`);
-    assert.ok(e.title && e.link, `${name} title/link`);
+    assert.ok(e.title, `${name} title`);
+    // A link is optional, but when present it must stay inside the app.
+    if (e.link) assert.ok(e.link.startsWith('/') && !e.link.startsWith('//'), `${name} link`);
     assert.equal(typeof e.message({}), 'string', `${name} message`);
   }
+});
+
+test('advisor lookup uses a TA who is in the advising system (there is no advisor role)', async () => {
+  const { overrides, sent } = makeFakes({ student: advising, advisor: { _id: 'a1', email: 'a@guc.edu.eg' } });
+  await emitNotification('SLOT_CHANGE_SUBMITTED', { studentId: 's1' }, overrides);
+  assert.equal(sent.advisorFilter.role, 'ta');
+  assert.equal(sent.advisorFilter.inAdvisingSystem, true);
+  assert.equal(sent.advisorFilter.isActive, true);
+});
+
+test('advisor event opens the advisor student list', async () => {
+  const { overrides, sent } = makeFakes({ student: advising, advisor: { _id: 'a1' } });
+  await emitNotification('SLOT_CHANGE_SUBMITTED', { studentId: 's1' }, overrides);
+  assert.equal(sent.notified[0].content.link, '/advisor/students');
+});
+
+test('event without a page yet has no link, so a click only marks it read', async () => {
+  const { overrides, sent } = makeFakes({ student: advising });
+  await emitNotification('EXTRA_HOURS_DECIDED', { studentId: 's1' }, overrides);
+  assert.equal(sent.notified[0].content.link, undefined);
+});
+
+test('payload.link overrides the event link only when it stays inside the app', async () => {
+  const run = async (link) => {
+    const { overrides, sent } = makeFakes({ student: advising });
+    await emitNotification('EXTRA_HOURS_DECIDED', { studentId: 's1', link }, overrides);
+    return sent.notified[0].content.link;
+  };
+  assert.equal(await run('/students/123'), '/students/123');
+  assert.equal(await run('https://evil.example'), undefined);
+  assert.equal(await run('//evil.example'), undefined);
 });

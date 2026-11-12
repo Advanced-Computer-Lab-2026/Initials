@@ -31,7 +31,9 @@ async function resolveRecipients(event, payload, d) {
     } else if (audience === 'advisor') {
       const advisorId = payload.advisorId || student?.advisor;
       if (advisorId) {
-        const advisor = await d.User.findOne({ _id: advisorId, role: 'advisor', isActive: true })
+        // There is no 'advisor' role: an advisor is a teaching assistant ('ta')
+        // a coordinator added to the advising system (see utils/roles.js).
+        const advisor = await d.User.findOne({ _id: advisorId, role: 'ta', inAdvisingSystem: true, isActive: true })
           .select('fullName email')
           .lean();
         if (advisor) recipients.push(advisor);
@@ -46,6 +48,14 @@ async function resolveRecipients(event, payload, d) {
   const seen = new Set();
   const unique = recipients.filter((r) => !seen.has(String(r._id)) && seen.add(String(r._id)));
   return { recipients: unique, student, skipped: unique.length ? null : 'no recipients found' };
+}
+
+// A caller may pass payload.link to open one exact page. Only paths inside the app
+// are accepted ("/x", never "//host" or "https://..."), the same rule the client applies.
+function pickLink(event, payload) {
+  const custom = payload.link;
+  if (typeof custom === 'string' && custom.startsWith('/') && !custom.startsWith('//')) return custom;
+  return event.link;
 }
 
 // Creates the in-app notification (and email when the event asks for it).
@@ -63,7 +73,7 @@ async function emitNotification(eventType, payload = {}, overrides = {}) {
     type: eventType,
     title: event.title,
     message: event.message(context),
-    link: event.link,
+    link: pickLink(event, payload),
   };
 
   let created = recipients;

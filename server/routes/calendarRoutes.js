@@ -4,6 +4,7 @@ const {
   handleCallback,
   getStatus,
   createTestEvent,
+  syncSchedule,
   disconnect,
 } = require('../controllers/calendarController');
 const { protect, authorizeRoles } = require('../middleware/authMiddleware');
@@ -20,6 +21,7 @@ router.use(protect, authorizeRoles('student'));
 router.get('/auth-url', getAuthUrl);
 router.get('/status', getStatus);
 router.post('/test-event', createTestEvent);
+router.post('/sync', syncSchedule);
 router.delete('/', disconnect);
 
 module.exports = router;

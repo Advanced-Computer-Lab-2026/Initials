@@ -1,8 +1,9 @@
 const CalendarConnection = require('../models/CalendarConnection');
 const calendar = require('../services/googleCalendarService');
+const { syncStudentCalendar, SyncError } = require('../services/calendarSync');
 
 const clientUrl = () => process.env.CLIENT_URL || 'http://localhost:5173';
-const backToApp = (res, result) => res.redirect(`${clientUrl()}/dashboard?calendar=${result}`);
+const backToApp = (res, result) => res.redirect(`${clientUrl()}/profile?calendar=${result}`);
 
 // Returns the Google consent URL. The client sends the browser there.
 async function getAuthUrl(req, res) {
@@ -75,7 +76,7 @@ async function createTestEvent(req, res) {
       return res.status(201).json({ eventId: event.id, link: event.htmlLink });
     } catch (googleError) {
       // The user revoked access in their Google account: the stored token is dead.
-      if (googleError.message === 'invalid_grant' || googleError.code === 401) {
+      if (calendar.isAccessRevoked(googleError)) {
         await CalendarConnection.deleteOne({ _id: connection._id });
         return res.status(409).json({ message: 'Calendar access was revoked. Please connect again.' });
       }
@@ -87,12 +88,26 @@ async function createTestEvent(req, res) {
   }
 }
 
+// Req. 116: puts the student's processed weekly schedule into their calendar.
+async function syncSchedule(req, res) {
+  try {
+    return res.status(200).json(await syncStudentCalendar(req.user._id));
+  } catch (error) {
+    if (error instanceof SyncError) {
+      return res.status(error.status).json({ message: error.message });
+    }
+    console.error(`Calendar sync error: ${error.message}`);
+    return res.status(500).json({ message: 'Server error' });
+  }
+}
+
 async function disconnect(req, res) {
   try {
     const connection = await CalendarConnection.findOne({ user: req.user._id }).select('+refreshToken');
     if (!connection) {
       return res.status(404).json({ message: 'No calendar connected' });
     }
+        await calendar.deleteTaggedEvents(calendar.decryptToken(connection.refreshToken)).catch((e) => console.error(`Event cleanup failed: ${e.message}`));
     await calendar.revokeToken(calendar.decryptToken(connection.refreshToken));
     await CalendarConnection.deleteOne({ _id: connection._id });
     return res.status(200).json({ message: 'Calendar disconnected' });
@@ -102,4 +117,4 @@ async function disconnect(req, res) {
   }
 }
 
-module.exports = { getAuthUrl, handleCallback, getStatus, createTestEvent, disconnect };
+module.exports = { getAuthUrl, handleCallback, getStatus, createTestEvent, syncSchedule, disconnect };
