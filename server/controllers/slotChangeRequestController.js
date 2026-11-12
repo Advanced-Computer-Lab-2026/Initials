@@ -1,5 +1,15 @@
 const mongoose = require('mongoose');
 const SlotChangeRequest = require('../models/SlotChangeRequest');
+const StudentSchedule = require('../models/StudentSchedule');
+const Term = require('../models/Term');
+const { getLatestActions } = require('../services/studentWorkflow');
+const { getWorkflowState } = require('../services/workflowStatus');
+
+const COMPONENT_SLOTS = {
+  lecture: 'lectureSlots',
+  tutorial: 'tutorialSlots',
+  lab: 'labSlots',
+};
 
 function requireAdvisingStudent(req, res) {
   if (req.user?.role !== 'student' || req.user.studentType !== 'Advising') {
@@ -24,6 +34,75 @@ async function getMySlotChangeRequests(req, res) {
     return res.status(200).json({ requests });
   } catch (_error) {
     return res.status(500).json({ message: 'Could not load your slot-change requests' });
+  }
+}
+
+async function createMySlotChangeRequest(req, res) {
+  if (!requireAdvisingStudent(req, res)) return;
+
+  const { termId, courseOfferingId, componentType, currentSlotId } = req.body || {};
+  const preferenceNote = req.body?.preferenceNote;
+
+  if (![termId, courseOfferingId, currentSlotId].every(mongoose.isObjectIdOrHexString)) {
+    return res.status(400).json({ message: 'Select a valid term, course and current slot' });
+  }
+  if (!Object.hasOwn(COMPONENT_SLOTS, componentType)) {
+    return res.status(400).json({ message: 'Component type must be lecture, tutorial or lab' });
+  }
+  if (preferenceNote !== undefined && typeof preferenceNote !== 'string') {
+    return res.status(400).json({ message: 'Preference note must be text' });
+  }
+  if (typeof preferenceNote === 'string' && preferenceNote.trim().length > 500) {
+    return res.status(400).json({ message: 'Preference note must be 500 characters or fewer' });
+  }
+
+  try {
+    const term = await Term.findById(termId).select('advisingDeadline');
+    if (!term) return res.status(404).json({ message: 'Academic term not found' });
+    if (term.advisingDeadline <= new Date()) {
+      return res.status(409).json({ message: 'The advising deadline has passed; slot-change requests are closed' });
+    }
+
+    const latestAction = (await getLatestActions([req.user._id])).get(String(req.user._id));
+    const workflowStatus = getWorkflowState('Advising', latestAction?.action).status;
+    if (workflowStatus !== 'Ready for Student Review') {
+      return res.status(409).json({ message: 'A slot-change request is available only while your schedule is Ready for Student Review' });
+    }
+
+    const schedule = await StudentSchedule.findOne({ student: req.user._id, term: termId });
+    if (!schedule) {
+      return res.status(409).json({ message: 'There is no review-ready schedule for this term' });
+    }
+
+    const assignment = schedule.courses.find(
+      (course) => String(course.courseOffering) === String(courseOfferingId),
+    );
+    const assignedSlots = assignment?.[COMPONENT_SLOTS[componentType]] || [];
+    if (!assignedSlots.some((slotId) => String(slotId) === String(currentSlotId))) {
+      return res.status(409).json({ message: 'The selected slot is not assigned to your current schedule' });
+    }
+
+    const request = await SlotChangeRequest.create({
+      student: req.user._id,
+      term: termId,
+      courseOffering: courseOfferingId,
+      componentType,
+      currentSlot: currentSlotId,
+      preferenceNote: preferenceNote?.trim() || '',
+      status: 'Pending',
+    });
+    const populatedRequest = await SlotChangeRequest.findById(request._id)
+      .populate({ path: 'courseOffering', populate: { path: 'course', select: 'courseCode name' } })
+      .populate('term', 'name academicYear season')
+      .populate('currentSlot', 'type groupNumber day startTime endTime room')
+      .lean();
+
+    return res.status(201).json({
+      request: populatedRequest,
+      message: 'Slot-change request submitted for your advisor to review',
+    });
+  } catch (_error) {
+    return res.status(500).json({ message: 'Could not submit the slot-change request' });
   }
 }
 
@@ -60,4 +139,4 @@ async function withdrawMySlotChangeRequest(req, res) {
   }
 }
 
-module.exports = { getMySlotChangeRequests, withdrawMySlotChangeRequest };
+module.exports = { createMySlotChangeRequest, getMySlotChangeRequests, withdrawMySlotChangeRequest };

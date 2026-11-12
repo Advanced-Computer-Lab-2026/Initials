@@ -12,6 +12,11 @@ export async function getMySlotChangeRequests() {
   return response.data
 }
 
+export async function createSlotChangeRequest(data) {
+  const response = await client.post('/me', data)
+  return response.data
+}
+
 export async function withdrawSlotChangeRequest(requestId) {
   const response = await client.post(`/${encodeURIComponent(requestId)}/withdraw`)
   return response.data

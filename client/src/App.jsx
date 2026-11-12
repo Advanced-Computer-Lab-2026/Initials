@@ -11,7 +11,6 @@ import MyAdvisor from './pages/MyAdvisor'
 import MyCourses from './pages/MyCourses'
 import Wallet from './pages/Wallet'
 import SchedulingPreferences from './pages/SchedulingPreferences'
-import SlotChangeRequests from './pages/SlotChangeRequests'
 import ProtectedRoute from './components/ProtectedRoute'
 import AppShell from './components/AppShell'
 import RoleHomeRedirect from './components/RoleHomeRedirect'
@@ -93,7 +92,6 @@ function App() {
           <Route path="/transcript" element={<YearlyTranscriptPage backTo="/academic-records" />} />
           <Route path="/wallet" element={<AdvisingStudentOnly><Wallet /></AdvisingStudentOnly>} />
           <Route path="/scheduling-preferences" element={<SchedulingPreferences />} />
-          <Route path="/student/slot-change-requests" element={<AdvisingStudentOnly><SlotChangeRequests /></AdvisingStudentOnly>} />
           {studentScheduleRoutes}
         </Route>
       </Route>

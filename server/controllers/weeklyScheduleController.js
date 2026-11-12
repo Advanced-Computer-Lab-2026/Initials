@@ -140,7 +140,7 @@ try {
     // A normal student only ever has a processed standard schedule.
     ...(isAdvising ? {} : { status: "Processed" }),
     })
-    .populate("term", "academicYear season")
+    .populate("term", "academicYear season advisingDeadline")
     .populate({
         path: "courses.courseOffering",
         populate: [
@@ -206,6 +206,7 @@ try {
 
         sessions.push({
             id: slot._id.toString(),
+            courseOfferingId: offering._id.toString(),
             courseCode: course.courseCode,
             courseName: course.name,
             type: slot.type,
@@ -252,6 +253,7 @@ id: schedule.term._id,
 academicYear: schedule.term.academicYear,
 season: schedule.term.season,
 name: `${schedule.term.season} ${schedule.term.academicYear}`,
+advisingDeadline: schedule.term.advisingDeadline,
 },
         // Advising: the workflow stage. Normal: always "Processed".
         status: isAdvising ? stage : schedule.status,
