@@ -60,8 +60,8 @@ async function records(query, includeStudent = false) {
       charge,
       status,
       settlementOption: charge.method || (latestAttempt ? 'gateway' : 'not selected'),
-      reference: deferredCharge ? String(deferredCharge._id) : charge.reference || latestAttempt?.sessionId || null,
-      date: charge.settledAt || latestAttempt?.updatedAt || charge.createdAt,
+      reference: charge.reversal?.reference || (deferredCharge ? String(deferredCharge._id) : charge.reference || latestAttempt?.sessionId || null),
+      date: charge.reversal?.at || charge.settledAt || latestAttempt?.updatedAt || charge.createdAt,
       deferredCharge,
     };
   });
@@ -135,7 +135,11 @@ async function settle(student, id, method, verified) {
       );
     }
     for (const course of approval.courses) {
-      await Registration.updateOne({ student, course, term: approval.term }, { $setOnInsert: { status: 'current' } }, { upsert: true, session });
+      await Registration.updateOne(
+        { student, course, term: approval.term },
+        { $setOnInsert: { status: 'current', sourceExtraHoursApproval: approval._id } },
+        { upsert: true, session }
+      );
     }
     if (method === 'gateway') await Attempt.updateOne({ _id: verified.attempt }, { $set: { status: 'paid' } }, { session });
     return charge;
@@ -194,8 +198,96 @@ async function receipt(student, id) {
   const deferred = await Deferred.findOne({ charge: charge._id }).populate('installment').lean();
   return { title: charge.status === 'paid' ? 'Payment receipt' : 'Deferred-payment confirmation — NOT PAID', charge, deferred };
 }
+
+// Req 102: reverse a settled request atomically. This is intentionally separate from cancelling
+// a still-open gateway checkout, which never activates an entitlement in the first place.
+async function reverse(staff, id, reason) {
+  if (!mongoose.isObjectIdOrHexString(id)) fail(404, 'Financial record not found.');
+  const trimmedReason = typeof reason === 'string' ? reason.trim() : '';
+  if (trimmedReason.length < 3 || trimmedReason.length > 500) {
+    fail(400, 'Provide a cancellation reason between 3 and 500 characters.');
+  }
+
+  return transaction(async session => {
+    const charge = await Charge.findById(id).session(session);
+    if (!charge) fail(404, 'Financial record not found.');
+    if (['refunded', 'cancelled'].includes(charge.status) || charge.reversal?.at) {
+      fail(409, 'This charge has already been reversed.');
+    }
+    if (!['paid', 'deferred'].includes(charge.status)) {
+      fail(409, 'Only a paid charge or an unpaid deferred charge can be cancelled.');
+    }
+
+    const approval = await Approval.findOne({ _id: charge.approval, student: charge.student, status: 'approved' }).session(session);
+    if (!approval?.activatedAt) fail(409, 'The related extra-hours entitlement is not active and cannot be reversed.');
+
+    const now = new Date();
+    const reference = `REV-${crypto.randomUUID()}`;
+    const isPaid = charge.status === 'paid';
+    let deferredCharge = null;
+
+    if (isPaid) {
+      const value = charge.amountMinor / 100;
+      const wallet = await Wallet.findOneAndUpdate(
+        { student: charge.student },
+        { $setOnInsert: { student: charge.student, balance: 0 }, $inc: { balance: value } },
+        { session, upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+      );
+      wallet.balance = Math.round(wallet.balance * 100) / 100;
+      wallet.transactions.push({
+        type: 'credit', amount: value,
+        relatedRef: `Extra-hours refund ${charge._id} / ${reference}`,
+        balanceAfter: wallet.balance, createdAt: now,
+      });
+      await wallet.save({ session });
+    } else {
+      deferredCharge = await Deferred.findOne({ charge: charge._id }).session(session);
+      if (!deferredCharge || deferredCharge.status !== 'outstanding') {
+        fail(409, 'Only an unpaid deferred charge can be cancelled.');
+      }
+      await Deferred.deleteOne({ _id: deferredCharge._id, status: 'outstanding' }, { session });
+    }
+
+    // Existing registrations never receive this marker, so ordinary curriculum enrollment is safe.
+    await Registration.deleteMany({ sourceExtraHoursApproval: approval._id }, { session });
+    approval.status = 'revoked';
+    approval.activatedAt = undefined;
+    await approval.save({ session });
+
+    charge.status = isPaid ? 'refunded' : 'cancelled';
+    charge.reversal = {
+      kind: isPaid ? 'refund' : 'deferred-cancellation',
+      reason: trimmedReason,
+      by: staff.id,
+      at: now,
+      reference,
+      ...(deferredCharge ? { deferredCharge: deferredCharge._id } : {}),
+    };
+    await charge.save({ session });
+
+    if (approval.sourceRequest) {
+      const settlementStatus = isPaid ? 'Refunded' : 'Cancelled';
+      await ExtraHoursRequest.updateOne(
+        { _id: approval.sourceRequest, decision: 'Approved' },
+        {
+          $set: { settlementStatus, settledAt: now },
+          $push: { history: { at: now, event: 'Reversed', decision: 'Approved', settlementOption: isPaid ? 'PayNow' : 'Defer', settlementStatus, note: trimmedReason, by: { user: staff.id, role: staff.role } } },
+        },
+        { session, runValidators: true }
+      );
+    }
+
+    return {
+      message: isPaid
+        ? 'The payment was refunded to the student wallet and the extra-hours entitlement was revoked.'
+        : 'The unpaid deferred charge was removed from the next installment and the extra-hours entitlement was revoked.',
+      reference,
+      status: charge.status,
+    };
+  });
+}
 // The draft scheduler can consume these paid/deferred entitlements when enforcing hour limits.
 async function activeEntitlements(student, term) {
   return Approval.find({ student, term, status: 'approved', activatedAt: { $ne: null } }).select('hours courses activatedAt').lean();
 }
-module.exports = { list, history, financialRecords, financialRecord, owned, settle, start, sync, receipt, verifyCheckout, activeEntitlements };
+module.exports = { list, history, financialRecords, financialRecord, owned, settle, start, sync, receipt, reverse, verifyCheckout, activeEntitlements };

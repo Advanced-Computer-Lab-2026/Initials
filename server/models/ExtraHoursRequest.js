@@ -29,7 +29,7 @@ const requestedCourseSchema = new mongoose.Schema(
 
 // Req 95: what happened to the request, in order. 'system' covers automatic changes such as a
 // payment gateway confirming a payment.
-const HISTORY_EVENTS = ['Submitted', 'Decided', 'Withdrawn', 'SettlementOptionChosen', 'SettlementStatusChanged'];
+const HISTORY_EVENTS = ['Submitted', 'Decided', 'Withdrawn', 'SettlementOptionChosen', 'SettlementStatusChanged', 'Reversed'];
 const HISTORY_ACTOR_ROLES = [...ROLES, 'system'];
 
 // One history entry. decision, settlementOption and settlementStatus are the values right

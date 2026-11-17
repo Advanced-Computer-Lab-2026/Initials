@@ -12,7 +12,7 @@ router.get('/', protect, authorizeRoles('coordinator', 'administrator'), async (
     .map(key => [key, typeof req.query[key] === 'string' ? req.query[key].trim() : ''])
     .filter(([, value]) => value));
   const allowedOptions = new Set(['wallet', 'gateway', 'installment', 'not selected']);
-  const allowedStatuses = new Set(['unpaid', 'pending', 'paid', 'deferred', 'failed', 'cancelled']);
+  const allowedStatuses = new Set(['unpaid', 'pending', 'paid', 'deferred', 'failed', 'cancelled', 'refunded']);
   if ((filters.option && !allowedOptions.has(filters.option)) || (filters.status && !allowedStatuses.has(filters.status)) ||
     (filters.date && !/^\d{4}-\d{2}-\d{2}$/.test(filters.date))) {
     return res.status(400).json({ message: 'Use a valid date, settlement option, or status filter.' });
@@ -32,6 +32,15 @@ router.get('/charge/:chargeId', protect, authorizeRoles('coordinator', 'administ
     res.set('Cache-Control', 'no-store').json(record);
   } catch (error) {
     res.status(error.status || 500).json({ message: error.status ? error.message : 'Financial record details could not be loaded.' });
+  }
+});
+
+router.post('/charge/:chargeId/reverse', protect, authorizeRoles('coordinator', 'administrator'), async (req, res) => {
+  try {
+    const result = await payments.reverse({ id: req.user._id, role: req.user.role }, req.params.chargeId, req.body?.reason);
+    res.set('Cache-Control', 'no-store').json(result);
+  } catch (error) {
+    res.status(error.status || 500).json({ message: error.status ? error.message : 'The financial record could not be reversed. Please try again.' });
   }
 });
 

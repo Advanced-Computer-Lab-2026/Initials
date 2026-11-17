@@ -63,6 +63,8 @@ export function historyEventLabel(entry) {
       return `Payment choice: ${optionLabel(entry.settlementOption)}`
     case 'SettlementStatusChanged':
       return `Status changed to ${statusLabel(entry.settlementStatus)}`
+    case 'Reversed':
+      return entry.settlementStatus === 'Refunded' ? 'Payment refunded and entitlement revoked' : 'Deferred charge cancelled and entitlement revoked'
     default:
       return entry.event
   }

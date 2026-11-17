@@ -5,7 +5,7 @@ import { EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../compone
 const base = '/extra-hours/payments'
 const money = charge => `${(charge.amountMinor / 100).toFixed(2)} ${charge.currency}`
 const optionLabel = option => ({ wallet: 'Wallet', gateway: 'Sandbox gateway', installment: 'Next installment', 'not selected': 'Not selected' }[option] || option)
-const statusLabel = status => ({ unpaid: 'Awaiting payment choice', pending: 'Gateway payment pending', paid: 'Paid', deferred: 'Deferred to next installment', failed: 'Gateway payment failed', cancelled: 'Gateway payment cancelled' }[status] || status)
+const statusLabel = status => ({ unpaid: 'Awaiting payment choice', pending: 'Gateway payment pending', paid: 'Paid', deferred: 'Deferred to next installment', failed: 'Gateway payment failed', cancelled: 'Cancelled', refunded: 'Refunded to wallet' }[status] || status)
 
 async function downloadReceipt(receipt) {
   const { jsPDF } = await import('jspdf')
@@ -91,7 +91,8 @@ export default function ExtraHoursPayments() {
         <h2 className="section-title">{charge.approval?.hours} extra hours · {money(charge)}</h2>
         <p>{charge.approval?.term?.season} {charge.approval?.term?.academicYear}</p>
         <ul>{charge.approval?.courses?.map(course => <li key={course._id}>{course.courseCode} — {course.name}</li>)}</ul>
-        <p>Status: <strong>{charge.status}</strong></p>
+        <p>Status: <strong>{statusLabel(charge.status)}</strong></p>
+        {charge.reversal?.at && <Notice tone="info" title={charge.reversal.kind === 'refund' ? 'Payment refunded' : 'Deferred charge cancelled'}>{charge.reversal.kind === 'refund' ? 'The amount was returned to your wallet.' : 'This amount was removed from your next installment.'} Your related extra-hours entitlement has been revoked.</Notice>}
         {feedback?.id === charge._id && <Notice tone={feedback.tone} title={feedback.title}>{feedback.message}</Notice>}
         {busy && activeId === charge._id && <Loading label="Processing your request…" />}
         <div className="page-header-actions">
@@ -137,6 +138,7 @@ export default function ExtraHoursPayments() {
         <p>{record.deferredCharge ? `Deferred-charge reference: ${record.reference}` : record.reference ? `Transaction reference: ${record.reference}` : 'No transaction reference has been created.'}</p>
         <p>Date: {new Date(record.date).toLocaleString()}</p>
         {record.deferredCharge && <p>Installment: {record.deferredCharge.installment?.label} · Amount due: {money(record.charge)} · {record.deferredCharge.status}</p>}
+        {record.charge.reversal?.at && <Notice tone="info" title={record.charge.reversal.kind === 'refund' ? 'Payment refunded' : 'Deferred charge cancelled'}>{record.charge.reversal.kind === 'refund' ? 'The amount was returned to your wallet.' : 'This amount was removed from your next installment.'} Your related extra-hours entitlement has been revoked.</Notice>}
         {['paid', 'deferred'].includes(record.charge.status) && <button className="btn btn-primary" disabled={busy} onClick={() => viewReceipt(record.charge._id)}>View {record.charge.status === 'paid' ? 'receipt' : 'deferred confirmation'}</button>}
         {receipt?.charge._id === record.charge._id && <section className="panel stack" style={{ padding: 20 }} aria-label="Payment confirmation">
           {pdfFeedback && <Notice tone={pdfFeedback.tone}>{pdfFeedback.message}</Notice>}

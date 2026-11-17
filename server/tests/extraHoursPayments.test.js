@@ -69,6 +69,47 @@ test('wallet and deferral settlement preserve ownership, amounts and single acti
   await assert.rejects(service.settle(student, id, 'installment'), /pending/);
 });
 
+test('staff reversal refunds paid charges or removes only unpaid deferrals, once', async t => {
+  const staff = { id: '670000000000000000000001', role: 'coordinator' };
+  const id = '670000000000000000000004';
+  let charge;
+  let approval;
+  let walletCredits = 0;
+  let deferredDeletes = 0;
+  let registrationDeletes = 0;
+  let historyUpdates = 0;
+  const reset = status => {
+    charge = { _id: id, student: '670000000000000000000003', approval: 'approval', amountMinor: 12550, status, save: async () => {} };
+    approval = { _id: 'approval', activatedAt: new Date(), status: 'approved', sourceRequest: '670000000000000000000006', save: async () => {} };
+  };
+  reset('paid');
+  t.mock.method(mongoose.connection, 'transaction', async fn => fn({}));
+  t.mock.method(Charge, 'findById', () => ({ session: async () => charge }));
+  t.mock.method(Approval, 'findOne', () => ({ session: async () => approval }));
+  t.mock.method(Wallet, 'findOneAndUpdate', async () => ({ balance: 225.5, transactions: [], save: async function () { walletCredits += 1; } }));
+  t.mock.method(Deferred, 'findOne', () => ({ session: async () => ({ _id: 'deferred', status: 'outstanding' }) }));
+  t.mock.method(Deferred, 'deleteOne', async () => { deferredDeletes += 1; });
+  t.mock.method(Registration, 'deleteMany', async filter => { assert.equal(filter.sourceExtraHoursApproval, 'approval'); registrationDeletes += 1; });
+  t.mock.method(require('../models/ExtraHoursRequest'), 'updateOne', async () => { historyUpdates += 1; });
+
+  const refunded = await service.reverse(staff, id, 'The course offering was cancelled.');
+  assert.equal(refunded.status, 'refunded');
+  assert.equal(charge.status, 'refunded');
+  assert.equal(approval.status, 'revoked');
+  assert.equal(walletCredits, 1);
+  assert.equal(deferredDeletes, 0);
+  assert.equal(registrationDeletes, 1);
+  assert.equal(historyUpdates, 1);
+  await assert.rejects(service.reverse(staff, id, 'The course offering was cancelled.'), /already been reversed/);
+
+  reset('deferred');
+  const cancelled = await service.reverse(staff, id, 'The student cancelled the approved request.');
+  assert.equal(cancelled.status, 'cancelled');
+  assert.equal(charge.status, 'cancelled');
+  assert.equal(walletCredits, 1);
+  assert.equal(deferredDeletes, 1);
+});
+
 test('gateway signatures reject tampering, stale events and absent signatures', () => {
   const now = Date.now();
   const timestamp = Math.floor(now / 1000);
