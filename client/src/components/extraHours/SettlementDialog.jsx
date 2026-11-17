@@ -1,9 +1,6 @@
-// Req 90: the advising student confirms Pay now or Add to next installment. Only the choice is
-// saved; the request stays Awaiting Payment Choice until the payment (req 91) or the deferral
-// (req 92) is completed.
 import { useEffect, useState } from 'react'
 import api from '../../api/axios'
-import { apiErrorMessage, disabledStyle, formatEGP, styles } from './extraHoursFormat'
+import { apiErrorMessage, formatEGP } from './extraHoursFormat'
 
 const COPY = {
   PayNow: {
@@ -29,7 +26,6 @@ export default function SettlementDialog({ request, option, onCancel, onDone, on
   const copy = COPY[option]
   const amount = formatEGP(request.totalCost)
 
-  // Escape closes the dialog, but not while the choice is being saved.
   useEffect(() => {
     function onKeyDown(event) {
       if (event.key === 'Escape' && !sending) onCancel()
@@ -71,19 +67,19 @@ export default function SettlementDialog({ request, option, onCancel, onDone, on
         role="dialog"
         aria-modal="true"
         aria-labelledby="settlement-dialog-title"
-        style={{ ...styles.card, width: 'min(480px, 100%)', display: 'flex', flexDirection: 'column', gap: 16 }}
+        className="eh-card" style={{ width: 'min(480px, 100%)', display: 'flex', flexDirection: 'column', gap: 16 }}
       >
         <h2 id="settlement-dialog-title" style={{ margin: 0, fontSize: 20 }}>
           {copy.title}
         </h2>
         <div>
-          <span style={{ ...styles.muted, fontSize: 14 }}>Total amount</span>
+          <span className="muted" style={{ fontSize: 14 }}>Total amount</span>
           <div style={{ fontSize: 28, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{amount}</div>
         </div>
         <p style={{ margin: 0 }}>{copy.explain(amount)}</p>
 
         {error && (
-          <p role="alert" style={{ ...styles.errorText, margin: 0, fontWeight: 600 }}>
+          <p role="alert" className="text-danger" style={{ margin: 0, fontWeight: 600 }}>
             {error}
           </p>
         )}
@@ -91,7 +87,7 @@ export default function SettlementDialog({ request, option, onCancel, onDone, on
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
           <button
             type="button"
-            style={{ ...styles.secondaryButton, ...(sending ? disabledStyle : {}) }}
+            className="btn btn-secondary"
             onClick={onCancel}
             disabled={sending}
           >
@@ -100,7 +96,7 @@ export default function SettlementDialog({ request, option, onCancel, onDone, on
           {!conflict && (
             <button
               type="button"
-              style={{ ...styles.primaryButton, ...(sending ? disabledStyle : {}) }}
+              className="btn btn-primary"
               onClick={handleConfirm}
               disabled={sending}
               autoFocus

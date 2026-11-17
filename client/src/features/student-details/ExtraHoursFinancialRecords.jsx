@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import api from '../../api/axios'
 import DataTable from '../../components/DataTable'
 import FilterBar from '../../components/FilterBar'
+import Pagination from '../../components/Pagination'
 import { EmptyState, ErrorNotice, Loading } from '../../components/ui'
 import { formatDate } from '../student-workflow/studentFormat'
 
@@ -27,6 +28,7 @@ export default function ExtraHoursFinancialRecords() {
   const [reversalReason, setReversalReason] = useState('')
   const [reversalError, setReversalError] = useState('')
   const [reversing, setReversing] = useState(false)
+  const [page, setPage] = useState(1)
 
   useEffect(() => {
     let active = true
@@ -55,6 +57,9 @@ export default function ExtraHoursFinancialRecords() {
       .filter(Boolean)
       .some(value => String(value).toLowerCase().includes(query))
   })
+  useEffect(() => { setPage(1) }, [search, filters])
+  const pageSize = 10
+  const pagedRecords = visibleRecords?.slice((page - 1) * pageSize, page * pageSize)
   const hasCriteria = Boolean(query || Object.values(filters).some(Boolean))
   async function openDetails(id) {
     setSelectedId(id); setDetails(null); setDetailsError(''); setReversalReason(''); setReversalError('')
@@ -98,7 +103,7 @@ export default function ExtraHoursFinancialRecords() {
     {visibleRecords?.length === 0 && <EmptyState boxed={false} title={hasCriteria ? 'No matching financial records' : 'No extra-hours financial records'}>{hasCriteria ? 'Try a different search or remove a filter.' : 'Payment and deferred-charge records will appear here.'}</EmptyState>}
     {visibleRecords?.length > 0 && <DataTable flush>
       <thead><tr><th>Student</th><th>Request</th><th>Amount</th><th>Settlement option</th><th>Reference</th><th>Status</th><th>Date</th></tr></thead>
-      <tbody>{visibleRecords.map(record => <tr key={record.charge._id} tabIndex="0" className="cursor-pointer" onClick={() => openDetails(record.charge._id)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openDetails(record.charge._id) } }} aria-label={`Open financial record ${record.charge._id}`}>
+      <tbody>{pagedRecords.map(record => <tr key={record.charge._id} tabIndex="0" className="cursor-pointer" onClick={() => openDetails(record.charge._id)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openDetails(record.charge._id) } }} aria-label={`Open financial record ${record.charge._id}`}>
         <td>{record.charge.student?.fullName}<small>{record.charge.student?.studentId}</small></td>
         <td>{record.charge._id}</td>
         <td>{amount(record.charge)}</td>
@@ -108,6 +113,7 @@ export default function ExtraHoursFinancialRecords() {
         <td>{formatDate(record.date)}</td>
       </tr>)}</tbody>
     </DataTable>}
+    {visibleRecords?.length > 0 && <Pagination page={page} pageSize={pageSize} totalItems={visibleRecords.length} onPageChange={setPage} noun="financial records" />}
     {selectedId && <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Financial record details">
       <button type="button" className="absolute inset-0 bg-overlay" aria-label="Close financial record details" onClick={() => { setSelectedId(null); setDetails(null); setDetailsError(''); setReversalError('') }} />
       <section className="panel relative z-10 w-full max-w-3xl max-h-[90vh] overflow-auto">

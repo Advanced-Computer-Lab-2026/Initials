@@ -34,7 +34,6 @@ import CourseProgressPage from './features/academic/CourseProgressPage'
 import YearlyTranscriptPage from './features/academic/YearlyTranscriptPage'
 import { advisorGroupCRoutes, coordinatorGroupCRoutes, studentGroupCRoutes } from './features/group-c/routes.jsx'
 
-// Administrators have their own copies of the account pages under /admin.
 function AccountPage({ page }) {
   const { user } = useAuth()
   if (user.role === 'administrator') return <Navigate to={'/admin/' + page} replace />
@@ -44,7 +43,6 @@ function HomePage() {
   const { user } = useAuth()
   return user.role === 'administrator' ? <Navigate to="/admin" replace /> : <Home />
 }
-// Only teaching assistants who are currently advisors get the advising pages.
 function AdvisingStudentsPage() {
   const { user } = useAuth()
   return user.inAdvisingSystem ? <AdvisingStudents /> : <Navigate to="/dashboard" replace />
@@ -53,7 +51,6 @@ function AdvisorOnly({ children }) {
   const { user } = useAuth()
   return user.inAdvisingSystem ? children : <Navigate to="/dashboard" replace />
 }
-// Only advising students have an advisor or a wallet; a normal student is sent back to the home page.
 function AdvisingStudentOnly({ children }) {
   const { user } = useAuth()
   return user.studentType === 'Advising' ? children : <Navigate to="/dashboard" replace />
@@ -120,7 +117,6 @@ function App() {
           <Route path="/students/:id" element={<StudentDetails />} />
           <Route path="/extra-hours-financial-records" element={<ExtraHoursFinancialRecordsPage />} />
         </Route>
-        {/* Old standalone pages, kept so saved links still land in the right place. */}
         <Route path="/student-workflow.html" element={<LegacyStudentRedirect page="workflow" />} />
         <Route path="/student-search.html" element={<LegacyStudentRedirect page="search" />} />
         <Route path="/student-details.html" element={<LegacyStudentRedirect page="details" />} />

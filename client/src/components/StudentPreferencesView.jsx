@@ -13,7 +13,6 @@ const PRIORITY_LABELS = {
 const PRIORITY_KEYS = Object.keys(PRIORITY_LABELS)
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-// The values of one category as a list of short strings.
 function valuesFor(key, preferences) {
   const value = preferences[key] || []
   if (key === 'preferredTimeRanges' || key === 'avoidedTimeRanges') {
@@ -27,10 +26,7 @@ function describeError(err) {
   return err.response.data?.message || 'Try again in a moment.'
 }
 
-// Read-only view of the scheduling preferences one student submitted, for advisors and coordinators.
 export default function StudentPreferencesView({ studentId, compact = false }) {
-  // The answer is stored together with the student it belongs to, so the
-  // component knows it is still loading whenever studentId has changed.
   const [result, setResult] = useState({ studentId: null, preferences: null, error: null })
 
   useEffect(() => {
@@ -40,7 +36,6 @@ export default function StudentPreferencesView({ studentId, compact = false }) {
       .then((data) => { if (!ignore) setResult({ studentId, preferences: data.preferences, error: null }) })
       .catch((err) => { if (!ignore) setResult({ studentId, preferences: null, error: describeError(err) }) })
 
-    // If the id changes or the component closes, ignore the late answer.
     return () => { ignore = true }
   }, [studentId])
 
@@ -53,7 +48,6 @@ export default function StudentPreferencesView({ studentId, compact = false }) {
     return <EmptyState title="No preferences submitted">You can create and edit this student's draft without preferences.</EmptyState>
   }
 
-  // Use the student's own priority order, then any category they left out.
   const savedOrder = (preferences.priorityOrder || []).filter((key) => PRIORITY_KEYS.includes(key))
   const order = [...new Set(savedOrder), ...PRIORITY_KEYS.filter((key) => !savedOrder.includes(key))]
 

@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api'
 
-/**
- * Fetches `path` whenever it changes. Pass `null` to skip fetching.
- */
 export function useApiQuery(path) {
   const [state, setState] = useState({
     data: null,

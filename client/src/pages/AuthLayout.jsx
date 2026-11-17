@@ -1,15 +1,13 @@
-// Shared frame for the sign-in and password pages: a short introduction beside the form.
 export default function AuthLayout({ title, intro, children }) {
   return (
     <div className="auth-page">
       <aside className="auth-aside">
-        <div className="app-brand" style={{ padding: 0 }}>
+        <div className="app-brand auth-brand">
           <span className="app-brand-mark" aria-hidden="true">GUC</span>
-          <span className="app-brand-name">GUC Portal</span>
-        </div>
-        <div>
-          <h2>Your term, one schedule at a time.</h2>
-          <p>Weekly schedules, advising, academic records and course offerings for the German University in Cairo.</p>
+          <span>
+            <span className="app-brand-name">GUC Portal</span>
+            <span className="app-brand-role">Campus workspace</span>
+          </span>
         </div>
         <div className="auth-week" aria-hidden="true"><span /><span /><span /><span /><span /><span /></div>
       </aside>

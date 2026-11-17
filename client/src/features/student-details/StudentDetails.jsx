@@ -16,7 +16,6 @@ function StudentDetails() {
   const { user } = useAuth()
   const location = useLocation()
   const base = location.pathname.startsWith('/admin') ? '/admin' : ''
-  // Go back to the list or search the user came from, with its filters intact.
   const returnTo = location.state?.returnTo
   const cameFromList = returnTo && [base + '/students', base + '/student-search'].includes(returnTo.split('?')[0])
   const backUrl = cameFromList ? returnTo : base + '/students'

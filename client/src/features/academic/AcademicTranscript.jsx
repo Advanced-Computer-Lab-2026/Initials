@@ -55,7 +55,6 @@ function StudentTranscript({ studentId, request }) {
   )
 }
 
-// Requirement 55: pick an attended year and see every recorded result for it.
 export default function AcademicTranscript({ studentId = 'me', request }) {
   return <StudentTranscript key={studentId} studentId={studentId} request={request} />
 }

@@ -1,5 +1,3 @@
-// The pages each role can open, grouped the way the sidebar shows them.
-// The home page lists the same items with their descriptions.
 export function navigationFor(user) {
   const admin = user.role === 'administrator'
   const base = admin ? '/admin' : ''
@@ -8,7 +6,8 @@ export function navigationFor(user) {
 
   if (admin) {
     groups.push({
-      label: 'Academics',
+      label: 'Terms and courses',
+      hint: 'Prepare the term before students register.',
       items: [
         { name: 'Academic terms', path: '/admin/terms', icon: 'calendar', description: 'Set term dates and registration deadlines.' },
         { name: 'Course catalog', path: '/admin/catalog', icon: 'book', description: 'Maintain courses, credit hours and prerequisites.' },
@@ -16,10 +15,17 @@ export function navigationFor(user) {
       ],
     })
     groups.push({
-      label: 'People',
+      label: 'Users',
+      hint: 'Who can sign in, and every student’s progress.',
       items: [
         { name: 'User accounts', path: '/admin/users', icon: 'user', description: 'Activate or deactivate sign-in access.' },
         { name: 'Students', path: '/admin/students', icon: 'users', description: 'Find a student and follow their scheduling progress.' },
+      ],
+    })
+    groups.push({
+      label: 'Payments',
+      hint: 'Money owed and paid for extra hours.',
+      items: [
         { name: 'Financial records', path: '/admin/extra-hours-financial-records', icon: 'wallet', description: 'Review extra-hours payments and deferred charges.' },
       ],
     })
@@ -27,27 +33,36 @@ export function navigationFor(user) {
 
   if (user.role === 'coordinator') {
     groups.push({
-      label: 'Scheduling',
+      label: 'Class schedules',
+      hint: 'Build the term’s schedule groups and place students in them.',
       items: [
         { name: 'Groups and tutorials', path: '/coordinator/groups', icon: 'grid', description: 'Build the standard schedule groups for each term.' },
         { name: 'Assign students', path: '/coordinator/assign', icon: 'assign', description: 'Place normal students in a published tutorial.' },
       ],
     })
     groups.push({
-      label: 'People',
+      label: 'Students and advisors',
+      hint: 'Look up a student or manage the advising team.',
       items: [
         { name: 'Students', path: '/students', icon: 'users', description: 'Find a student and follow their scheduling progress.' },
         { name: 'Advisors', path: '/advisors', icon: 'advisor', description: 'Add or remove advisors by email, and assign students to them.' },
-        { name: 'Extra-hours requests', path: '/coordinator/extra-hours', icon: 'records', description: 'Review and decide advisor requests for extra hours.' },
-        { name: 'Financial records', path: '/extra-hours-financial-records', icon: 'wallet', description: 'Review extra-hours payments and deferred charges.' },
       ],
     })
     groups.push({
-      label: 'Advising requests',
+      label: 'Academic approvals',
+      hint: 'Requests from advisors that need your decision.',
       items: [
-        { name: 'Mandatory removals', path: '/coordinator/mandatory-removals', icon: 'records', description: 'Approve or reject requests to remove a mandatory course.' },
+        { name: 'Mandatory course removals', path: '/coordinator/mandatory-removals', icon: 'records', description: 'Approve or reject requests to remove a mandatory course.' },
         { name: 'Graduation plans', path: '/coordinator/graduation-plans', icon: 'calendar', description: 'Accept submitted graduation plans or return them to the advisor.' },
-        { name: 'Exit exams', path: '/coordinator/exit-exams', icon: 'check', description: 'Approve or reject exit exam requests.' },
+        { name: 'Exit exam requests', path: '/coordinator/exit-exams', icon: 'check', description: 'Approve or reject exit exam requests.' },
+      ],
+    })
+    groups.push({
+      label: 'Extra hours and payments',
+      hint: 'Decide extra-hours requests and follow what students pay.',
+      items: [
+        { name: 'Extra-hours requests', path: '/coordinator/extra-hours', icon: 'plus', description: 'Review and decide advisor requests for extra hours.' },
+        { name: 'Financial records', path: '/extra-hours-financial-records', icon: 'wallet', description: 'Review extra-hours payments, refunds and deferred charges.' },
       ],
     })
   }
@@ -55,53 +70,61 @@ export function navigationFor(user) {
   if (user.role === 'ta' || user.role === 'dr') {
     groups.push({
       label: 'Teaching',
+      hint: 'The courses and sessions you teach.',
       items: [
         { name: 'My courses', path: '/teaching', icon: 'book', description: 'The courses you are on and the sessions you teach.' },
       ],
     })
   }
 
-  // A teaching assistant sees the advising pages only while a coordinator has them as an advisor.
   if (user.role === 'ta' && user.inAdvisingSystem) {
     groups.push({
-      label: 'Advising',
+      label: 'My advising students',
+      hint: 'Everything you do for the students you advise.',
       items: [
         { name: 'Advising students', path: '/advisor/students', icon: 'users', description: 'Review each advising student’s profile, schedule and records.' },
-        { name: 'Extra-hours requests', path: '/advisor/extra-hours', icon: 'records', description: 'Request and track extra hours for your advising students.' },
         { name: 'Graduation plans', path: '/advisor/graduation-plans', icon: 'calendar', description: 'Plan a student’s remaining courses and submit the plan to the coordinator.' },
-        { name: 'Course requests', path: '/advisor/requests', icon: 'records', description: 'Request a mandatory course removal or an exit exam.' },
+        { name: 'Removals and exit exams', path: '/advisor/requests', icon: 'records', description: 'Request a mandatory course removal or an exit exam for a student.' },
+        { name: 'Extra-hours requests', path: '/advisor/extra-hours', icon: 'plus', description: 'Request and track extra hours for your advising students.' },
       ],
     })
   }
 
   if (user.role === 'student') {
     groups.push({
-      label: 'Schedule',
+      label: 'My classes',
+      hint: 'Your week, your courses and where they meet.',
       items: [
         { name: 'My schedule', path: '/student/schedule', icon: 'calendar', description: 'See your week, then print it or save it as a PDF.' },
         { name: 'Registered courses', path: '/student/courses', icon: 'book', description: 'Your courses this term and where each session meets.' },
-        // Whole-schedule swaps are for normal students only (req 34).
         ...(advising ? [] : [{ name: 'Swap groups', path: '/student/swap-groups', icon: 'swap', description: 'Find tutorials you could swap your whole schedule into.' }]),
         ...(advising ? [{ name: 'Scheduling preferences', path: '/scheduling-preferences', icon: 'sliders', description: 'Tell your advisor which days and times suit you.' }] : []),
       ],
     })
-    groups.push({
-      label: 'Records',
-      items: [
-        ...(advising ? [{ name: 'Academic records', path: '/academic-records', icon: 'records', description: 'Course progress and yearly transcripts.' }] : []),
-        // Only advising students have a wallet and an advisor (req 15).
-        ...(advising ? [{ name: 'Wallet', path: '/wallet', icon: 'wallet', description: 'Your balance and every refund or payment.' }] : []),
-        ...(advising ? [{ name: 'Extra-hours payments', path: '/payments', icon: 'wallet', description: 'Pay approved extra hours or defer to your next installment.' }] : []),
-        ...(advising ? [{ name: 'My extra-hours requests', path: '/student/extra-hours', icon: 'records', description: 'Review approved extra-hours requests and their status.' }] : []),
-        ...(advising ? [{ name: 'My advisor', path: '/my-advisor', icon: 'advisor', description: 'Who advises you and how to reach them.' }] : []),
-        ...(advising ? [{ name: 'Graduation plan', path: '/graduation-plan', icon: 'calendar', description: 'Your accepted graduation plan and exit exam requests.' }] : []),
-      ],
-    })
+    if (advising) {
+      groups.push({
+        label: 'My studies',
+        hint: 'Your grades, your path to graduation and your advisor.',
+        items: [
+          { name: 'Academic records', path: '/academic-records', icon: 'records', description: 'Course progress and yearly transcripts.' },
+          { name: 'Graduation plan', path: '/graduation-plan', icon: 'check', description: 'Your accepted graduation plan and exit exam requests.' },
+          { name: 'My advisor', path: '/my-advisor', icon: 'advisor', description: 'Who advises you and how to reach them.' },
+        ],
+      })
+      groups.push({
+        label: 'Extra hours and payments',
+        hint: 'Approved extra hours, what you owe and your balance.',
+        items: [
+          { name: 'My extra-hours requests', path: '/student/extra-hours', icon: 'plus', description: 'Review approved extra-hours requests and their status.' },
+          { name: 'Extra-hours payments', path: '/payments', icon: 'wallet', description: 'Pay approved extra hours or defer to your next installment.' },
+          { name: 'Wallet', path: '/wallet', icon: 'layers', description: 'Your balance and every refund or payment.' },
+        ],
+      })
+    }
   }
 
   return {
     home: { name: 'Home', path: admin ? '/admin' : '/dashboard', icon: 'home' },
-    // A role can end up with nothing in a group (a normal student has no records pages).
     groups: groups.filter((group) => group.items.length > 0),
     account: [
       { name: 'Notifications', path: base + '/notifications', icon: 'bell', description: 'Updates about your schedule and requests.' },

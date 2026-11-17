@@ -3,7 +3,7 @@ import ExtraHoursFinancialRecords from '../features/student-details/ExtraHoursFi
 
 export default function ExtraHoursFinancialRecordsPage() {
   return <div className="page stack">
-    <PageHeader title="Extra-hours financial records" description="Review every student's payment and deferred-charge record." />
+    <PageHeader title="Financial records" description="Student payments and deferred charges." />
     <ExtraHoursFinancialRecords />
   </div>
 }

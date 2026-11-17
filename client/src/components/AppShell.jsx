@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { navigationFor } from '../navigation'
@@ -7,95 +7,108 @@ import NotificationCenter from './NotificationCenter'
 import ThemeToggle from './ThemeToggle'
 import { ROLE_LABELS, initialsOf } from './ui'
 
-// The frame around every signed-in page: sidebar navigation, top bar and the page itself.
+const matches = (pathname, link, home) => pathname === link.path || (link !== home && pathname.startsWith(link.path + '/'))
+
 export default function AppShell() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
+  const menuTrigger = useRef(null)
+  const closeButton = useRef(null)
   const { home, groups, account } = navigationFor(user)
   const profilePath = account[1].path
 
   const allLinks = [home, ...groups.flatMap((group) => group.items), ...account]
-  const pageTitle = allLinks
-    .filter((link) => location.pathname === link.path || (link !== home && location.pathname.startsWith(link.path + '/')))
-    .at(-1)?.name
+  const current = allLinks.filter((link) => matches(location.pathname, link, home)).at(-1)
+  const atHome = location.pathname === home.path
+  const pageTitle = current?.name
+  const currentSection = groups.find((group) => group.items.some((link) => matches(location.pathname, link, home)))?.label
+  const [openGroup, setOpenGroup] = useState(currentSection || groups[0]?.label)
 
-  // Pages outside the menu (a course's progress, one student) keep the plain product name.
   useEffect(() => { document.title = pageTitle ? pageTitle + ' · GUC Portal' : 'GUC Portal' }, [pageTitle])
 
-  // The mobile menu closes on Escape.
   useEffect(() => {
-    if (!menuOpen) return undefined
-    const closeOnEscape = (event) => { if (event.key === 'Escape') setMenuOpen(false) }
-    document.addEventListener('keydown', closeOnEscape)
-    return () => document.removeEventListener('keydown', closeOnEscape)
-  }, [menuOpen])
+    if (currentSection) setOpenGroup(currentSection)
+  }, [currentSection])
 
   function signOut() {
     logout()
     navigate('/login', { replace: true })
   }
 
+  function closeMenu() {
+    setMenuOpen(false)
+    requestAnimationFrame(() => menuTrigger.current?.focus())
+  }
+
+  useEffect(() => {
+    if (!menuOpen) return
+    closeButton.current?.focus()
+    const desktop = window.matchMedia('(min-width: 901px)')
+    const onResize = () => { if (desktop.matches) setMenuOpen(false) }
+    desktop.addEventListener('change', onResize)
+    return () => desktop.removeEventListener('change', onResize)
+  }, [menuOpen])
+
   const renderLink = (link) => (
-    <NavLink key={link.path} to={link.path} end={link === home} className="nav-link" onClick={() => setMenuOpen(false)}>
+    <NavLink
+      key={link.path}
+      to={link.path}
+      end={link === home}
+      className="nav-link"
+      aria-label={link.name}
+      title={link.description}
+      onClick={() => setMenuOpen(false)}
+    >
       <Icon name={link.icon} />
-      {link.name}
+      <span>{link.name}</span>
     </NavLink>
   )
 
   return (
     <div className="app-shell">
-      {menuOpen && <button type="button" className="app-scrim" aria-label="Close menu" onClick={() => setMenuOpen(false)} />}
-
-      <aside className={'app-sidebar' + (menuOpen ? ' is-open' : '')}>
-        <Link to={home.path} className="app-brand" onClick={() => setMenuOpen(false)}>
-          <span className="app-brand-mark" aria-hidden="true">GUC</span>
-          <span>
-            <span className="app-brand-name">GUC Portal</span>
-            <span className="app-brand-role">{ROLE_LABELS[user.role]}</span>
-          </span>
-        </Link>
-
-        <nav className="app-nav" aria-label="Main">
+      {menuOpen && <button className="app-scrim" type="button" tabIndex={-1} aria-label="Close navigation" onClick={closeMenu} />}
+      <aside id="workspace-navigation" className={'app-sidebar' + (menuOpen ? ' is-open' : '')} onKeyDown={event => { if (menuOpen && event.key === 'Escape') closeMenu() }}>
+        {menuOpen && <button type="button" ref={closeButton} className="icon-button drawer-close" aria-label="Close navigation" onClick={closeMenu}><Icon name="close" /></button>}
+        <nav className="app-nav" aria-label="Main navigation">
           <div className="nav-group">{renderLink(home)}</div>
-          {groups.map((group) => (
-            <div className="nav-group" key={group.label}>
-              <p className="nav-group-label">{group.label}</p>
-              {group.items.map(renderLink)}
-            </div>
-          ))}
-          <div className="nav-group">
-            <p className="nav-group-label">Account</p>
-            {account.map(renderLink)}
-          </div>
+          {groups.map((group) => {
+            const open = openGroup === group.label
+            const sectionId = `sidebar-group-${group.label.replace(/\W+/g, '-').toLowerCase()}`
+            return (
+              <section className="nav-group" key={group.label}>
+                <button type="button" className={'nav-group-toggle' + (currentSection === group.label ? ' is-current' : '')} aria-expanded={open} aria-controls={sectionId} title={group.label} onClick={() => setOpenGroup(open ? null : group.label)}>
+                  <Icon name={group.items[0]?.icon || 'grid'} />
+                  <span>{group.label}</span>
+                  <Icon name="chevron-right" />
+                </button>
+                <div className="nav-group-items" id={sectionId} hidden={!open}>{group.items.map(renderLink)}</div>
+              </section>
+            )
+          })}
         </nav>
-
         <div className="app-sidebar-footer">
-          <span className="avatar" aria-hidden="true">{initialsOf(user.fullName)}</span>
-          <div className="app-sidebar-user">
-            <strong>{user.fullName}</strong>
-            <small>{user.email}</small>
-          </div>
-          <button type="button" className="icon-button" aria-label="Sign out" title="Sign out" onClick={signOut}>
-            <Icon name="logout" />
-          </button>
+          <button type="button" className="nav-link sidebar-signout" aria-label="Sign out" title="Sign out" onClick={signOut}><Icon name="logout" /><span>Sign out</span></button>
         </div>
       </aside>
-
-      <div className="app-main">
+      <div className="app-main" inert={menuOpen}>
         <header className="app-topbar">
-          <div className="app-topbar-title">
-            <button type="button" className="icon-button app-menu-button" aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
-              <Icon name="menu" />
-            </button>
-            <span>{pageTitle || 'GUC Portal'}</span>
+          <div className="app-topbar-start">
+            <button type="button" ref={menuTrigger} className="icon-button app-menu-button" aria-label="Open navigation" aria-expanded={menuOpen} aria-controls="workspace-navigation" onClick={() => setMenuOpen(true)}><Icon name="menu" /></button>
+            <nav className="app-trail" aria-label="You are here">
+              <Link to={home.path} aria-label="Dashboard">Dashboard</Link>
+              {!atHome && pageTitle && (current.path === location.pathname
+                ? <span aria-current="page">{pageTitle}</span>
+                : <Link to={current.path} aria-label={`Back to ${pageTitle}`}>{pageTitle}</Link>)}
+            </nav>
           </div>
           <div className="app-topbar-actions">
             <ThemeToggle />
             <NotificationCenter />
-            <Link to={profilePath} className="icon-button" aria-label="My profile" title="My profile">
-              <Icon name="user" />
+            <Link to={profilePath} className="app-user" title="My profile">
+              <span className="avatar" aria-hidden="true">{initialsOf(user.fullName)}</span>
+              <span className="app-user-text"><strong>{user.fullName}</strong><small>{ROLE_LABELS[user.role]}</small></span>
             </Link>
           </div>
         </header>

@@ -4,7 +4,6 @@ import Icon from './Icon'
 
 const ICONS = { success: 'check', error: 'alert', info: 'info' }
 
-// Shows the short confirmations and errors that follow an action, bottom right.
 export default function ToastCenter() {
   const [toasts, setToasts] = useState([])
 
@@ -18,10 +17,8 @@ export default function ToastCenter() {
     const receive = (event) => {
       const toast = event.detail
       setToasts((current) => {
-        // A page's own message replaces the generic one the API layer raised a moment earlier for the same action.
         const last = current.at(-1)
         const replacesLast = !toast.auto && last?.auto && last.type === toast.type && toast.at - last.at < 800
-        // Keep the three most recent so a burst of actions cannot fill the screen.
         return [...(replacesLast ? current.slice(0, -1) : current).slice(-2), toast]
       })
       timers.set(toast.id, setTimeout(() => remove(toast.id), toast.duration))

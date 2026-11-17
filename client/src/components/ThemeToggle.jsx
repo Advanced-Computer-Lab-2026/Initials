@@ -1,18 +1,16 @@
 import { useEffect, useState } from 'react'
 import Icon from './Icon'
 
-export const THEME_KEY = 'guc.theme'
+export const THEME_KEY = 'guc.theme.v2'
 
 function storedTheme() {
   try {
-    return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'
+    return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'
   } catch {
-    return 'dark'
+    return 'light'
   }
 }
 
-// Switches between the dark (default) and light themes and remembers the choice.
-// index.html applies the saved theme before the first paint, so there is no flash.
 export default function ThemeToggle() {
   const [theme, setTheme] = useState(storedTheme)
 
@@ -21,7 +19,6 @@ export default function ThemeToggle() {
     try {
       localStorage.setItem(THEME_KEY, theme)
     } catch {
-      // Storage is unavailable; the theme still applies for this visit.
     }
   }, [theme])
 

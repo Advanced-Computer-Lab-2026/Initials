@@ -2,16 +2,15 @@ import { Link } from 'react-router-dom'
 import Icon from '../../components/Icon'
 import { PageHeader } from '../../components/ui'
 
-// Entry points for requirement 54 (course progress) and requirement 55 (yearly transcript).
 const RECORDS = [
-  { to: '/course-progress', icon: 'check', title: 'Course progress', text: 'Your GPA, the courses you have completed with their grades, what you are taking now, and what is left.' },
-  { to: '/transcript', icon: 'records', title: 'Yearly transcript', text: 'Final grades for one academic year at a time, including repeated courses and makeup exams. Download as a PDF.' },
+  { to: '/course-progress', icon: 'check', title: 'Course progress', text: 'GPA, credits, and remaining courses.' },
+  { to: '/transcript', icon: 'records', title: 'Yearly transcript', text: 'View or download grades by year.' },
 ]
 
 export default function AcademicRecordsHome() {
   return (
     <div className="page page-narrow">
-      <PageHeader title="Academic records" description="Follow your progress through the curriculum, or look up your results year by year." />
+      <PageHeader title="Academic records" />
       <section className="panel">
         <ul className="link-list">
           {RECORDS.map((record) => (

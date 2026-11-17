@@ -1,8 +1,6 @@
 import { authHeader } from '../../api/axios'
 import { getErrorMessage, notifyFeedback } from '../../utils/feedback'
 
-// Small fetch wrapper for the schedule feature. Requests carry the signed-in user's token.
-// All paths are relative to /api (Vite proxies them to the Express server).
 
 export class ApiError extends Error {
   constructor(status, message, body) {
@@ -13,13 +11,6 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * @param {string} path      e.g. "/students/123/schedule?termId=456"
- * @param {object} options
- * @param {string} [options.method]
- * @param {object} [options.body]
- * @param {AbortSignal} [options.signal]
- */
 export async function api(path, { method = 'GET', body, signal } = {}) {
   const requestMethod = method.toUpperCase();
   const headers = { Accept: 'application/json', ...authHeader() };

@@ -7,7 +7,6 @@ import { EmptyState, ErrorNotice, Loading } from './ui'
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-// The bell in the top bar, and with `fullPage` the whole inbox on the Notifications page.
 export default function NotificationCenter({ fullPage = false }) {
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -24,7 +23,7 @@ export default function NotificationCenter({ fullPage = false }) {
 
   const fetchCount = useCallback(async () => {
     try { const { data } = await api.get('/notifications/unread-count'); setUnreadCount(data.count) }
-    catch { /* The next poll tries again. */ }
+    catch {  }
   }, [])
 
   const fetchList = useCallback(async () => {
@@ -34,7 +33,6 @@ export default function NotificationCenter({ fullPage = false }) {
     finally { setLoading(false) }
   }, [])
 
-  // Poll the unread count, and refresh when another copy of this component marks something read.
   useEffect(() => {
     Promise.resolve().then(fetchCount)
     const timer = setInterval(fetchCount, 30000)
@@ -45,7 +43,6 @@ export default function NotificationCenter({ fullPage = false }) {
 
   useEffect(() => { if (fullPage || open) Promise.resolve().then(fetchList) }, [fullPage, open, fetchList])
 
-  // The dropdown closes on an outside click or Escape.
   useEffect(() => {
     if (!open || fullPage) return undefined
     const onClick = (event) => { if (!wrapperRef.current?.contains(event.target)) setOpen(false) }
@@ -54,7 +51,6 @@ export default function NotificationCenter({ fullPage = false }) {
     return () => { document.removeEventListener('mousedown', onClick); document.removeEventListener('keydown', onKey) }
   }, [open, fullPage])
 
-  // Marks a notification read, then follows its link when it has one inside the app.
   async function openNotification(notification) {
     if (busy) return
     setBusy(true); setError('')
@@ -104,9 +100,7 @@ export default function NotificationCenter({ fullPage = false }) {
       {error && <div className="panel-body"><ErrorNotice error={error} title="Notifications unavailable" onRetry={fetchList} /></div>}
       {loading && notifications.length === 0 && <Loading label="Loading notifications…" />}
       {!loading && !error && visible.length === 0 && (
-        <EmptyState boxed={false} title={filter === 'unread' ? 'You’re all caught up' : 'No notifications yet'}>
-          {filter === 'unread' ? 'Everything here has been read.' : 'Updates about your schedule and requests will appear here.'}
-        </EmptyState>
+        <EmptyState boxed={false} title={filter === 'unread' ? 'No unread notifications' : 'No notifications yet'} />
       )}
       {!error && visible.length > 0 && (
         <ul className="notify-list">

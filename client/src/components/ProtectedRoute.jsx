@@ -3,7 +3,6 @@ import { useAuth } from '../context/AuthContext'
 import { homePathForUser } from '../utils/roleHome'
 import { Loading } from './ui'
 
-// With `roles`, users whose role is not listed are sent to their own home page.
 export default function ProtectedRoute({ roles }) {
   const { user, loading } = useAuth()
   const location = useLocation()

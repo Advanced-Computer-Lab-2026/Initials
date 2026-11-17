@@ -23,7 +23,7 @@ export default function InstructorsPage() {
 
   return (
     <div className="page">
-      <PageHeader title="Instructors" description="Who teaches which courses, and for which majors." />
+      <PageHeader title="Instructors" />
 
       <div className="toolbar">
         <label className="search-field">

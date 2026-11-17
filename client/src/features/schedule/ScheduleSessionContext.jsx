@@ -3,8 +3,6 @@ import { useAuth } from '../../context/AuthContext'
 import { api } from './api'
 import { useStoredState } from './hooks/useStoredState'
 
-// What every schedule screen needs to know: the selected term, and who is signed in.
-// A student only ever sees their own data; a coordinator also gets the student list.
 const ScheduleSessionContext = createContext(null);
 
 export function ScheduleSessionProvider({ children }) {
@@ -26,7 +24,6 @@ export function ScheduleSessionProvider({ children }) {
         setTerms(list);
         setLookupError(null);
         setTermId((current) =>
-          // Keep the term the user last chose; otherwise start on the current term.
           list.some((term) => term.id === current) ? current : ((list.find((term) => term.isCurrent) ?? list[0])?.id ?? ''),
         );
         setTermsLoading(false);
@@ -39,7 +36,6 @@ export function ScheduleSessionProvider({ children }) {
     return () => controller.abort();
   }, [setTermId]);
 
-  // Only the coordinator screens list students, and only a coordinator may load them.
   useEffect(() => {
     if (!isCoordinator) return undefined;
     const controller = new AbortController();

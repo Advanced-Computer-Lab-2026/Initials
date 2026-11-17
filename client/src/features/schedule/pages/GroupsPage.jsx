@@ -1,3 +1,4 @@
+import { TermPicker } from '../components/ScheduleLayout';
 import DataTable from '../../../components/DataTable'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
@@ -18,9 +19,6 @@ import {
 } from '../components/ui'
 import { TUTORIALS_PER_GROUP } from '../utils/groups'
 
-// Coordinator (Req 28 / 29): every group in the term with its tutorials.
-// A group holds the shared lectures and days off; each tutorial adds its
-// own tutorial and lab sessions on top.
 export default function GroupsPage() {
   const { termId, term } = useScheduleSession();
   const location = useLocation();
@@ -74,9 +72,7 @@ export default function GroupsPage() {
     <>
       <PageHeader
         title="Groups and tutorials"
-        description={`Each group has ${TUTORIALS_PER_GROUP} tutorials (group 1: tutorials 1–${TUTORIALS_PER_GROUP}, group 2: ${
-          TUTORIALS_PER_GROUP + 1
-        }–${TUTORIALS_PER_GROUP * 2}, and so on). Tutorials share their group's lectures and days off. Students can only be placed in published tutorials.`}
+        description="Open a group to manage its tutorials. Publish a tutorial when it is ready for student placement."
         actions={
           <Link to="/coordinator/groups/new" className={buttonPrimary}>
             New group
@@ -85,6 +81,7 @@ export default function GroupsPage() {
       />
 
       <div className="mb-4 flex flex-wrap items-end gap-4">
+        <TermPicker />
         <label className="text-sm">
           <span className="mb-1 block font-medium">Major</span>
           <select className={`${inputClass} w-40`} value={major} onChange={(event) => setMajor(event.target.value)}>
@@ -108,7 +105,7 @@ export default function GroupsPage() {
         <ErrorNotice error={error} onRetry={reload} />
       ) : groups.length === 0 ? (
         <EmptyState
-          title="No groups yet"
+          title={major ? `No ${major} groups this term` : "No groups yet"}
           action={
             <Link to="/coordinator/groups/new" className={buttonPrimary}>
               Create the first group
@@ -118,18 +115,16 @@ export default function GroupsPage() {
           Start with a group: choose its lectures and days off. Then add tutorials to it.
         </EmptyState>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-2">
           {groups.map((group) => {
             const full = group.tutorials.length >= TUTORIALS_PER_GROUP;
             const workweekOff = group.daysOff.filter((day) => day !== 'Friday');
 
             return (
-              <section key={group.id} className="panel overflow-hidden" aria-labelledby={`group-${group.id}`}>
-                <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line bg-paper/60 px-4 py-3">
+              <details key={group.id} name="schedule-group" className="panel overflow-hidden" aria-labelledby={`group-${group.id}`}>
+                <summary className="group-summary"><strong id={`group-${group.id}`}>{group.major} / Semester {group.semester} / Group {group.groupNumber}</strong><span>{group.tutorials.length} / {TUTORIALS_PER_GROUP} tutorials</span></summary>
+                <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-paper/60 px-4 py-3">
                   <div>
-                    <h2 id={`group-${group.id}`} className="text-lg font-bold">
-                      {group.major} semester {group.semester}, group {group.groupNumber}
-                    </h2>
                     <p className="text-sm text-muted">
                       Tutorials {group.tutorialRange.from}–{group.tutorialRange.to}. Lectures:{' '}
                       {group.courseCodes.join(', ') || 'none'}. Days off:{' '}
@@ -208,7 +203,7 @@ export default function GroupsPage() {
                     </DataTable>
                   </div>
                 )}
-              </section>
+              </details>
             );
           })}
         </div>

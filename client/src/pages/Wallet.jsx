@@ -26,7 +26,7 @@ export default function Wallet() {
 
   return (
     <div className="page page-narrow">
-      <PageHeader title="Wallet" description="Refunds are added to your balance and payments are taken from it." />
+      <PageHeader title="Wallet" />
 
       {loading && <Loading label="Loading your wallet…" />}
       {error && <ErrorNotice error={error} title="Your wallet could not be loaded" onRetry={() => { setLoading(true); setReload((value) => value + 1) }} />}

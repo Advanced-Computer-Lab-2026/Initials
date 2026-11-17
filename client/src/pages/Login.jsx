@@ -22,7 +22,6 @@ export default function Login() {
       const user = await login(email.trim(), password)
       navigate(homePathForUser(user), { replace: true })
     } catch (err) {
-      // The server sends the same "Invalid credentials" for an unknown email and a wrong password.
       setError(err.response?.data?.message || 'We couldn’t sign you in. Check your connection and try again.')
     } finally {
       setSubmitting(false)

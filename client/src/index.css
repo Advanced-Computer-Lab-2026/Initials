@@ -1,9 +1,7 @@
 @import "tailwindcss";
 @import "./styles/theme.css";
 @import "./styles/app.css" layer(components);
-
-/* Tailwind colour names used by the schedule and admin screens, mapped onto the theme tokens
-   so utilities such as text-ink or bg-surface follow the light and dark themes. */
+@import "./styles/shell.css" layer(components);
 @theme inline {
   --color-page: var(--bg-page);
   --color-surface: var(--bg-surface);
@@ -61,6 +59,11 @@
     letter-spacing: -0.015em;
   }
 
+  h1, h2 {
+    font-family: var(--font-heading);
+    font-weight: 600;
+  }
+
   a {
     color: var(--accent);
     text-underline-offset: 3px;
@@ -74,8 +77,6 @@
   button:not(:disabled), select:not(:disabled), summary, [role="button"], [role="tab"] {
     cursor: pointer;
   }
-
-  /* Plain form controls get the themed look; utility classes can still override it. */
   input:where(:not([type="checkbox"], [type="radio"], [type="file"])), select, textarea {
     width: 100%;
     min-height: 40px;
@@ -152,14 +153,9 @@
     cursor: progress;
   }
 }
-
-/* Hatched background for days with no classes on the weekly schedule. */
 .day-off {
   background-image: repeating-linear-gradient(135deg, transparent 0 9px, var(--accent-soft) 9px 10px);
 }
-
-/* Printing the weekly schedule and the transcript: landscape so the whole week fits,
-   light paper colours whichever theme is on screen, and no navigation on the page. */
 @media print {
   @page {
     size: A4 landscape;
@@ -169,20 +165,20 @@
   :root, :root[data-theme="light"] {
     --bg-page: #ffffff;
     --bg-surface: #ffffff;
-    --bg-raised: #f1f6f1;
+    --bg-raised: #e4ddc2;
     --bg-input: #ffffff;
-    --border: #b9cdbd;
-    --border-subtle: #d9e6db;
-    --text: #051f20;
-    --text-muted: #40665a;
-    --accent: #235347;
-    --accent-soft: rgb(35 83 71 / 9%);
-    --lecture: #0b2b26;
-    --lecture-soft: #bfddc6;
-    --tutorial: #235347;
-    --tutorial-soft: #ddefe0;
-    --lab: #3f6b55;
-    --lab-soft: #f1f8f1;
+    --border: #cfc29b;
+    --border-subtle: #dfd7bc;
+    --text: #2a2418;
+    --text-muted: #5e5642;
+    --accent: #6b5b3d;
+    --accent-soft: rgb(138 118 80 / 14%);
+    --lecture: #4a3f25;
+    --lecture-soft: #dbcea5;
+    --tutorial: #3a4230;
+    --tutorial-soft: #d5dacb;
+    --lab: #1f2418;
+    --lab-soft: #8e977d;
   }
 
   body {
@@ -197,8 +193,6 @@
   .app-content {
     padding: 0 !important;
   }
-
-  /* Shrink the schedule page so all six days fit on one sheet. */
   .print-fit {
     zoom: 0.7;
   }

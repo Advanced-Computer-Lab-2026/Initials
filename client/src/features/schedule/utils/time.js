@@ -37,7 +37,6 @@ export function sortSessions(sessions) {
   );
 }
 
-// Returns the ids of overlapping sessions plus readable conflict pairs.
 export function findConflicts(sessions) {
   const ids = new Set();
   const pairs = [];
@@ -62,8 +61,6 @@ export function findConflicts(sessions) {
   return { ids, pairs };
 }
 
-// Convert a populated Slot (slot.courseOffering.course) into the
-// session shape the backend uses for Req 31 / Req 34.
 export function slotToSession(slot) {
   const course = slot.courseOffering?.course;
   return {

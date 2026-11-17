@@ -1,14 +1,12 @@
-// Req 96: the submitting advisor confirms withdrawing a Pending extra-hours request.
 import { useEffect, useState } from 'react'
 import api from '../../api/axios'
-import { apiErrorMessage, disabledStyle, formatEGP, styles } from './extraHoursFormat'
+import { apiErrorMessage, formatEGP } from './extraHoursFormat'
 
 export default function WithdrawDialog({ request, onCancel, onDone, onConflict }) {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState(false)
 
-  // Escape closes the dialog, but not while the withdrawal is being saved.
   useEffect(() => {
     function onKeyDown(event) {
       if (event.key === 'Escape' && !sending) onCancel()
@@ -52,7 +50,7 @@ export default function WithdrawDialog({ request, onCancel, onDone, onConflict }
         role="dialog"
         aria-modal="true"
         aria-labelledby="withdraw-dialog-title"
-        style={{ ...styles.card, width: 'min(480px, 100%)', display: 'flex', flexDirection: 'column', gap: 16 }}
+        className="eh-card" style={{ width: 'min(480px, 100%)', display: 'flex', flexDirection: 'column', gap: 16 }}
       >
         <h2 id="withdraw-dialog-title" style={{ margin: 0, fontSize: 20 }}>
           Withdraw this request?
@@ -63,7 +61,7 @@ export default function WithdrawDialog({ request, onCancel, onDone, onConflict }
         </p>
 
         {error && (
-          <p role="alert" style={{ ...styles.errorText, margin: 0, fontWeight: 600 }}>
+          <p role="alert" className="text-danger" style={{ margin: 0, fontWeight: 600 }}>
             {error}
           </p>
         )}
@@ -71,7 +69,7 @@ export default function WithdrawDialog({ request, onCancel, onDone, onConflict }
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
           <button
             type="button"
-            style={{ ...styles.secondaryButton, ...(sending ? disabledStyle : {}) }}
+            className="btn btn-secondary"
             onClick={onCancel}
             disabled={sending}
           >
@@ -80,7 +78,7 @@ export default function WithdrawDialog({ request, onCancel, onDone, onConflict }
           {!conflict && (
             <button
               type="button"
-              style={{ ...styles.dangerButton, ...(sending ? disabledStyle : {}) }}
+              className="btn btn-danger"
               onClick={handleConfirm}
               disabled={sending}
               autoFocus

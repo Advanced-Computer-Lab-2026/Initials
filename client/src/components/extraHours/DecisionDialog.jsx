@@ -1,22 +1,20 @@
-// Req 87: the coordinator confirms Approve or Reject with a required response note.
 import { useEffect, useState } from 'react'
 import api from '../../api/axios'
 import { CostTable, EligibilitySummary } from './ExtraHoursUi'
-import { MAX_NOTE_LENGTH, apiErrorMessage, disabledStyle, formatEGP, styles } from './extraHoursFormat'
+import { MAX_NOTE_LENGTH, apiErrorMessage, formatEGP } from './extraHoursFormat'
 
 const CONFLICT_MESSAGE = 'Already decided by another coordinator. The list has been reloaded.'
 
 export default function DecisionDialog({ request, decision, onCancel, onDone, onConflict }) {
   const [note, setNote] = useState('')
   const [sending, setSending] = useState(false)
-  const [error, setError] = useState(null) // { message, reasons }
+  const [error, setError] = useState(null)
   const [conflict, setConflict] = useState(false)
 
   const approving = decision === 'Approved'
   const trimmedLength = note.trim().length
   const canConfirm = !sending && !conflict && trimmedLength > 0 && trimmedLength <= MAX_NOTE_LENGTH
 
-  // Escape closes the dialog, but not while the decision is being saved.
   useEffect(() => {
     function onKeyDown(event) {
       if (event.key === 'Escape' && !sending) onCancel()
@@ -64,21 +62,13 @@ export default function DecisionDialog({ request, decision, onCancel, onDone, on
         role="dialog"
         aria-modal="true"
         aria-labelledby="decision-dialog-title"
-        style={{
-          ...styles.card,
-          width: 'min(620px, 100%)',
-          maxHeight: 'calc(100vh - 32px)',
-          overflowY: 'auto',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 16,
-        }}
+        className="eh-card" style={{ width: 'min(620px, 100%)', maxHeight: 'calc(100vh - 32px)', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}
       >
         <div>
           <h2 id="decision-dialog-title" style={{ margin: '0 0 6px', fontSize: 20 }}>
             {approving ? 'Approve this request?' : 'Reject this request?'}
           </h2>
-          <p style={{ ...styles.muted, margin: 0 }}>
+          <p className="muted" style={{ margin: 0 }}>
             {approving
               ? `Approval confirms the eligibility rules and the cost of ${formatEGP(request.totalCost)}. ` +
                 'The student can then choose how to pay. The extra hours are not activated until they pay or defer.'
@@ -95,16 +85,16 @@ export default function DecisionDialog({ request, decision, onCancel, onDone, on
           <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>Eligibility summary</h3>
           <EligibilitySummary eligibility={request.eligibility} />
           {approving && (
-            <p style={{ ...styles.muted, margin: '8px 0 0', fontSize: 14 }}>
+            <p className="muted" style={{ margin: '8px 0 0', fontSize: 14 }}>
               When you confirm, the server re-checks eligibility with the student&apos;s current data.
             </p>
           )}
         </section>
 
-        <label style={styles.label}>
+        <label className="field">
           Response note (required)
           <textarea
-            style={{ ...styles.input, minHeight: 96, resize: 'vertical' }}
+            style={{ minHeight: 96, resize: 'vertical' }}
             value={note}
             maxLength={MAX_NOTE_LENGTH}
             onChange={(e) => setNote(e.target.value)}
@@ -112,7 +102,7 @@ export default function DecisionDialog({ request, decision, onCancel, onDone, on
             autoFocus
           />
           <span
-            style={{ alignSelf: 'flex-end', fontSize: 13, fontWeight: 400, ...styles.muted }}
+            className="muted" style={{ alignSelf: 'flex-end', fontSize: 13, fontWeight: 400 }}
             aria-live="polite"
           >
             {note.length} / {MAX_NOTE_LENGTH}
@@ -120,7 +110,7 @@ export default function DecisionDialog({ request, decision, onCancel, onDone, on
         </label>
 
         {error && (
-          <div role="alert" style={{ ...styles.errorText, fontSize: 14 }}>
+          <div role="alert" className="text-danger" style={{ fontSize: 14 }}>
             <strong>{error.message}</strong>
             {error.reasons?.length > 0 && (
               <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
@@ -135,7 +125,7 @@ export default function DecisionDialog({ request, decision, onCancel, onDone, on
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
           <button
             type="button"
-            style={{ ...styles.secondaryButton, ...(sending ? disabledStyle : {}) }}
+            className="btn btn-secondary"
             onClick={onCancel}
             disabled={sending}
           >
@@ -144,10 +134,7 @@ export default function DecisionDialog({ request, decision, onCancel, onDone, on
           {!conflict && (
             <button
               type="button"
-              style={{
-                ...(approving ? styles.primaryButton : styles.dangerButton),
-                ...(canConfirm ? {} : disabledStyle),
-              }}
+              className={approving ? 'btn btn-primary' : 'btn btn-danger'}
               onClick={handleConfirm}
               disabled={!canConfirm}
             >

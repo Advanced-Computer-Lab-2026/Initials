@@ -1,14 +1,4 @@
-// Req 86: the four filter dropdowns plus 'Clear filters'. The page owns the values (they live
-// in the URL); this component only shows them and reports changes.
-import {
-  DECISIONS,
-  SETTLEMENT_OPTIONS,
-  SETTLEMENT_STATUSES,
-  disabledStyle,
-  optionLabel,
-  statusLabel,
-  styles,
-} from './extraHoursFormat'
+import { DECISIONS, SETTLEMENT_OPTIONS, SETTLEMENT_STATUSES, optionLabel, statusLabel } from './extraHoursFormat'
 
 export default function ExtraHoursFilters({ values, advisors, advisorsStatus, onChange, onClear, canClear }) {
   const advisorKnown = !values.advisor || advisors.some((a) => String(a.id) === values.advisor)
@@ -22,16 +12,15 @@ export default function ExtraHoursFilters({ values, advisors, advisorsStatus, on
         alignItems: 'end',
       }}
     >
-      <label style={styles.label}>
+      <label className="field">
         Advisor
         <select
-          style={styles.input}
+          
           value={values.advisor}
           onChange={(e) => onChange('advisor', e.target.value)}
           disabled={advisorsStatus === 'loading'}
         >
           <option value="">{advisorsStatus === 'loading' ? 'Loading advisors…' : 'All'}</option>
-          {/* Keeps the dropdown honest if the URL holds an id that is not in the list. */}
           {!advisorKnown && <option value={values.advisor}>Unknown advisor</option>}
           {advisors.map((advisor) => (
             <option key={advisor.id} value={advisor.id}>
@@ -40,13 +29,13 @@ export default function ExtraHoursFilters({ values, advisors, advisorsStatus, on
           ))}
         </select>
         {advisorsStatus === 'error' && (
-          <span style={{ ...styles.errorText, fontSize: 13, fontWeight: 400 }}>Could not load advisors.</span>
+          <span className="text-danger" style={{ fontSize: 13, fontWeight: 400 }}>Could not load advisors.</span>
         )}
       </label>
 
-      <label style={styles.label}>
+      <label className="field">
         Decision
-        <select style={styles.input} value={values.decision} onChange={(e) => onChange('decision', e.target.value)}>
+        <select  value={values.decision} onChange={(e) => onChange('decision', e.target.value)}>
           <option value="">All</option>
           {DECISIONS.map((decision) => (
             <option key={decision} value={decision}>
@@ -56,10 +45,10 @@ export default function ExtraHoursFilters({ values, advisors, advisorsStatus, on
         </select>
       </label>
 
-      <label style={styles.label}>
+      <label className="field">
         Settlement option
         <select
-          style={styles.input}
+          
           value={values.settlementOption}
           onChange={(e) => onChange('settlementOption', e.target.value)}
         >
@@ -72,10 +61,10 @@ export default function ExtraHoursFilters({ values, advisors, advisorsStatus, on
         </select>
       </label>
 
-      <label style={styles.label}>
+      <label className="field">
         Settlement status
         <select
-          style={styles.input}
+          
           value={values.settlementStatus}
           onChange={(e) => onChange('settlementStatus', e.target.value)}
         >
@@ -90,7 +79,7 @@ export default function ExtraHoursFilters({ values, advisors, advisorsStatus, on
 
       <button
         type="button"
-        style={{ ...styles.secondaryButton, ...(canClear ? {} : disabledStyle) }}
+        className="btn btn-secondary"
         onClick={onClear}
         disabled={!canClear}
       >

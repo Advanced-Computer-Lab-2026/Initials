@@ -1,14 +1,10 @@
-// Req 83: the advisor's form for requesting extra credit hours for one of their advising students.
-// The server prices the request and checks every rule; the form only collects the choices,
-// shows the server's preview and submits.
 import { useEffect, useMemo, useState } from 'react'
 import api from '../../api/axios'
 import { CostTable, EligibilitySummary, StateMessage } from './ExtraHoursUi'
-import { apiErrorMessage, disabledStyle, formatEGP, styles } from './extraHoursFormat'
+import { apiErrorMessage, formatEGP } from './extraHoursFormat'
 
 const MAX_COURSES = 10
 
-// Loads a list once; status is 'loading' until the matching load (by retry count) finishes.
 function useList(url, pick, retry) {
   const [items, setItems] = useState([])
   const [loaded, setLoaded] = useState({ key: null, error: '' })
@@ -27,7 +23,6 @@ function useList(url, pick, retry) {
     return () => {
       cancelled = true
     }
-    // pick is a stable module-level function at every call site.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url, retry])
   const status = loaded.key !== retry ? 'loading' : loaded.error ? 'error' : 'ready'
@@ -44,19 +39,18 @@ export default function NewRequestForm({ onCreated }) {
   const courses = useList('/extra-hours/courses', pickCourses, retry)
 
   const [studentId, setStudentId] = useState('')
-  const [selected, setSelected] = useState([]) // course ids, in the order picked
+  const [selected, setSelected] = useState([])
   const [filter, setFilter] = useState('')
-  const [graduating, setGraduating] = useState('') // '' | 'yes' | 'no'
-  const [preview, setPreview] = useState(null) // server preview for the current choices
-  const [busy, setBusy] = useState('') // '' | 'preview' | 'submit'
-  const [error, setError] = useState(null) // { message, reasons }
+  const [graduating, setGraduating] = useState('')
+  const [preview, setPreview] = useState(null)
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState(null)
 
   const courseById = useMemo(() => new Map(courses.items.map((c) => [String(c.id), c])), [courses.items])
   const totalHours = selected.reduce((sum, id) => sum + (courseById.get(id)?.creditHours ?? 0), 0)
   const visibleCourses = courses.items.filter((c) => courseText(c).toLowerCase().includes(filter.trim().toLowerCase()))
   const ready = Boolean(studentId) && selected.length > 0 && graduating !== ''
 
-  // Any change makes the last preview out of date.
   function changed(update) {
     update()
     setPreview(null)
@@ -112,7 +106,7 @@ export default function NewRequestForm({ onCreated }) {
         tone="error"
         title={students.error || courses.error}
         action={
-          <button type="button" style={styles.secondaryButton} onClick={() => setRetry((n) => n + 1)}>
+          <button type="button" className="btn btn-secondary" onClick={() => setRetry((n) => n + 1)}>
             Try again
           </button>
         }
@@ -132,11 +126,11 @@ export default function NewRequestForm({ onCreated }) {
         event.preventDefault()
         send('submit')
       }}
-      style={{ ...styles.card, display: 'flex', flexDirection: 'column', gap: 16 }}
+      className="eh-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
     >
-      <label style={styles.label}>
+      <label className="field">
         Advising student
-        <select style={styles.input} value={studentId} onChange={(e) => changed(() => setStudentId(e.target.value))}>
+        <select  value={studentId} onChange={(e) => changed(() => setStudentId(e.target.value))}>
           <option value="">Choose a student…</option>
           {students.items.map((s) => (
             <option key={s._id} value={s._id}>
@@ -147,11 +141,11 @@ export default function NewRequestForm({ onCreated }) {
       </label>
 
       <fieldset style={{ border: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <legend style={{ ...styles.label, marginBottom: 8 }}>
+        <legend className="field" style={{ marginBottom: 8 }}>
           Courses ({selected.length}/{MAX_COURSES} chosen · {totalHours} credit hours)
         </legend>
         <input
-          style={styles.input}
+          
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           placeholder="Filter by code or name"
@@ -166,7 +160,7 @@ export default function NewRequestForm({ onCreated }) {
             backgroundColor: 'var(--bg-input)',
           }}
         >
-          {visibleCourses.length === 0 && <p style={{ ...styles.muted, margin: 0, padding: 12 }}>No courses match this filter.</p>}
+          {visibleCourses.length === 0 && <p className="muted" style={{ margin: 0, padding: 12 }}>No courses match this filter.</p>}
           {visibleCourses.map((c) => {
             const id = String(c.id)
             const checked = selected.includes(id)
@@ -186,7 +180,7 @@ export default function NewRequestForm({ onCreated }) {
               >
                 <input type="checkbox" checked={checked} disabled={blocked} onChange={() => toggleCourse(id)} />
                 <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{courseText(c)}</span>
-                <span style={{ ...styles.muted, whiteSpace: 'nowrap' }}>{c.creditHours} h</span>
+                <span className="muted" style={{ whiteSpace: 'nowrap' }}>{c.creditHours} h</span>
               </label>
             )
           })}
@@ -194,7 +188,7 @@ export default function NewRequestForm({ onCreated }) {
       </fieldset>
 
       <fieldset style={{ border: 'none', margin: 0, padding: 0 }}>
-        <legend style={{ ...styles.label, marginBottom: 8 }}>Is the student graduating within one year?</legend>
+        <legend className="field" style={{ marginBottom: 8 }}>Is the student graduating within one year?</legend>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
           {[
             ['yes', 'Yes (may go up to the 34-hour maximum)'],
@@ -215,7 +209,7 @@ export default function NewRequestForm({ onCreated }) {
       </fieldset>
 
       <p style={{ margin: 0 }}>
-        <span style={styles.muted}>Requested hours: </span>
+        <span className="muted">Requested hours: </span>
         <strong>{totalHours}</strong>
       </p>
 
@@ -231,7 +225,7 @@ export default function NewRequestForm({ onCreated }) {
             border: `1px solid ${preview.eligible ? 'var(--accent)' : 'var(--danger)'}`,
           }}
         >
-          <strong style={preview.eligible ? { color: 'var(--accent)' } : styles.errorText}>
+          <strong className={preview.eligible ? 'text-success' : 'text-danger'}>
             {preview.eligible
               ? `Eligible. Total cost ${formatEGP(preview.totalCost)}.`
               : 'Not eligible for these extra hours.'}
@@ -242,7 +236,7 @@ export default function NewRequestForm({ onCreated }) {
       )}
 
       {error && (
-        <div role="alert" style={styles.errorText}>
+        <div role="alert" className="text-danger">
           <strong>{error.message}</strong>
           {error.reasons.length > 0 && (
             <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
@@ -257,7 +251,7 @@ export default function NewRequestForm({ onCreated }) {
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <button
           type="button"
-          style={{ ...styles.secondaryButton, ...(!ready || busy ? disabledStyle : {}) }}
+          className="btn btn-secondary"
           disabled={!ready || Boolean(busy)}
           onClick={() => send('preview')}
         >
@@ -265,7 +259,7 @@ export default function NewRequestForm({ onCreated }) {
         </button>
         <button
           type="submit"
-          style={{ ...styles.primaryButton, ...(!ready || busy ? disabledStyle : {}) }}
+          className="btn btn-primary"
           disabled={!ready || Boolean(busy)}
         >
           {busy === 'submit' ? 'Submitting…' : 'Submit request'}

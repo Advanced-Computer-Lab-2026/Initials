@@ -1,5 +1,3 @@
-// Requirement 56: create the displayed transcript locally, matching the
-// schedule download flow. jsPDF is loaded only after the student clicks.
 const BRAND = [35, 99, 71]
 const INK = [22, 59, 50]
 const MUTED = [82, 114, 100]

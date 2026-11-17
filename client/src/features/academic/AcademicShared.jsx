@@ -1,10 +1,8 @@
 import DataTable from '../../components/DataTable'
 import { Badge, ErrorNotice, Loading } from '../../components/ui'
 
-// Shared pieces used by requirements 54, 55 and 61.
 const examLabels = { regular: 'Regular', 'first-makeup': 'First makeup', 'second-makeup': 'Second makeup' }
 
-// Loading and error states for one useAcademicResource result. `label` finishes "Loading …".
 export function ResourceStatus({ resource, label }) {
   if (resource.loading) return <Loading label={`Loading ${label}…`} />
   if (resource.error) return <ErrorNotice error={resource.error} title={`The ${label} could not be loaded`} onRetry={resource.retry} />

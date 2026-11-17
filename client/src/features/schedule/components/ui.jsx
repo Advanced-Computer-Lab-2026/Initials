@@ -1,7 +1,5 @@
 import { Badge, EmptyState, ErrorNotice as SharedErrorNotice, Notice, PageHeader } from '../../../components/ui'
 
-// Building blocks for the schedule screens. Most are the app-wide ones, re-exported
-// so every schedule page imports from one place.
 export { EmptyState, Notice, PageHeader }
 
 export const inputClass = 'block'
@@ -19,7 +17,6 @@ export function Field({ label, htmlFor, hint, children }) {
   )
 }
 
-// With a retry button the error is about loading; without one it follows an action the user took.
 export function ErrorNotice({ error, onRetry }) {
   return <SharedErrorNotice error={error} onRetry={onRetry} title={onRetry ? 'This could not be loaded' : 'That change was not saved'} />
 }
@@ -37,7 +34,6 @@ export function StatusPill({ published }) {
   return <Badge tone={published ? 'success' : 'neutral'}>{published ? 'Published' : 'Draft'}</Badge>
 }
 
-// Shown while no term can be selected yet.
 export function NeedsTerm() {
   return (
     <EmptyState title="No academic term yet">

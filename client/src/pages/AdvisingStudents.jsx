@@ -4,6 +4,7 @@ import { API_BASE_URL, authHeader } from '../api/axios'
 import { demoStudents } from '../demoData'
 import DataTable from '../components/DataTable'
 import FilterBar from '../components/FilterBar'
+import Pagination from '../components/Pagination'
 import Icon from '../components/Icon'
 import { Badge, EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../components/ui'
 import StudentScheduleCard from '../features/student-details/StudentScheduleCard'
@@ -13,7 +14,6 @@ const emptyFilters = { advisor: '', major: '', advisingReason: '', scheduleStatu
 const emptyOptions = { advisors: [], majors: [], advisingReasons: [], scheduleStatuses: [], pendingRequestTypes: [] }
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-// Sample data for previewing the page without a backend: open it with ?demo=1.
 function getDemoFilterOptions() {
   const unique = (values) => [...new Set(values.filter(Boolean))].sort()
   return {
@@ -31,7 +31,6 @@ function formatUpdatedAt(value) {
   return Number.isNaN(date.getTime()) ? '—' : dateFormat.format(date)
 }
 
-// One advising student in full: profile, weekly schedule and records.
 function StudentView({ studentId, demoMode, onBack }) {
   const [student, setStudent] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -112,8 +111,8 @@ function AdvisingStudents() {
   const [filters, setFilters] = useState(emptyFilters)
   const [filterOptions, setFilterOptions] = useState(() => demoMode ? getDemoFilterOptions() : emptyOptions)
   const [selectedId, setSelectedId] = useState('')
+  const [page, setPage] = useState(1)
 
-  // The server does the searching and filtering; the page reloads the list whenever either changes.
   useEffect(() => {
     const controller = new AbortController()
     const params = new URLSearchParams()
@@ -153,7 +152,8 @@ function AdvisingStudents() {
     return () => controller.abort()
   }, [search, filters, demoMode, reload])
 
-  // The search and filters live in this component's state, so they are still set on the way back.
+  useEffect(() => { setPage(1) }, [search, filters])
+
   if (selectedId) return <StudentView studentId={selectedId} demoMode={demoMode} onBack={() => setSelectedId('')} />
 
   const plain = (values) => values.map((value) => ({ value, text: value }))
@@ -165,10 +165,12 @@ function AdvisingStudents() {
     { key: 'pendingRequestType', label: 'Pending request', all: 'Any request', options: plain(filterOptions.pendingRequestTypes) },
   ].map((field) => ({ ...field, value: filters[field.key] }))
   const filtered = search !== '' || fields.some((field) => field.value !== '')
+  const pageSize = 10
+  const pageStudents = students.slice((page - 1) * pageSize, page * pageSize)
 
   return (
     <div className="page">
-      <PageHeader title="Advising students" description="Every advising student, including those assigned to other advisors. Select a student to see their profile, schedule and records." />
+      <PageHeader title="Advising students" description="View all advising students, including other advisors’ students." />
 
       {demoMode && <div style={{ marginBottom: 16 }}><Notice title="Sample data">You’re previewing this page with made-up students. Remove ?demo=1 from the address to see real ones.</Notice></div>}
 
@@ -190,7 +192,7 @@ function AdvisingStudents() {
         ) : (
           <DataTable>
             <thead><tr><th scope="col">Student</th><th scope="col">Major</th><th scope="col">Advisor</th><th scope="col">Schedule status</th><th scope="col">Waiting on</th><th scope="col">Updated</th></tr></thead>
-            <tbody>{students.map((student) => (
+            <tbody>{pageStudents.map((student) => (
               <tr
                 key={student._id || student.studentId}
                 className="is-clickable"
@@ -217,7 +219,7 @@ function AdvisingStudents() {
           </DataTable>
         )}
 
-      {!loading && !error && <p className="count-note" role="status">{students.length} {students.length === 1 ? 'student' : 'students'}</p>}
+      {!loading && !error && students.length > 0 && <Pagination page={page} pageSize={pageSize} totalItems={students.length} onPageChange={setPage} noun="students" />}
     </div>
   )
 }

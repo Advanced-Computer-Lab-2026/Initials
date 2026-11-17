@@ -1,10 +1,6 @@
 import { SESSION_TYPES, TYPE_LABEL, WEEK_DAYS, sortSessions, timeRange, toMinutes, typeKey } from '../utils/time'
 import { sessionGroupLabel, sessionGroupName } from '../utils/groups'
 
-// Reusable weekly schedule: days are rows, time runs left to right,
-// matching the layout of printed GUC schedules.
-// Used by Req 31 (my schedule), Req 34 (swap groups), Req 28/29 (template
-// preview) and Req 30 (assignment preview). Req 49 can print this view.
 
 const LANE_HEIGHT = 104;
 
@@ -20,7 +16,6 @@ const SWATCH = {
   lab: 'bg-lab-soft ring-1 ring-lab',
 };
 
-// Friday is the GUC weekend; only show it if something is scheduled.
 function visibleDays(sessions) {
   return WEEK_DAYS.filter(
     (day) => day !== 'Friday' || sessions.some((session) => session.day === 'Friday'),
@@ -39,7 +34,6 @@ function computeRange(sessions) {
   return { start, end };
 }
 
-// Put overlapping sessions on separate lanes so nothing hides behind anything.
 function assignLanes(daySessions) {
   const laneEnds = [];
   const lanes = new Map();
@@ -122,8 +116,6 @@ function SessionBlock({ session, style, conflict, onClick }) {
   );
 }
 
-// offDays: when given, those days are hatched as days off (used for group
-// previews, where a study day can have no lectures yet).
 export function WeeklyGrid({ sessions, conflictIds, onSessionClick, offDays }) {
   const days = visibleDays(sessions);
   const { start, end } = computeRange(sessions);
@@ -202,7 +194,6 @@ export function WeeklyGrid({ sessions, conflictIds, onSessionClick, offDays }) {
   );
 }
 
-// Compact day-by-day list for narrow screens.
 export function ScheduleAgenda({ sessions, conflictIds, offDays }) {
   const days = visibleDays(sessions);
   const isOff = (day, daySessions) => (offDays ? offDays.includes(day) : daySessions.length === 0);
@@ -250,7 +241,6 @@ export function ScheduleAgenda({ sessions, conflictIds, offDays }) {
   );
 }
 
-// Grid on medium screens and up, agenda list on phones.
 export default function WeeklySchedule({ sessions, conflictIds, onSessionClick, offDays, showLegend = true }) {
   return (
     <div className="space-y-3">

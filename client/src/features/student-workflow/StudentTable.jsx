@@ -5,7 +5,6 @@ import { detailsUrl, formatDate } from './studentFormat.js'
 
 const inactive = (student) => String(student.accountStatus ?? '').toLowerCase() === 'inactive'
 
-// One row per student. Selecting a row opens that student's page, and the page remembers where to come back to.
 function StudentTable({ students }) {
   const location = useLocation()
   const navigate = useNavigate()

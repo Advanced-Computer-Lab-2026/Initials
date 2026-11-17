@@ -5,7 +5,6 @@ import StudentTable from '../student-workflow/StudentTable.jsx'
 import Icon from '../../components/Icon'
 import { EmptyState, ErrorNotice, Notice, PageHeader } from '../../components/ui'
 
-// The search term is kept in the URL (?q=) so going back from a student's page shows the same results.
 function StudentSearch() {
   const [params, setParams] = useSearchParams()
   const initialQuery = params.get('q') ?? ''
@@ -55,7 +54,7 @@ function StudentSearch() {
 
   return (
     <div className="page">
-      <PageHeader title="Find a student" description="Search by student ID, full name or GUC email, then select a student to open their page." />
+      <PageHeader title="Find a student" description="Search by student ID, name, or GUC email." />
 
       <form className="toolbar" onSubmit={handleSubmit} role="search">
         <label className="search-field">

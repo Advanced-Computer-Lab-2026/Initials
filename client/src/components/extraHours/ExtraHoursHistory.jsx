@@ -1,16 +1,12 @@
-// Req 95: the status and decision history of one extra-hours request, oldest first.
-// Used in the coordinator's details panel and on the student's request cards.
 import { useEffect, useState } from 'react'
 import api from '../../api/axios'
 import { DecisionBadge, SettlementBadge } from './ExtraHoursUi'
-import { apiErrorMessage, formatDateTime, historyActorLabel, historyEventLabel, styles } from './extraHoursFormat'
+import { apiErrorMessage, formatDateTime, historyActorLabel, historyEventLabel } from './extraHoursFormat'
 
-// refreshKey: change it (e.g. after a decision or payment choice) to load the history again.
 export default function ExtraHoursHistory({ requestId, viewerRole, refreshKey = '' }) {
   const [history, setHistory] = useState([])
   const [retry, setRetry] = useState(0)
   const loadKey = `${requestId}|${refreshKey}|${retry}`
-  // Which load finished last, and its error. While it differs from loadKey we are loading.
   const [loaded, setLoaded] = useState({ key: null, error: '' })
   const status = loaded.key !== loadKey ? 'loading' : loaded.error ? 'error' : 'ready'
 
@@ -34,7 +30,7 @@ export default function ExtraHoursHistory({ requestId, viewerRole, refreshKey = 
 
   if (status === 'loading') {
     return (
-      <p role="status" style={{ ...styles.muted, margin: 0 }}>
+      <p role="status" className="muted" style={{ margin: 0 }}>
         Loading history…
       </p>
     )
@@ -42,15 +38,15 @@ export default function ExtraHoursHistory({ requestId, viewerRole, refreshKey = 
   if (status === 'error') {
     return (
       <div role="alert" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-        <span style={styles.errorText}>{loaded.error}</span>
-        <button type="button" style={styles.secondaryButton} onClick={() => setRetry((n) => n + 1)}>
+        <span className="text-danger">{loaded.error}</span>
+        <button type="button" className="btn btn-secondary" onClick={() => setRetry((n) => n + 1)}>
           Try again
         </button>
       </div>
     )
   }
   if (history.length === 0) {
-    return <p style={{ ...styles.muted, margin: 0 }}>No history yet.</p>
+    return <p className="muted" style={{ margin: 0 }}>No history yet.</p>
   }
 
   return (
@@ -68,7 +64,6 @@ export default function ExtraHoursHistory({ requestId, viewerRole, refreshKey = 
               marginLeft: 5,
             }}
           >
-            {/* Timeline dot */}
             <span
               aria-hidden="true"
               style={{
@@ -87,14 +82,14 @@ export default function ExtraHoursHistory({ requestId, viewerRole, refreshKey = 
               <DecisionBadge decision={entry.decision} />
               <SettlementBadge status={entry.settlementStatus} />
             </div>
-            <div style={{ ...styles.muted, fontSize: 14, marginTop: 4 }}>
+            <div className="muted" style={{ fontSize: 14, marginTop: 4 }}>
               {formatDateTime(entry.at)}
               {actor ? ` · by ${actor}` : ''}
               {entry.reconstructed ? ' · rebuilt from saved dates' : ''}
             </div>
             {entry.note && (
               <p style={{ margin: '6px 0 0', overflowWrap: 'anywhere' }}>
-                <span style={styles.muted}>Note: </span>
+                <span className="muted">Note: </span>
                 {entry.note}
               </p>
             )}

@@ -5,7 +5,6 @@ import WeeklySchedule, { DaysOffSummary } from '../components/WeeklySchedule'
 import { EmptyState, ErrorNotice, LoadingBlock, NeedsTerm, PageHeader } from '../components/ui'
 import { groupForTutorial, placementLabel } from '../utils/groups'
 
-// Req 34: eligible destination groups for a whole-schedule swap.
 export default function SwapGroupsPage() {
   const { studentId, termId, term } = useScheduleSession();
   const [chosenGroup, setChosenGroup] = useState(null);

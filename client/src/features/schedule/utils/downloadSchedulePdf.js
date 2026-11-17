@@ -1,15 +1,7 @@
 import { TYPE_LABEL, WEEK_DAYS, sortSessions, toMinutes, typeKey } from './time'
 import { placementLabel, sessionGroupLabel } from './groups'
 
-// ============================================================
-// Req 49: download a processed schedule as a PDF.
-// Draws the same weekly grid as the website (days as rows, time
-// left to right, coloured lecture / tutorial / lab blocks, hatched
-// days off) on one landscape A4 page.
-// jspdf is loaded only when the button is clicked.
-// ============================================================
 
-// Same colours as index.css.
 const INK = [22, 59, 50];
 const MUTED = [82, 114, 100];
 const LINE = [182, 211, 189];
@@ -28,7 +20,6 @@ const TRACK_PADDING = 4;
 const HOUR_HEADER = 7;
 const MAX_LANE = 24;
 
-// Friday is the GUC weekend; only show it if something is scheduled.
 function visibleDays(sessions) {
   return WEEK_DAYS.filter(
     (day) => day !== 'Friday' || sessions.some((session) => session.day === 'Friday'),
@@ -45,7 +36,6 @@ function computeRange(sessions) {
   return { start, end };
 }
 
-// Overlapping sessions go on separate lanes (same logic as the website).
 function assignLanes(daySessions) {
   const laneEnds = [];
   const lanes = new Map();
@@ -62,7 +52,6 @@ function assignLanes(daySessions) {
   return { lanes, count: Math.max(1, laneEnds.length) };
 }
 
-// Shorten text with "..." until it fits the given width.
 function fitText(doc, text, maxWidth) {
   const value = String(text ?? '');
   if (doc.getTextWidth(value) <= maxWidth) return value;
@@ -73,7 +62,6 @@ function fitText(doc, text, maxWidth) {
   return `${short.trimEnd()}...`;
 }
 
-// Diagonal stripes inside a rectangle, like the "day off" rows on screen.
 function drawHatch(doc, x, y, width, height, step = 3) {
   doc.setDrawColor(228, 231, 236);
   doc.setLineWidth(0.15);
@@ -149,7 +137,6 @@ function drawLegend(doc, y) {
 function drawSessionBlock(doc, session, x, y, width, height) {
   const colors = TYPE_COLORS[typeKey(session.type)] ?? TYPE_COLORS.lecture;
 
-  // Background and the coloured bar on the left.
   doc.setFillColor(...colors.soft);
   doc.roundedRect(x, y, width, height, 1, 1, 'F');
   doc.setFillColor(...colors.main);
@@ -159,14 +146,12 @@ function drawSessionBlock(doc, session, x, y, width, height) {
   const textWidth = width - 3.8;
   let textY = y + 1.6;
 
-  // Course code
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(...colors.main);
   doc.text(fitText(doc, session.courseCode, textWidth), textX, textY, { baseline: 'top' });
   textY += 3.8;
 
-  // Course name (up to two lines, only if there's room)
   const roomForName = height - 1.6 - 3.8 - 3.4 - 3.1 - 1.2;
   const maxNameLines = Math.max(0, Math.min(2, Math.floor(roomForName / 2.9)));
 
@@ -186,14 +171,12 @@ function drawSessionBlock(doc, session, x, y, width, height) {
     textY += 0.5;
   }
 
-  // Time
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7);
   doc.setTextColor(...colors.main);
   doc.text(`${session.startTime} - ${session.endTime}`, textX, textY, { baseline: 'top' });
   textY += 3.4;
 
-  // Type, group and room
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(6.8);
   doc.setTextColor(...MUTED);
@@ -211,7 +194,6 @@ export async function downloadSchedulePdf(schedule) {
   drawHeader(doc, schedule, pageWidth);
   drawLegend(doc, PAGE_MARGIN + 22);
 
-  // ---- Grid geometry ----
   const sessions = schedule.sessions;
   const days = visibleDays(sessions);
   const { start, end } = computeRange(sessions);
@@ -236,7 +218,6 @@ export async function downloadSchedulePdf(schedule) {
   const hours = [];
   for (let minute = start; minute <= end; minute += 60) hours.push(minute);
 
-  // ---- Frame and hour header ----
   doc.setFillColor(255, 255, 255);
   doc.setDrawColor(...LINE);
   doc.setLineWidth(0.3);
@@ -256,7 +237,6 @@ export async function downloadSchedulePdf(schedule) {
     });
   }
 
-  // ---- Day rows ----
   let rowY = gridTop + HOUR_HEADER;
 
   rows.forEach((row, index) => {
@@ -267,14 +247,12 @@ export async function downloadSchedulePdf(schedule) {
       drawHatch(doc, PAGE_MARGIN + DAY_COLUMN, rowY, gridWidth - DAY_COLUMN, rowHeight);
     }
 
-    // Hour grid lines
     doc.setDrawColor(234, 237, 241);
     doc.setLineWidth(0.15);
     for (const minute of hours) {
       doc.line(xFor(minute), rowY, xFor(minute), rowY + rowHeight);
     }
 
-    // Day label
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
     doc.setTextColor(...INK);
@@ -287,7 +265,6 @@ export async function downloadSchedulePdf(schedule) {
       doc.text('Day off', PAGE_MARGIN + 4, labelY + 2.2, { baseline: 'middle' });
     }
 
-    // Session blocks
     for (const session of row.daySessions) {
       const left = xFor(toMinutes(session.startTime));
       const right = xFor(toMinutes(session.endTime));
@@ -302,7 +279,6 @@ export async function downloadSchedulePdf(schedule) {
       );
     }
 
-    // Line under the row
     if (index < rows.length - 1) {
       doc.setDrawColor(...LINE);
       doc.setLineWidth(0.3);
@@ -312,13 +288,11 @@ export async function downloadSchedulePdf(schedule) {
     rowY += rowHeight;
   });
 
-  // Day column divider and header underline
   doc.setDrawColor(...LINE);
   doc.setLineWidth(0.3);
   doc.line(PAGE_MARGIN + DAY_COLUMN, gridTop, PAGE_MARGIN + DAY_COLUMN, gridTop + gridHeight);
   doc.line(PAGE_MARGIN, gridTop + HOUR_HEADER, PAGE_MARGIN + gridWidth, gridTop + HOUR_HEADER);
 
-  // ---- Days off summary ----
   const daysOff = (schedule.daysOff ?? []).filter((day) => day !== 'Friday');
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);

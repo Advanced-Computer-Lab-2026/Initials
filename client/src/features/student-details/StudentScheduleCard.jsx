@@ -4,7 +4,6 @@ import WeeklySchedule, { DaysOffSummary } from '../schedule/components/WeeklySch
 import { placementLabel } from '../schedule/utils/groups'
 import { Badge, EmptyState, ErrorNotice, Loading, Notice } from '../../components/ui'
 
-// All staff views read the same saved schedule as the student portal.
 function StudentScheduleCard({ studentId }) {
   const [selectedTerm, setSelectedTerm] = useState(null)
   const [version, setVersion] = useState(0)
@@ -47,7 +46,6 @@ function StudentScheduleCard({ studentId }) {
 
         {!loading && schedule && (
           <>
-            {/* Req 31: staff see every stage; the student sees it only from Ready for Student Review on. */}
             {schedule.status === 'Draft' && schedule.complete === false && (
               <Notice title="This draft is incomplete, so the student cannot see it">Still to assign: {(schedule.missing || []).join(', ')}.</Notice>
             )}

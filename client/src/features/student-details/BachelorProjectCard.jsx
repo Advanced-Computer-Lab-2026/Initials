@@ -18,7 +18,6 @@ export default function BachelorProjectCard({ studentId, onSaved, onEligibilityC
   useEffect(() => {
     function refresh(event) {
       if (event.detail.studentId !== studentId || event.detail.source !== 'draft') return
-      // The project form only supports Winter and Spring; summer drafts remain independent.
       if (!/^(Winter|Spring) /.test(event.detail.term.name)) return
       setTermId(event.detail.term.id)
       if (event.detail.saved) setReload(value => value + 1)

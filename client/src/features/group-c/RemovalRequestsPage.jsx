@@ -3,11 +3,10 @@ import api from '../../api/axios'
 import DataTable from '../../components/DataTable'
 import FilterBar from '../../components/FilterBar'
 import Icon from '../../components/Icon'
+import Pagination from '../../components/Pagination'
 import { EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../../components/ui'
 import { CourseCell, PersonCell, StatusBadge, errorText, formatDate } from './shared'
 
-// Coordinator page for mandatory course removals: list (Req 65), search (66), filter (67),
-// open one request (68) and approve or reject it with a note (69).
 
 const CASE_LABELS = {
   'first-makeup': 'Failed the first makeup',
@@ -16,7 +15,7 @@ const CASE_LABELS = {
   'restricted-pair': 'Restricted course pair',
 }
 const STATUS_OPTIONS = ['Pending', 'Approved', 'Rejected'].map((value) => ({ value, text: value }))
-const emptyFilters = { status: '', advisor: '' }
+const emptyFilters = { status: '', advisor: '', from: '', to: '' }
 
 function RequestView({ id, onBack, onDecided }) {
   const [request, setRequest] = useState(null)
@@ -115,14 +114,15 @@ export default function RemovalRequestsPage() {
   const [reload, setReload] = useState(0)
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState(emptyFilters)
-  const [dates, setDates] = useState({ from: '', to: '' })
-  // Advisors seen in any result so far; the filter needs their ids.
   const [advisors, setAdvisors] = useState(new Map())
   const [selectedId, setSelectedId] = useState('')
+  const [page, setPage] = useState(1)
+  const invalidRange = Boolean(filters.from && filters.to && filters.from > filters.to)
 
   useEffect(() => {
+    if (invalidRange) return
     const controller = new AbortController()
-    const params = { q: search.trim() || undefined, ...filters, ...dates }
+    const params = { q: search.trim() || undefined, ...filters }
     Object.keys(params).forEach((key) => { if (!params[key]) delete params[key] })
     api.get('/mandatory-removals', { params, signal: controller.signal })
       .then(({ data }) => {
@@ -135,18 +135,24 @@ export default function RemovalRequestsPage() {
       })
       .catch((loadError) => { if (!controller.signal.aborted) setError(errorText(loadError)) })
     return () => controller.abort()
-  }, [search, filters, dates, reload])
+  }, [search, filters, invalidRange, reload])
+
+  useEffect(() => { setPage(1) }, [search, filters])
 
   if (selectedId) return <RequestView id={selectedId} onBack={() => setSelectedId('')} onDecided={() => setReload((value) => value + 1)} />
 
   const fields = [
     { key: 'status', label: 'Status', all: 'All statuses', options: STATUS_OPTIONS },
     { key: 'advisor', label: 'Advisor', all: 'All advisors', options: [...advisors.values()].map((advisor) => ({ value: advisor._id, text: advisor.fullName || advisor.email })) },
+    { key: 'from', type: 'date', label: 'Sent from', max: filters.to || undefined },
+    { key: 'to', type: 'date', label: 'Sent to', min: filters.from || undefined },
   ].map((field) => ({ ...field, value: filters[field.key] }))
+  const pageSize = 10
+  const pageRequests = requests?.slice((page - 1) * pageSize, page * pageSize)
 
   return (
     <div className="page">
-      <PageHeader title="Mandatory course removals" description="Requests from advisors to remove a mandatory course from an advising student’s list. Open one to approve or reject it." />
+      <PageHeader title="Mandatory course removals" description="Review advisors’ requests to remove mandatory courses." />
 
       <FilterBar
         search={search}
@@ -154,20 +160,17 @@ export default function RemovalRequestsPage() {
         placeholder="Search by student ID, course code, advisor name or email"
         fields={fields}
         onChange={(key, value) => setFilters((current) => ({ ...current, [key]: value }))}
-        onClear={() => { setSearch(''); setFilters(emptyFilters); setDates({ from: '', to: '' }) }}
+        onClear={() => { setSearch(''); setFilters(emptyFilters) }}
       />
-      <div className="toolbar">
-        <label className="field" style={{ maxWidth: 200 }}><span className="field-label">Sent from</span><input type="date" value={dates.from} onChange={(event) => setDates({ ...dates, from: event.target.value })} /></label>
-        <label className="field" style={{ maxWidth: 200 }}><span className="field-label">Sent to</span><input type="date" value={dates.to} onChange={(event) => setDates({ ...dates, to: event.target.value })} /></label>
-      </div>
 
-      {error ? <ErrorNotice error={error} title="Removal requests could not be loaded" onRetry={() => setReload((value) => value + 1)} />
+      {invalidRange ? <Notice tone="error">The end date must be on or after the start date.</Notice>
+        : error ? <ErrorNotice error={error} title="Removal requests could not be loaded" onRetry={() => setReload((value) => value + 1)} />
         : !requests ? <Loading label="Loading requests…" />
         : requests.length === 0 ? <EmptyState title="No removal requests match">Try a different search, or remove a filter.</EmptyState>
         : (
           <DataTable>
             <thead><tr><th scope="col">Student</th><th scope="col">Course</th><th scope="col">Case</th><th scope="col">Advisor</th><th scope="col">Status</th><th scope="col">Sent</th></tr></thead>
-            <tbody>{requests.map((request) => (
+            <tbody>{pageRequests.map((request) => (
               <tr key={request._id} className="is-clickable" tabIndex={0} aria-label={`Open the request for ${request.student?.studentId}`}
                 onClick={() => setSelectedId(request._id)}
                 onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedId(request._id) } }}>
@@ -181,7 +184,7 @@ export default function RemovalRequestsPage() {
             ))}</tbody>
           </DataTable>
         )}
-      {requests && !error && <p className="count-note" role="status">{requests.length} {requests.length === 1 ? 'request' : 'requests'}</p>}
+      {requests && !error && !invalidRange && <Pagination page={page} pageSize={pageSize} totalItems={requests.length} onPageChange={setPage} noun="removal requests" />}
     </div>
   )
 }

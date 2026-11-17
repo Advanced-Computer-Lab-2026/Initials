@@ -19,7 +19,6 @@ export default function ForgotPassword() {
     }
     setSubmitting(true)
     try {
-      // The page shows its own confirmation, so the automatic toast is switched off.
       await api.post('/auth/forgot-password', { email: email.trim() }, { feedback: false })
       setSent(true)
     } catch (err) {
@@ -33,7 +32,6 @@ export default function ForgotPassword() {
     return (
       <AuthLayout title="Check your email">
         <div className="stack">
-          {/* Worded the same whether or not the account exists, so the page never reveals who has one. */}
           <Notice tone="success">If an account exists for {email.trim()}, we sent it a 6-digit code. The code works once and expires in 15 minutes.</Notice>
           <Link className="btn btn-primary btn-block" to="/reset-password" state={{ email: email.trim() }}>Enter the code</Link>
           <p className="field-hint">Nothing in your inbox? Check the junk folder, or send the code again.</p>

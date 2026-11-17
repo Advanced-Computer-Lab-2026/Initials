@@ -27,7 +27,6 @@ function parsePositive(value) {
   return Number.isInteger(number) && number >= 1 ? number : null;
 }
 
-// Req 28 / 29, level 1: a group's shared lectures and days off.
 export default function LectureGroupEditorPage() {
   const { groupId } = useParams();
   const isEdit = Boolean(groupId);
@@ -72,7 +71,6 @@ export default function LectureGroupEditorPage() {
       : null,
   );
 
-  // Only courses with lectures, and only this group's lecture sessions.
   const offerings = useMemo(
     () =>
       (offeringsQuery.data?.offerings ?? [])
@@ -86,7 +84,6 @@ export default function LectureGroupEditorPage() {
     [offeringsQuery.data, groupNumber],
   );
 
-  // Catalogue courses for this semester that cannot be put in a group yet, and why.
   const unavailable = useMemo(
     () =>
       [
@@ -110,7 +107,6 @@ export default function LectureGroupEditorPage() {
     return index;
   }, [offerings]);
 
-  // Drop selections that don't belong to this group number any more.
   useEffect(() => {
     if (!offeringsQuery.data) return;
     setSelected((current) => current.filter((id) => slotIndex.has(id)));
@@ -133,7 +129,6 @@ export default function LectureGroupEditorPage() {
     const list = [];
     if (!form.term) list.push('Choose a term.');
     if (!semester) list.push('Enter a semester of 1 or more.');
-    // Odd semesters are taught in Winter and even semesters in Spring; summer rounds take any semester.
     const chosenTerm = terms.find((item) => item.id === form.term);
     if (semester && chosenTerm && !semesterFitsSeason(semester, chosenTerm.season)) {
       list.push(`Semester ${semester} is taught in ${seasonForSemester(semester)}: choose a ${seasonForSemester(semester)} term or a summer round.`);

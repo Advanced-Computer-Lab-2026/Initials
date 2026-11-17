@@ -4,7 +4,7 @@ import { PageHeader } from '../components/ui'
 export default function Notifications() {
   return (
     <div className="page page-narrow">
-      <PageHeader title="Notifications" description="Select a notification to mark it as read and open what it refers to." />
+      <PageHeader title="Notifications" description="Opening a notification marks it as read." />
       <NotificationCenter fullPage />
     </div>
   )

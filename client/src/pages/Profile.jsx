@@ -4,12 +4,10 @@ import api from '../api/axios'
 import AdvisorHistoryTable from '../components/AdvisorHistoryTable'
 import { AccountStatus, ErrorNotice, Loading, PageHeader, ROLE_LABELS, initialsOf } from '../components/ui'
 
-// Requirement 4: what a student sees about themselves. A row with no value is left out.
 const STUDENT_ROWS = [
   ['Student ID', (p) => p.studentId], ['Student type', (p) => p.studentType],
   ['Faculty', (p) => p.faculty], ['Major', (p) => p.major],
   ['Current semester', (p) => p.currentSemester], ['Academic standing', (p) => p.academicStanding],
-  // Only advising students have an advisor, so only they get this row.
   ['Advisor', (p) => p.studentType !== 'Advising' ? '' : p.advisor?.fullName ? `${p.advisor.fullName} (${p.advisor.email})` : 'Not assigned yet'],
   ['Advising reason', (p) => p.advisingReason],
   ['Schedule status', (p) => p.scheduleStatus],
@@ -35,7 +33,7 @@ export default function Profile() {
 
   return (
     <div className="page page-narrow">
-      <PageHeader title="My profile" description="Your account details as the university holds them. Contact an administrator if something is wrong." />
+      <PageHeader title="My profile" description="Contact an administrator to correct your details." />
 
       {loading && <Loading label="Loading your profile…" />}
       {error && <ErrorNotice error={error} title="Your profile could not be loaded" onRetry={() => { setLoading(true); setReload((value) => value + 1) }} />}
@@ -76,7 +74,6 @@ export default function Profile() {
             </section>
           )}
 
-          {/* Kept for every teaching assistant who has ever advised, whether or not they still do. */}
           {profile.role === 'ta' && (profile.inAdvisingSystem || profile.advisingHistory?.length > 0) && (
             <section className="panel">
               <div className="panel-header"><div><h2>Advising history</h2><p>Every student you have advised, current and past.</p></div></div>

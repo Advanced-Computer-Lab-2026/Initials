@@ -9,7 +9,6 @@ const TABS = [
   { id: 'preferences', label: 'Scheduling preferences' },
 ]
 
-// An advising student's academic records and submitted preferences, one tab each.
 export default function AdvisingStudentRecords({ studentId }) {
   const [activeTab, setActiveTab] = useState('history')
 

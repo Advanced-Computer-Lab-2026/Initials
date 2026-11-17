@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom'
 import Icon from './Icon'
 
-// Building blocks shared by every screen, so headings, messages and empty states look the same everywhere.
 
 export function PageHeader({ title, description, actions, backTo, backLabel }) {
   return (
@@ -33,7 +32,6 @@ export function Notice({ tone = 'info', title, children, action }) {
   )
 }
 
-// `error` may be an Error or a plain message.
 export function ErrorNotice({ error, title = 'This could not be loaded', onRetry }) {
   const message = typeof error === 'string' ? error : error?.message
   return (
@@ -75,5 +73,4 @@ export function initialsOf(name) {
 
 export const ROLE_LABELS = { administrator: 'Administrator', coordinator: 'Coordinator', dr: 'Instructor', ta: 'Teaching assistant', student: 'Student' }
 
-// An advisor is not a role: it is a teaching assistant a coordinator has added to the advising system.
 export const isAdvisor = (user) => user?.role === 'ta' && user.inAdvisingSystem === true

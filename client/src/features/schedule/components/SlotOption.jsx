@@ -6,8 +6,6 @@ const SELECTED = {
   lab: 'border-lab bg-lab-soft ring-1 ring-lab',
 };
 
-// One selectable session in the group / tutorial editors.
-// `blockedReason` disables it and explains why (e.g. "Day off").
 export default function SlotOption({ slot, selected, blockedReason, readOnly, onToggle }) {
   const blocked = Boolean(blockedReason) && !selected;
 

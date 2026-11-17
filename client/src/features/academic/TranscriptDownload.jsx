@@ -2,7 +2,6 @@ import { useState } from 'react'
 import Icon from '../../components/Icon'
 import { downloadTranscriptPdf } from './downloadTranscriptPdf'
 
-// Builds the PDF in the browser, the same way the weekly schedule download does.
 export default function TranscriptDownload({ transcript }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)

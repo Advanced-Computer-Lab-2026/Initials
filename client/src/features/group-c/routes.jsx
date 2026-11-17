@@ -8,16 +8,12 @@ import PlanReviewsPage from './PlanReviewsPage'
 import ExitExamReviewsPage from './ExitExamReviewsPage'
 import MyGraduationPage from './MyGraduationPage'
 
-// Group C routes: mandatory removals (64-69), graduation plans (103-107, 110-114), exit exams (108, 109, 115).
-// App.jsx mounts each list inside the portal layout, behind the matching role check.
 
-// Only teaching assistants who are currently advisors.
 function AdvisorOnly({ children }) {
   const { user } = useAuth()
   return user.inAdvisingSystem ? children : <Navigate to="/dashboard" replace />
 }
 
-// Only advising students have a graduation plan.
 function AdvisingStudentOnly({ children }) {
   const { user } = useAuth()
   return user.studentType === 'Advising' ? children : <Navigate to="/dashboard" replace />

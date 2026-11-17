@@ -74,10 +74,8 @@ const termLabel = (term) => {
   return `${term.season || ''} ${term.academicYear || ''}`.trim() || term._id;
 };
 
-// Lectures go to instructors (Dr); tutorials and labs go to teaching assistants.
 const staffTypeForSlot = (slotType) => (slotType === 'lecture' ? 'dr' : 'ta');
 const STAFF_LABEL = { dr: 'Instructor', ta: 'Teaching assistant' };
-// Someone with no majors recorded can teach any major.
 const teachesMajor = (person, major) => !person?.majors?.length || person.majors.includes(major);
 
 const instructorLabel = (instructor) => {
@@ -88,13 +86,11 @@ const instructorLabel = (instructor) => {
 
 const getId = (value) => (typeof value === 'string' ? value : value?._id || '');
 
-// Group 1 owns tutorials 1-10, group 2 owns 11-20, and so on (same rule as the schedule groups).
 const TUTORIALS_PER_GROUP = 10;
 const STUDENTS_PER_SECTION = 30;
 const lectureGroupOf = (sectionNumber) => Math.ceil(Number(sectionNumber) / TUTORIALS_PER_GROUP);
 
 const NO_SESSIONS = { lecture: 0, tutorial: 0, lab: 0 };
-// Sessions one student attends per week, fixed by the course's hours (2 hours = 1 session).
 const perWeekOf = (course) => (course && typeof course === 'object'
   ? { lecture: Math.ceil((course.lectureHours || 0) / 2), tutorial: Math.ceil((course.tutorialHours || 0) / 2), lab: Math.ceil((course.labHours || 0) / 2) }
   : NO_SESSIONS);
@@ -104,7 +100,6 @@ const newSession = () => ({ day: 'Saturday', startTime: '08:00', endTime: '10:00
 const sessionsFor = (perWeek, type) => Array.from({ length: perWeek[type] || 1 }, newSession);
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
-// One group has several slots (one per weekly session) that share a capacity, so count each group once.
 const capacityByGroup = (slots, type) => {
   const capacities = new Map();
   for (const slot of slots) {
@@ -113,7 +108,6 @@ const capacityByGroup = (slots, type) => {
   return capacities;
 };
 
-// For every lecture group: its students (the lecture capacity) against the seats its tutorials and labs offer.
 function sectionPlan(slots, perWeek) {
   const sectionTypes = typesFor(perWeek).filter((type) => type !== 'lecture');
   return [...capacityByGroup(slots, 'lecture').entries()]
@@ -418,7 +412,6 @@ export default function ManageOfferingsPage() {
       capacity: Number(slotPanel.capacity),
       instructor: slotPanel.instructor || null,
     };
-    // Adding sends every weekly session of the group at once; editing changes one slot.
     const payload = editingSlotId
       ? { ...shared, day: slotPanel.day, startTime: slotPanel.startTime, endTime: slotPanel.endTime, room: slotPanel.room.trim() }
       : { ...shared, sessions: slotPanel.sessions.map((row) => ({ ...row, room: row.room.trim() })) };
@@ -493,19 +486,14 @@ export default function ManageOfferingsPage() {
   };
 
   const currentSlotOffering = offerings.find((o) => o._id === slotOfferingId);
-  // Only the people who can teach this kind of slot: instructors for a lecture, teaching assistants otherwise.
   const slotStaffType = staffTypeForSlot(slotPanel?.type);
   const staffTypeOf = (value) => instructors.find((item) => item._id === getId(value))?.staffType || 'dr';
-  // Only people who teach this course: those on the offering's teaching team, or with the course
-  // listed against their name in the teaching directory.
   const slotTeamIds = (currentSlotOffering?.instructors || []).map(getId);
   const slotCourseName = String(currentSlotOffering?.course?.name || '').trim().toLowerCase();
   const teachesSlotCourse = (person) => slotTeamIds.includes(person._id)
     || (slotCourseName !== '' && (person.courseNames || []).some((name) => String(name).trim().toLowerCase() === slotCourseName));
   const currentInstructors = instructors.filter((person) => (person.staffType || 'dr') === slotStaffType && teachesSlotCourse(person));
-  const btn = 'px-4 py-2 rounded-lg font-semibold transition';
 
-  // The offering the slot form is working on, and the numbers its hints show.
   const panelOffering = offerings.find((offering) => offering._id === slotOfferingId);
   const panelPerWeek = perWeekOf(panelOffering?.course);
   const panelGroup = slotPanel && Number(slotPanel.groupNumber) >= 1 ? lectureGroupOf(slotPanel.groupNumber) : null;
@@ -527,10 +515,10 @@ export default function ManageOfferingsPage() {
         @media (prefers-reduced-motion: reduce) { .of-fade,.of-row,.of-slide,.of-pop { animation: none !important; } }
       `}</style>
 
-      <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+      <div className="page-header">
         <div>
-          <h1 className="text-3xl font-bold text-ink">Course offerings</h1>
-          <p className="text-muted mt-1 max-w-2xl">
+          <h1>Course offerings</h1>
+          <p>
             Build term-specific offerings, manage lecture/tutorial/lab groups, and control publication before schedules can use them.
           </p>
         </div>
@@ -541,13 +529,13 @@ export default function ManageOfferingsPage() {
               setDuplicateResult(null);
               setDuplicateError('');
             }}
-            className={`${btn} border border-line text-brand hover:bg-paper`}
+            className="btn btn-secondary"
           >
             Duplicate term
           </button>
           <button
             onClick={openCreateOffering}
-            className={`${btn} bg-brand text-on-brand shadow-md hover:bg-brand-hover`}
+            className="btn btn-primary"
           >
             New offering
           </button>
@@ -567,7 +555,7 @@ export default function ManageOfferingsPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by course code or name"
-            className="w-full sm:w-72 px-4 py-2 rounded-full bg-surface border border-line"
+            className="w-full sm:w-72"
           />
           <select
             value={termFilter}
@@ -619,7 +607,7 @@ export default function ManageOfferingsPage() {
           <p className="text-muted mt-1 mb-5">
             {offerings.length ? 'Try another filter or create an offering for this term.' : 'Create the first course offering to start assigning slots.'}
           </p>
-          <button onClick={openCreateOffering} className={`${btn} bg-brand text-on-brand hover:bg-brand-hover`}>
+          <button onClick={openCreateOffering} className="btn btn-primary">
             Create an offering
           </button>
         </div>
@@ -659,23 +647,19 @@ export default function ManageOfferingsPage() {
                     <div className="flex flex-wrap gap-2">
                       <button
                         onClick={() => togglePublication(offering)}
-                        className={`${btn} text-sm ${
-                          offering.isPublished
-                            ? 'border border-line text-brand hover:bg-paper'
-                            : 'bg-brand text-on-brand hover:bg-brand-hover'
-                        }`}
+                        className="btn btn-secondary btn-sm"
                       >
                         {offering.isPublished ? 'Unpublish' : 'Publish'}
                       </button>
                       <button
                         onClick={() => openEditOffering(offering)}
-                        className={`${btn} text-sm border border-line text-brand hover:bg-brand hover:text-on-brand`}
+                        className="btn btn-secondary btn-sm"
                       >
                         Edit
                       </button>
                       <button
                         onClick={() => setDeleteTarget({ kind: 'offering', offering })}
-                        className={`${btn} text-sm border border-danger text-danger hover:bg-danger hover:text-on-danger`}
+                        className="btn btn-danger btn-sm"
                       >
                         Delete
                       </button>
@@ -741,7 +725,7 @@ export default function ManageOfferingsPage() {
                         </div>
                         <button
                           onClick={() => openCreateSlot(offering)}
-                          className={`${btn} bg-brand text-on-brand hover:bg-brand-hover text-sm`}
+                          className="btn btn-primary btn-sm"
                         >
                           Add slot
                         </button>
@@ -797,13 +781,13 @@ export default function ManageOfferingsPage() {
                                   <td className="px-3 py-3 text-right whitespace-nowrap">
                                     <button
                                       onClick={() => openEditSlot(offering, slot)}
-                                      className="px-3 py-1 rounded-lg border border-line text-brand font-semibold hover:bg-brand hover:text-on-brand transition mr-2"
+                                      className="btn btn-secondary mr-2 btn-sm"
                                     >
                                       Edit
                                     </button>
                                     <button
                                       onClick={() => setDeleteTarget({ kind: 'slot', offeringId: offering._id, slot })}
-                                      className="px-3 py-1 rounded-lg border border-danger text-danger font-semibold hover:bg-danger hover:text-on-danger transition"
+                                      className="btn btn-danger btn-sm"
                                     >
                                       Delete
                                     </button>
@@ -884,7 +868,7 @@ export default function ManageOfferingsPage() {
                         </optgroup>
                       ))}
                     </select>
-                    <button type="button" onClick={addInstructor} className="px-4 rounded-lg bg-brand text-on-brand font-semibold hover:bg-brand-hover transition">
+                    <button type="button" onClick={addInstructor} className="btn btn-primary">
                       Add
                     </button>
                   </div>
@@ -916,7 +900,7 @@ export default function ManageOfferingsPage() {
                       {SEMESTERS.map((s) => <option key={s} value={s}>Semester {s}</option>)}
                     </select>
                   </Field>
-                  <button type="button" onClick={addEligibleGroup} className="h-[42px] px-4 rounded-lg bg-brand text-on-brand font-semibold hover:bg-brand-hover transition">
+                  <button type="button" onClick={addEligibleGroup} className="btn btn-primary">
                     Add
                   </button>
                 </div>
@@ -948,8 +932,8 @@ export default function ManageOfferingsPage() {
             </div>
 
             <div className="px-6 py-4 border-t border-line flex gap-3">
-              <button type="button" onClick={closeOfferingPanel} className={`${btn} border border-line text-brand hover:bg-paper`}>Cancel</button>
-              <button type="submit" disabled={savingOffering} className={`${btn} flex-1 bg-brand text-on-brand hover:bg-brand-hover disabled:opacity-60`}>
+              <button type="button" onClick={closeOfferingPanel} className="btn btn-secondary">Cancel</button>
+              <button type="submit" disabled={savingOffering} className="btn btn-primary flex-1">
                 {savingOffering ? 'Saving…' : editingOfferingId ? 'Update offering' : 'Create offering'}
               </button>
             </div>
@@ -1088,8 +1072,8 @@ export default function ManageOfferingsPage() {
             </div>
 
             <div className="px-6 py-4 border-t border-line flex gap-3">
-              <button type="button" onClick={closeSlotPanel} className={`${btn} border border-line text-brand hover:bg-paper`}>Cancel</button>
-              <button type="submit" disabled={savingSlot} className={`${btn} flex-1 bg-brand text-on-brand hover:bg-brand-hover disabled:opacity-60`}>
+              <button type="button" onClick={closeSlotPanel} className="btn btn-secondary">Cancel</button>
+              <button type="submit" disabled={savingSlot} className="btn btn-primary flex-1">
                 {savingSlot ? 'Saving…' : editingSlotId ? 'Update slot' : 'Add slot'}
               </button>
             </div>
@@ -1109,8 +1093,8 @@ export default function ManageOfferingsPage() {
                 : 'The offering and all its slots will be removed. The server blocks deletion if students are assigned.'}
             </p>
             <div className="flex justify-end gap-3 mt-6">
-              <button onClick={() => setDeleteTarget(null)} className={`${btn} border border-line text-brand hover:bg-paper`}>Cancel</button>
-              <button onClick={confirmDelete} className={`${btn} bg-danger text-on-danger hover:brightness-90`}>Delete</button>
+              <button onClick={() => setDeleteTarget(null)} className="btn btn-secondary">Cancel</button>
+              <button onClick={confirmDelete} className="btn btn-danger btn-danger-solid">Delete</button>
             </div>
           </div>
         </Overlay>
@@ -1184,8 +1168,8 @@ export default function ManageOfferingsPage() {
             </div>
 
             <div className="px-6 py-4 border-t border-line flex gap-3">
-              <button type="button" onClick={() => setDuplicateOpen(false)} className={`${btn} border border-line text-brand hover:bg-paper`}>Close</button>
-              <button type="submit" disabled={duplicating} className={`${btn} flex-1 bg-brand text-on-brand hover:bg-brand-hover disabled:opacity-60`}>
+              <button type="button" onClick={() => setDuplicateOpen(false)} className="btn btn-secondary">Close</button>
+              <button type="submit" disabled={duplicating} className="btn btn-primary flex-1">
                 {duplicating ? 'Duplicating…' : 'Duplicate offerings'}
               </button>
             </div>

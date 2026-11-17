@@ -19,10 +19,6 @@ import { TYPE_LABEL, findConflicts } from '../utils/time'
 
 const OWN_TYPES = ['tutorial', 'lab'];
 
-// Req 28 / 29, level 2: one tutorial = its group's lectures (locked)
-// + its own tutorial and lab sessions.
-// Routes: /coordinator/groups/:groupId/tutorials/new
-//         /coordinator/tutorials/:templateId/edit
 export default function TutorialEditorPage() {
   const params = useParams();
   const isEdit = Boolean(params.templateId);
@@ -34,7 +30,6 @@ export default function TutorialEditorPage() {
   const [saveError, setSaveError] = useState(null);
   const [unpublishing, setUnpublishing] = useState(false);
 
-  // Edit mode: load the tutorial first to learn its group.
   const existing = useApiQuery(isEdit ? `/schedule-templates/${params.templateId}` : null);
   const template = existing.data?.template;
   const groupId = isEdit ? template?.lectureGroup : params.groupId;
@@ -62,8 +57,6 @@ export default function TutorialEditorPage() {
   const daysOff = useMemo(() => group?.daysOff ?? [], [group]);
   const lectureSessions = useMemo(() => group?.lectureSlots ?? [], [group]);
 
-  // Courses this tutorial must cover: every course the group has lectures for,
-  // plus courses without lectures (optional extras).
   const offerings = useMemo(() => {
     const groupOfferings = new Set(lectureSessions.map((slot) => String(slot.courseOfferingId)));
     return (offeringsQuery.data?.offerings ?? [])
@@ -88,7 +81,6 @@ export default function TutorialEditorPage() {
 
   const selectedIds = useMemo(() => new Set(selected), [selected]);
 
-  // Tutorial numbers still free in this group (plus this tutorial's own number).
   const numberOptions = useMemo(() => {
     if (!group) return [];
     const taken = new Set(group.tutorials.map((tutorial) => tutorial.studyGroup));
@@ -147,7 +139,7 @@ export default function TutorialEditorPage() {
 
   function changeNumber(event) {
     setTutorialNumber(event.target.value);
-    setSelected([]); // Each tutorial has its own sessions.
+    setSelected([]);
   }
 
   function toggleSlot(offering, slot) {

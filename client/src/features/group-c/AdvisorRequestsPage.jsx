@@ -5,8 +5,6 @@ import { EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../../comp
 import { fetchAcademic } from '../academic/academicApi'
 import { CourseCell, StatusBadge, errorText, formatDate } from './shared'
 
-// Advisor page for Req 64 (ask the coordinator to remove a mandatory course)
-// and Req 108 (ask for an exit exam for the student's one remaining failed course).
 
 const CASE_TYPES = [
   { value: 'first-makeup', text: 'Failed the first makeup' },
@@ -40,7 +38,6 @@ export default function AdvisorRequestsPage() {
       .finally(() => setLoadingStudents(false))
   }, [])
 
-  // The student's mandatory courses (failed or not attended) and their exit exam requests.
   useEffect(() => {
     if (!studentKey) return
     const controller = new AbortController()
@@ -57,7 +54,6 @@ export default function AdvisorRequestsPage() {
   const switchTab = (next) => { setTab(next); setForm(emptyForm); setResult(null) }
   const chooseStudent = (id) => { setStudentKey(id); setForm(emptyForm); setResult(null) }
 
-  // Only failed courses can get an exit exam.
   const courseOptions = (candidates || []).filter((course) => tab === 'removal' || course.reasons?.includes('failed'))
 
   async function submit(event) {
@@ -77,7 +73,7 @@ export default function AdvisorRequestsPage() {
 
   return (
     <div className="page">
-      <PageHeader title="Course requests" description="Ask the coordinator to remove a mandatory course, or to let a student take an exit exam instead of repeating a failed course." />
+      <PageHeader title="Removals and exit exams" description="Request a mandatory course removal or an exit exam." />
 
       <div className="tabs" role="tablist" aria-label="Request type" style={{ marginBottom: 20 }}>
         <button type="button" role="tab" className="tab" aria-selected={tab === 'removal'} onClick={() => switchTab('removal')}>Mandatory course removal</button>

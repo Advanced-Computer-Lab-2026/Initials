@@ -30,11 +30,9 @@ function emptyForm() {
   }
 }
 
-// Turns what the server saved into the shape the form works with.
 function formFromServer(saved) {
   if (!saved) return emptyForm()
 
-  // Keep the saved order, then add any category that is missing so the list always shows all six.
   const savedOrder = (saved.priorityOrder || []).filter((key) => PRIORITY_KEYS.includes(key))
   const priorityOrder = [...new Set(savedOrder), ...PRIORITY_KEYS.filter((key) => !savedOrder.includes(key))]
   const toRanges = (ranges) => (ranges || []).map(({ from, to }) => ({ from, to }))
@@ -51,7 +49,6 @@ function formFromServer(saved) {
   }
 }
 
-// Always sends every field, with [] for empty lists, so cleared fields are really cleared on the server.
 function formToPayload(form) {
   return {
     preferredDays: form.preferredDays,
@@ -65,7 +62,6 @@ function formToPayload(form) {
   }
 }
 
-// "HH:MM" strings compare correctly as plain text.
 function rangeProblem({ from, to }) {
   if (!from || !to) return { text: 'Set both a start and an end time.', isError: false }
   if (from >= to) return { text: 'The end time must be later than the start time.', isError: true }
@@ -140,7 +136,6 @@ export default function SchedulingPreferences() {
   const [status, setStatus] = useState(null)
   const [reloadCount, setReloadCount] = useState(0)
 
-  // Fetch the saved preferences when the page opens (and again on "Try again").
   useEffect(() => {
     let ignore = false
 
@@ -149,7 +144,6 @@ export default function SchedulingPreferences() {
       .catch((err) => { if (!ignore) setLoadError(describeError(err)) })
       .finally(() => { if (!ignore) setLoading(false) })
 
-    // If the page closes or the effect re-runs, ignore the late answer.
     return () => { ignore = true }
   }, [reloadCount])
 
@@ -173,7 +167,6 @@ export default function SchedulingPreferences() {
     setForm((current) => ({ ...current, [field]: current[field].map((range, i) => i === index ? { ...range, [key]: value } : range) }))
   }
 
-  // Swaps an item with its neighbour (delta is -1 for up, +1 for down).
   function movePriority(index, delta) {
     setForm((current) => {
       const target = index + delta
@@ -203,7 +196,7 @@ export default function SchedulingPreferences() {
 
   return (
     <div className="page page-narrow">
-      <PageHeader title="Scheduling preferences" description="Tell your advisor what suits you. These are requests, not guarantees: your advisor will meet as many as the timetable allows." />
+      <PageHeader title="Scheduling preferences" description="Your advisor considers these preferences when the timetable allows." />
 
       {loading ? <Loading label="Loading your preferences…" />
         : loadError ? (

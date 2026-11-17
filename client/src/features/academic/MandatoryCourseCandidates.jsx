@@ -5,7 +5,6 @@ import { CourseCell, ResourceStatus } from './AcademicShared'
 
 const reasonLabels = { failed: 'Failed', unattended: 'Not attended' }
 
-// Requirement 61: required courses the student failed or has not attended, shown to staff only.
 export default function MandatoryCourseCandidates({ studentId, request }) {
   const path = `students/${encodeURIComponent(studentId)}/mandatory-courses`
   const resource = useAcademicResource(path, request)

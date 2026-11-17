@@ -2,8 +2,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { ScheduleSessionProvider, useScheduleSession } from '../ScheduleSessionContext'
 import { ErrorNotice } from './ui'
 
-// The term every schedule screen works in. Navigation lives in the sidebar.
-function TermPicker() {
+export function TermPicker() {
   const { terms, termId, setTermId, termsLoading, lookupError } = useScheduleSession()
 
   if (lookupError) {
@@ -11,7 +10,7 @@ function TermPicker() {
   }
 
   return (
-    <div className="mb-6 flex flex-wrap items-center gap-3 print:hidden">
+    <div className="flex flex-col items-start gap-1 print:hidden">
       <label htmlFor="schedule-term" className="field-label">Academic term</label>
       <select
         id="schedule-term"
@@ -32,9 +31,8 @@ export default function ScheduleLayout() {
   const { pathname } = useLocation()
   return (
     <ScheduleSessionProvider>
-      <div className="page">
-        {/* Assign students always works in the current term, so it has no term to pick. */}
-        {pathname !== '/coordinator/assign' && <TermPicker />}
+      <div className="page scheduling-workspace">
+        {!['/coordinator/assign', '/coordinator/groups'].includes(pathname.replace(/\/$/, '')) && <div className="mb-4"><TermPicker /></div>}
         <Outlet />
       </div>
     </ScheduleSessionProvider>

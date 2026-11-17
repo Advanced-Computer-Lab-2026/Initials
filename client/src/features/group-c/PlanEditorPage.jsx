@@ -4,11 +4,6 @@ import api from '../../api/axios'
 import { ErrorNotice, Loading, Notice, PageHeader } from '../../components/ui'
 import { StatusBadge, errorList, errorText, termLabel } from './shared'
 
-// Advisor plan editor: create (Req 103), edit (104), delete (105), save as a private draft (106)
-// and submit to the coordinator (107). The server checks every planning rule again on save.
-//
-//   /advisor/graduation-plans/new?student=61-1004   a new plan
-//   /advisor/graduation-plans/:planId              an existing draft
 
 const idOf = (value) => String(value?._id || value?.id || value || '')
 
@@ -20,15 +15,13 @@ export default function PlanEditorPage() {
   const [plan, setPlan] = useState(null)
   const [options, setOptions] = useState(null)
   const [loadError, setLoadError] = useState('')
-  // termId -> [courseId], one entry per term the student can still be planned into.
   const [placement, setPlacement] = useState({})
   const [dirty, setDirty] = useState(false)
-  const [saveState, setSaveState] = useState(null) // { complete, missing } from the last save or load
+  const [saveState, setSaveState] = useState(null)
   const [errors, setErrors] = useState([])
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  // Load the plan (when editing) and the planning options for its student.
   useEffect(() => {
     let cancelled = false
     async function load() {
@@ -62,7 +55,6 @@ export default function PlanEditorPage() {
     return () => { cancelled = true }
   }, [planId, searchParams])
 
-  // Every remaining course, with the requirement it belongs to.
   const courseMap = useMemo(() => {
     const map = new Map()
     for (const requirement of options?.requirements || []) {
@@ -71,7 +63,6 @@ export default function PlanEditorPage() {
     return map
   }, [options])
 
-  // Terms on screen: the next terms, plus any older term still saved in the plan.
   const terms = useMemo(() => {
     if (!options) return []
     const next = options.nextTerms.map((term) => ({ ...term, id: idOf(term), isNext: true }))
@@ -81,7 +72,6 @@ export default function PlanEditorPage() {
 
   const placed = new Set(Object.values(placement).flat())
 
-  // What each requirement still needs, counted from what is on screen right now.
   const stillNeeded = (options?.requirements || []).map((requirement) => {
     const count = requirement.courses.filter((course) => placed.has(idOf(course))).length
     return { label: requirement.label, needed: requirement.needed - count, over: count > requirement.needed }
@@ -175,7 +165,6 @@ export default function PlanEditorPage() {
         {terms.map((term) => {
           const ids = placement[term.id] || []
           const hours = ids.reduce((sum, id) => sum + (courseMap.get(id)?.creditHours || 0), 0)
-          // Only unplaced courses offered in this term's season.
           const available = [...courseMap.values()].filter((course) => !placed.has(idOf(course))
             && (!course.offeringSeason?.length || course.offeringSeason.includes(term.season)))
           const byRequirement = available.reduce((groups, course) => {

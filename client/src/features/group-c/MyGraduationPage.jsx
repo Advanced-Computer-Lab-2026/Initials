@@ -5,11 +5,10 @@ import { useAuth } from '../../context/AuthContext'
 import { EmptyState, ErrorNotice, Loading, PageHeader } from '../../components/ui'
 import { CourseCell, PlanTerms, StatusBadge, errorText, formatDate } from './shared'
 
-// Advising student page: their accepted graduation plan (Req 114) and their exit exam requests (Req 115).
 export default function MyGraduationPage() {
   const { user } = useAuth()
   const userId = user._id || user.id
-  const [plan, setPlan] = useState(undefined) // undefined = loading, null = none yet
+  const [plan, setPlan] = useState(undefined)
   const [planError, setPlanError] = useState('')
   const [requests, setRequests] = useState(null)
   const [requestsError, setRequestsError] = useState('')
@@ -27,7 +26,7 @@ export default function MyGraduationPage() {
 
   return (
     <div className="page">
-      <PageHeader title="Graduation plan" description="The plan your advisor made for your remaining courses, once the coordinator accepts it, and any exit exam requested for you." />
+      <PageHeader title="Graduation plan" description="Your accepted plan and exit exam requests." />
 
       <div className="stack">
         <section>

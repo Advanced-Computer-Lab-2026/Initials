@@ -4,7 +4,6 @@ import DataTable from '../../components/DataTable'
 import { EmptyState, ErrorNotice, Loading, PageHeader } from '../../components/ui'
 import { CourseCell, PersonCell, StatusBadge, errorText, formatDate } from './shared'
 
-// Coordinator page for exit exam requests (Req 109): approve or reject each one with a response.
 
 const STATUSES = ['Pending', 'Approved', 'Rejected']
 
@@ -17,7 +16,7 @@ function ReviewRow({ request, onReviewed }) {
     try {
       await api.patch(`/exit-exam-requests/${request._id}`, { status, coordinatorResponse: response.trim() })
       onReviewed()
-    } catch { /* the toast shows the reason */ } finally { setBusy(false) }
+    } catch {  } finally { setBusy(false) }
   }
 
   return (
@@ -64,7 +63,7 @@ export default function ExitExamReviewsPage() {
 
   return (
     <div className="page">
-      <PageHeader title="Exit exam requests" description="Advisors ask for an exit exam when a student’s single remaining failed course cannot be repeated in an upcoming term." />
+      <PageHeader title="Exit exam requests" description="For students whose last failed course cannot be repeated in an upcoming term." />
 
       <div className="toolbar">
         <div className="segmented" role="group" aria-label="Status">

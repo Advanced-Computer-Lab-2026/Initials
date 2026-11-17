@@ -6,10 +6,8 @@ import AuthLayout from './AuthLayout'
 
 const MIN_PASSWORD_LENGTH = 8
 
-// Requirement 2: the user types the one-time code from their email, then a new password.
 export default function ResetPassword() {
   const location = useLocation()
-  // The email is carried over from the previous page so it does not have to be typed twice.
   const [email, setEmail] = useState(location.state?.email || '')
   const [otp, setOtp] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -41,7 +39,6 @@ export default function ResetPassword() {
 
     setSubmitting(true)
     try {
-      // The page shows its own confirmation, so the automatic toast is switched off.
       await api.post('/auth/reset-password', { email: email.trim(), otp: otp.trim(), newPassword }, { feedback: false })
       setDone(true)
     } catch (err) {

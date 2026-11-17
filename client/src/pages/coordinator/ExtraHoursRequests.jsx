@@ -1,6 +1,3 @@
-// Reqs 85, 86, 87: the coordinator's extra-hours list. Search by student ID, filter, page
-// through results, open a request and approve or reject it. Search, filters and page live in
-// the URL, so a filtered view survives a refresh and can be shared.
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import api from '../../api/axios'
@@ -8,13 +5,7 @@ import { useAuth } from '../../context/AuthContext'
 import ExtraHoursDetails from '../../components/extraHours/ExtraHoursDetails'
 import ExtraHoursFilters from '../../components/extraHours/ExtraHoursFilters'
 import { DecisionBadge, SettlementBadge, StateMessage } from '../../components/extraHours/ExtraHoursUi'
-import {
-  apiErrorMessage,
-  disabledStyle,
-  formatDate,
-  formatEGP,
-  styles,
-} from '../../components/extraHours/extraHoursFormat'
+import { apiErrorMessage, formatDate, formatEGP } from '../../components/extraHours/extraHoursFormat'
 
 const FILTER_KEYS = ['advisor', 'decision', 'settlementOption', 'settlementStatus']
 const URL_KEYS = ['studentId', ...FILTER_KEYS, 'page']
@@ -27,10 +18,8 @@ export default function ExtraHoursRequests() {
   const [searchParams, setSearchParams] = useSearchParams()
   const queryString = searchParams.toString()
 
-  const [result, setResult] = useState(null) // { requests, total, page, totalPages }
+  const [result, setResult] = useState(null)
   const [reloadKey, setReloadKey] = useState(0)
-  // Which query finished loading last, and its error. While it differs from the current
-  // query (URL + reload counter) the page is loading.
   const requestKey = `${queryString}#${reloadKey}`
   const [loaded, setLoaded] = useState({ key: null, error: '' })
   const status = loaded.key !== requestKey ? 'loading' : loaded.error ? 'error' : 'ready'
@@ -46,8 +35,6 @@ export default function ExtraHoursRequests() {
   const studentId = searchParams.get('studentId') ?? ''
   const anyFilter = Boolean(studentId) || FILTER_KEYS.some((key) => values[key])
 
-  // Back/forward buttons change the URL, so keep the search box in step with it
-  // (React's "adjust state while rendering" pattern, instead of an effect).
   const [syncedStudentId, setSyncedStudentId] = useState(studentId)
   if (syncedStudentId !== studentId) {
     setSyncedStudentId(studentId)
@@ -77,7 +64,6 @@ export default function ExtraHoursRequests() {
     let cancelled = false
     const key = `${queryString}#${reloadKey}`
 
-    // Only known, non-empty keys are sent; the server rejects anything else with 400.
     const current = new URLSearchParams(queryString)
     const params = { limit: PAGE_SIZE }
     for (const key of URL_KEYS) {
@@ -101,7 +87,6 @@ export default function ExtraHoursRequests() {
     }
   }, [queryString, reloadKey, isCoordinator])
 
-  // Any change other than the page number sends the coordinator back to page 1.
   function updateParams(changes) {
     const next = new URLSearchParams(searchParams)
     if (!('page' in changes)) next.delete('page')
@@ -145,7 +130,7 @@ export default function ExtraHoursRequests() {
 
   if (!isCoordinator) {
     return (
-      <div style={styles.page}>
+      <div className="page">
         <StateMessage tone="error" title="This page is only for coordinators." />
       </div>
     )
@@ -157,16 +142,20 @@ export default function ExtraHoursRequests() {
   const totalPages = result?.totalPages ?? 0
 
   return (
-    <div style={styles.page}>
-      <h1 style={styles.heading}>Extra-hours requests</h1>
-      <p style={styles.subtitle}>Search by student ID, filter the list, and approve or reject pending requests.</p>
+    <div className="page">
+      <header className="page-header">
+        <div>
+          <h1>Extra-hours requests</h1>
+          <p>Search by student ID, filter the list, and approve or reject pending requests.</p>
+        </div>
+      </header>
 
-      <div style={{ ...styles.card, display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 16 }}>
+      <div className="eh-card" style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 16 }}>
         <form onSubmit={handleSearch} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-end' }}>
-          <label style={{ ...styles.label, flex: '1 1 220px' }}>
+          <label className="field" style={{ flex: '1 1 220px' }}>
             Student ID
             <input
-              style={styles.input}
+              
               value={studentIdInput}
               onChange={(e) => setStudentIdInput(e.target.value)}
               placeholder="e.g. 64-12345"
@@ -175,11 +164,11 @@ export default function ExtraHoursRequests() {
               aria-describedby={studentIdError ? 'student-id-error' : undefined}
             />
           </label>
-          <button type="submit" style={styles.primaryButton}>
+          <button type="submit" className="btn btn-primary">
             Search
           </button>
           {studentIdError && (
-            <span id="student-id-error" role="alert" style={{ ...styles.errorText, flexBasis: '100%', fontSize: 14 }}>
+            <span id="student-id-error" role="alert" className="text-danger" style={{ flexBasis: '100%', fontSize: 14 }}>
               {studentIdError}
             </span>
           )}
@@ -196,7 +185,7 @@ export default function ExtraHoursRequests() {
       </div>
 
       {notice && (
-        <p role="status" style={{ ...styles.card, margin: '0 0 16px', borderColor: 'var(--accent)' }}>
+        <p role="status" className="eh-card" style={{ margin: '0 0 16px', borderColor: 'var(--accent)' }}>
           {notice}
         </p>
       )}
@@ -209,11 +198,11 @@ export default function ExtraHoursRequests() {
           title={error}
           action={
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
-              <button type="button" style={styles.secondaryButton} onClick={() => setReloadKey((key) => key + 1)}>
+              <button type="button" className="btn btn-secondary" onClick={() => setReloadKey((key) => key + 1)}>
                 Try again
               </button>
               {anyFilter && (
-                <button type="button" style={styles.secondaryButton} onClick={clearAll}>
+                <button type="button" className="btn btn-secondary" onClick={clearAll}>
                   Clear filters
                 </button>
               )}
@@ -227,7 +216,7 @@ export default function ExtraHoursRequests() {
           title={anyFilter ? 'No requests match these filters' : 'There are no extra-hours requests yet'}
           action={
             anyFilter && (
-              <button type="button" style={styles.secondaryButton} onClick={clearAll}>
+              <button type="button" className="btn btn-secondary" onClick={clearAll}>
                 Clear filters
               </button>
             )
@@ -237,62 +226,61 @@ export default function ExtraHoursRequests() {
 
       {status === 'ready' && total > 0 && (
         <>
-          <p style={{ ...styles.muted, margin: '0 0 8px' }} aria-live="polite">
+          <p className="muted" style={{ margin: '0 0 8px' }} aria-live="polite">
             {total} {total === 1 ? 'request matches' : 'requests match'}
             {anyFilter ? ' these filters' : ''}
           </p>
 
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {result.requests.map((request) => (
-              <li
-                key={request.id}
-                style={{ ...styles.card, display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}
-              >
-                <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-                  <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>
-                    {request.student?.fullName || 'Unknown student'}
-                    {request.student?.studentId ? ` (${request.student.studentId})` : ''}
-                  </strong>
-                  <span style={{ ...styles.muted, fontSize: 14 }}>
-                    Advisor: {request.advisor?.fullName || request.advisor?.email || '—'} · {request.totalHours} hours ·{' '}
-                    {formatEGP(request.totalCost)} · Submitted {formatDate(request.createdAt)}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  <DecisionBadge decision={request.decision} />
-                  <SettlementBadge status={request.settlementStatus} />
-                </div>
-                <button type="button" style={styles.secondaryButton} onClick={() => setSelectedId(request.id)}>
-                  View details
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="table-wrap">
+            <table className="data-table">
+              <caption>Extra-hours requests</caption>
+              <thead>
+                <tr>
+                  <th>Student</th>
+                  <th>Advisor</th>
+                  <th className="num">Hours</th>
+                  <th className="num">Cost</th>
+                  <th>Submitted</th>
+                  <th>Decision</th>
+                  <th>Payment</th>
+                  <th><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.requests.map((request) => (
+                  <tr key={request.id}>
+                    <td>
+                      <span className="cell-title">{request.student?.fullName || 'Unknown student'}</span>
+                      {request.student?.studentId && <span className="cell-sub">{request.student.studentId}</span>}
+                    </td>
+                    <td>{request.advisor?.fullName || request.advisor?.email || '—'}</td>
+                    <td className="num">{request.totalHours}</td>
+                    <td className="num nowrap">{formatEGP(request.totalCost)}</td>
+                    <td className="nowrap">{formatDate(request.createdAt)}</td>
+                    <td><DecisionBadge decision={request.decision} /></td>
+                    <td><SettlementBadge status={request.settlementStatus} /></td>
+                    <td>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSelectedId(request.id)}>
+                        {request.decision === 'Pending' ? 'Review' : 'View details'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
           {totalPages > 1 && (
-            <nav
-              aria-label="Pages"
-              style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: 16 }}
-            >
-              <button
-                type="button"
-                style={{ ...styles.secondaryButton, ...(page <= 1 ? disabledStyle : {}) }}
-                disabled={page <= 1}
-                onClick={() => updateParams({ page: String(page - 1) })}
-              >
-                Previous
-              </button>
-              <span>
-                Page {page} of {totalPages}
-              </span>
-              <button
-                type="button"
-                style={{ ...styles.secondaryButton, ...(page >= totalPages ? disabledStyle : {}) }}
-                disabled={page >= totalPages}
-                onClick={() => updateParams({ page: String(page + 1) })}
-              >
-                Next
-              </button>
+            <nav aria-label="Request pages" className="pagination">
+              <p className="count-note">Page {page} of {totalPages}</p>
+              <div className="pagination-controls">
+                <button type="button" className="btn btn-secondary btn-sm" disabled={page <= 1} onClick={() => updateParams({ page: String(page - 1) })}>
+                  Previous
+                </button>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={page >= totalPages} onClick={() => updateParams({ page: String(page + 1) })}>
+                  Next
+                </button>
+              </div>
             </nav>
           )}
         </>

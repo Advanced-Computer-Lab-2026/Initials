@@ -5,16 +5,14 @@ import Icon from '../../components/Icon'
 import axios from 'axios';
 import academicOptions from '../../../../shared/academicOptions.json';
 
-/* ---- Backend contract (change here if your API differs) ---- */
-const API = '/api/courses';              // GET list, POST create, PUT /:courseCode, DELETE /:courseCode
-const IMPORT_API = '/api/courses/import'; // Req 128: POST { courses: [...] } (not built yet; prerequisites are course codes)
+const API = '/api/courses';
+const IMPORT_API = '/api/courses/import';
 
 const TYPES = [
   { value: 'core', label: 'Core' },
   { value: 'elective', label: 'Elective' },
   { value: 'huma', label: 'Humanities' },
 ];
-// Winter, Spring and the two summer rounds.
 const SEASONS = academicOptions.seasons;
 const SEMESTERS = Array.from({ length: 10 }, (_, i) => i + 1);
 const EMPTY = {
@@ -30,7 +28,6 @@ const EMPTY = {
   offeringSeason: [],
   prerequisites: [],
 };
-// Two contact hours make one weekly session.
 const weeklySessions = (c) => ['lecture', 'tutorial', 'lab'].map((type) => `${Math.ceil(Number(c[`${type}Hours`] || 0) / 2)} ${type[0].toUpperCase()}`).join(' · ');
 const TYPE_STYLE = {
   core: 'bg-brand text-on-brand',
@@ -39,7 +36,6 @@ const TYPE_STYLE = {
 };
 const typeLabel = (v) => TYPES.find((t) => t.value === v)?.label || v;
 
-// GET populates prerequisites as { _id, courseCode, name }; tolerate plain ids too
 const normalize = (c) => ({
   ...c,
   facultyMajor: Array.isArray(c.facultyMajor)
@@ -58,10 +54,6 @@ const normalize = (c) => ({
 });
 const cleanCode = (s) => String(s || '').trim().replace(/\s+/g, ' ');
 
-/* ---- CSV helpers (Req 128) ---- */
-// Turns the seasons written in a CSV cell into catalog seasons. Plain "Summer" means both
-// summer rounds, so files written before the rounds existed still import. Anything else that
-// is not a season is returned in `unknown` so the error can name it.
 function resolveSeasons(values) {
   const seasons = [];
   const unknown = [];
@@ -177,7 +169,6 @@ const TEMPLATE =
   'CSEN 102,Introduction to Computer Science,6,core,CS;DMET,1,Winter;Spring,\n' +
   'CSEN 202,Introduction to Computer Programming,6,core,CS,2,Spring,CSEN 102\n';
 
-/* ---- UI bits ---- */
 const inputCls = (err) =>
   `w-full px-3 py-2 rounded-lg bg-surface border text-ink transition ${err ? 'border-danger' : 'border-line'}`;
 
@@ -207,7 +198,7 @@ export default function ManageCatalogPage() {
   const [typeFilter, setTypeFilter] = useState('all');
   const [expanded, setExpanded] = useState(null);
 
-  const [form, setForm] = useState(null);       // null = closed
+  const [form, setForm] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
@@ -216,7 +207,7 @@ export default function ManageCatalogPage() {
   const [majorInput, setMajorInput] = useState('');
   const [toDelete, setToDelete] = useState(null);
 
-  const [imp, setImp] = useState(null);          // import dialog state
+  const [imp, setImp] = useState(null);
   const [impBusy, setImpBusy] = useState(false);
   const [impError, setImpError] = useState('');
 
@@ -244,7 +235,6 @@ export default function ManageCatalogPage() {
   const byId = useMemo(() => new Map(courses.map((c) => [c._id, c])), [courses]);
   const codeOf = (p) => p.courseCode || byId.get(p._id)?.courseCode || String(p._id);
 
-  /* ---- create / update ---- */
   const openForm = (c) => {
     setEditingId(c?.courseCode || null);
     setForm(
@@ -342,11 +332,11 @@ export default function ManageCatalogPage() {
       courseType: form.courseType,
       recommendedSemester: Number(form.recommendedSemester),
       offeringSeason: form.offeringSeason,
-      prerequisites: form.prerequisites, // ObjectIds
+      prerequisites: form.prerequisites,
     };
     try {
       if (editingId) {
-        delete payload.courseCode; // the code identifies the course and is not changed here
+        delete payload.courseCode;
         await axios.put(`${API}/${encodeURIComponent(editingId)}`, payload);
       } else await axios.post(API, payload);
       setToast(editingId ? 'Course updated' : 'Course created');
@@ -356,7 +346,6 @@ export default function ManageCatalogPage() {
     } finally { setSaving(false); }
   };
 
-  /* ---- delete (Req 21) ---- */
   const confirmDelete = async () => {
     try {
       await axios.delete(`${API}/${encodeURIComponent(toDelete.courseCode)}`);
@@ -368,7 +357,6 @@ export default function ManageCatalogPage() {
     }
   };
 
-  /* ---- CSV import (Req 128) ---- */
   const onFile = async (file) => {
     if (!file) return;
     setImpError('');
@@ -387,7 +375,6 @@ export default function ManageCatalogPage() {
       const s = err.response?.status;
       const serverErrors = err.response?.data?.errors;
       if (s === 400 && Array.isArray(serverErrors)) {
-        // The server found problems the browser check missed: show them in the same table
         setImp((prev) => ({ ...prev, errors: serverErrors.map((e) => ({ line: e.row, code: e.courseCode, message: e.message })) }));
       }
       setImpError(s === 404 || s === 405
@@ -404,7 +391,6 @@ export default function ManageCatalogPage() {
   };
 
   const prereqOptions = form ? courses.filter((c) => c.courseCode !== editingId && !form.prerequisites.includes(c._id)) : [];
-  const btn = 'px-5 py-2.5 rounded-lg font-semibold transition';
 
   return (
     <div className="page">
@@ -420,15 +406,14 @@ export default function ManageCatalogPage() {
         @media (prefers-reduced-motion: reduce) { .cm-fade,.cm-row,.cm-slide,.cm-pop { animation: none !important; } }
       `}</style>
 
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+      <div className="page-header">
         <div>
-          <h1 className="text-3xl font-bold text-ink">Course catalog</h1>
-          <p className="text-muted mt-1">{courses.length} course{courses.length === 1 ? '' : 's'} in the catalog</p>
+          <h1>Course catalog</h1>
+          <p>{courses.length} course{courses.length === 1 ? '' : 's'} in the catalog</p>
         </div>
         <div className="flex gap-3">
-          <button onClick={() => { setImp({}); setImpError(''); }} className={`${btn} border border-line text-brand hover:bg-paper`}>Import CSV</button>
-          <button onClick={() => openForm(null)} className={`${btn} bg-brand text-on-brand shadow-md hover:bg-brand-hover`}>New course</button>
+          <button onClick={() => { setImp({}); setImpError(''); }} className="btn btn-secondary">Import CSV</button>
+          <button onClick={() => openForm(null)} className="btn btn-primary">New course</button>
         </div>
       </div>
 
@@ -438,11 +423,10 @@ export default function ManageCatalogPage() {
         </div>
       )}
 
-      {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <input
           value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by code or name"
-          className="w-full sm:w-72 px-4 py-2 rounded-full bg-surface border border-line"
+          className="w-full sm:w-72"
         />
         <div className="flex gap-2">
           {[{ value: 'all', label: 'All' }, ...TYPES].map((t) => (
@@ -454,14 +438,13 @@ export default function ManageCatalogPage() {
         </div>
       </div>
 
-      {/* Table */}
       {loading ? (
         <div className="space-y-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-14 rounded-lg bg-surface animate-pulse" />)}</div>
       ) : visible.length === 0 ? (
         <div className="bg-surface border border-dashed border-line rounded-xl p-12 text-center">
           <p className="text-xl font-semibold text-ink">{courses.length ? 'No courses match your search' : 'The catalog is empty'}</p>
           <p className="text-muted mt-1 mb-5">{courses.length ? 'Try a different search or filter.' : 'Add a course or import many at once from a CSV file.'}</p>
-          {!courses.length && <button onClick={() => openForm(null)} className={`${btn} bg-brand text-on-brand hover:bg-brand-hover`}>Add a course</button>}
+          {!courses.length && <button onClick={() => openForm(null)} className="btn btn-primary">Add a course</button>}
         </div>
       ) : (
         <div className="bg-surface rounded-xl border border-line shadow-sm overflow-x-auto">
@@ -490,8 +473,8 @@ export default function ManageCatalogPage() {
                       {c.offeringSeason?.length ? c.offeringSeason.join(', ') : '—'}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>
-                      <button onClick={() => openForm(c)} className="px-3 py-1 rounded-lg border border-line text-brand font-semibold hover:bg-brand hover:text-on-brand transition mr-2">Edit</button>
-                      <button onClick={() => setToDelete(c)} className="px-3 py-1 rounded-lg border border-danger text-danger font-semibold hover:bg-danger hover:text-on-danger transition">Delete</button>
+                      <button onClick={() => openForm(c)} className="btn btn-secondary mr-2 btn-sm">Edit</button>
+                      <button onClick={() => setToDelete(c)} className="btn btn-danger btn-sm">Delete</button>
                     </td>
                   </tr>
                   {expanded === c._id && (
@@ -513,7 +496,6 @@ export default function ManageCatalogPage() {
         </div>
       )}
 
-      {/* Create / edit slide-over */}
       {form && (
         <Overlay side onClose={closeForm} label={editingId ? 'Edit course' : 'New course'}>
           <form onSubmit={submit} noValidate className="cm-slide relative w-full max-w-lg h-full bg-page shadow-2xl flex flex-col">
@@ -558,7 +540,7 @@ export default function ManageCatalogPage() {
                       <button
                         type="button"
                         onClick={addMajor}
-                        className="px-4 rounded-lg bg-brand text-on-brand font-semibold hover:bg-brand-hover transition"
+                        className="btn btn-primary"
                       >
                         Add
                       </button>
@@ -623,7 +605,7 @@ export default function ManageCatalogPage() {
                   </select>
                   <button type="button" disabled={!prereqPick}
                     onClick={() => { setField('prerequisites', [...form.prerequisites, prereqPick]); setPrereqPick(''); }}
-                    className="px-4 rounded-lg bg-brand text-on-brand font-semibold disabled:opacity-40 hover:bg-brand-hover transition">Add</button>
+                    className="btn btn-primary">Add</button>
                 </div>
                 <div className="flex flex-wrap gap-2 mt-3">
                   {form.prerequisites.length === 0 && <span className="text-sm text-muted">No prerequisites</span>}
@@ -637,8 +619,8 @@ export default function ManageCatalogPage() {
               </div>
             </div>
             <div className="px-6 py-4 border-t border-line flex gap-3">
-              <button type="button" onClick={closeForm} className={`${btn} border border-line text-brand hover:bg-paper`}>Cancel</button>
-              <button type="submit" disabled={saving} className={`${btn} flex-1 bg-brand text-on-brand hover:bg-brand-hover disabled:opacity-60`}>
+              <button type="button" onClick={closeForm} className="btn btn-secondary">Cancel</button>
+              <button type="submit" disabled={saving} className="btn btn-primary flex-1">
                 {saving ? 'Saving…' : editingId ? 'Update course' : 'Create course'}
               </button>
             </div>
@@ -646,21 +628,19 @@ export default function ManageCatalogPage() {
         </Overlay>
       )}
 
-      {/* Delete confirm */}
       {toDelete && (
         <Overlay onClose={() => setToDelete(null)} label="Confirm delete">
           <div className="cm-pop relative bg-surface rounded-2xl shadow-2xl p-6 w-full max-w-md">
             <h2 className="text-xl font-bold text-ink">Delete {toDelete.courseCode}?</h2>
             <p className="text-muted mt-2">"{toDelete.name}" will be removed from the catalog. This cannot be undone.</p>
             <div className="flex justify-end gap-3 mt-6">
-              <button onClick={() => setToDelete(null)} className={`${btn} border border-line text-brand hover:bg-paper`}>Cancel</button>
-              <button onClick={confirmDelete} className={`${btn} bg-danger text-on-danger hover:brightness-90`}>Delete course</button>
+              <button onClick={() => setToDelete(null)} className="btn btn-secondary">Cancel</button>
+              <button onClick={confirmDelete} className="btn btn-danger btn-danger-solid">Delete course</button>
             </div>
           </div>
         </Overlay>
       )}
 
-      {/* CSV import */}
       {imp && (
         <Overlay onClose={() => !impBusy && setImp(null)} label="Import courses from CSV">
           <div className="cm-pop relative bg-page rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
@@ -727,9 +707,9 @@ export default function ManageCatalogPage() {
             </div>
 
             <div className="px-6 py-4 border-t border-line flex gap-3">
-              <button onClick={() => setImp(null)} className={`${btn} border border-line text-brand hover:bg-paper`}>Cancel</button>
+              <button onClick={() => setImp(null)} className="btn btn-secondary">Cancel</button>
               <button onClick={runImport} disabled={!imp.courses || imp.errors.length > 0 || impBusy}
-                className={`${btn} flex-1 bg-brand text-on-brand hover:bg-brand-hover disabled:opacity-40 disabled:cursor-not-allowed`}>
+                className="btn btn-primary flex-1">
                 {impBusy ? 'Importing…' : imp.courses && !imp.errors.length ? `Import ${imp.courses.length} courses` : 'Import'}
               </button>
             </div>

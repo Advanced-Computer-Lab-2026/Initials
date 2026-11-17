@@ -40,14 +40,12 @@ export default function ManageUsersPage() {
     )
   }, [users, query, role, status])
 
-  // The result is confirmed by the toast the API layer raises, so nothing extra is shown here.
   async function changeStatus(user) {
     setBusyId(user._id)
     try {
       const { data } = await api.patch('/users/' + user._id + '/status', { isActive: !user.isActive })
       setUsers((previous) => previous.map((item) => item._id === data.user._id ? data.user : item))
     } catch {
-      // The failure toast already explains what went wrong.
     } finally {
       setBusyId('')
     }
@@ -55,7 +53,7 @@ export default function ManageUsersPage() {
 
   return (
     <div className="page">
-      <PageHeader title="User accounts" description="Deactivating an account blocks sign-in but keeps all of its history. You can reactivate it at any time." />
+      <PageHeader title="User accounts" description="Deactivation blocks sign-in and preserves account history." />
 
       <div className="toolbar">
         <label className="search-field">

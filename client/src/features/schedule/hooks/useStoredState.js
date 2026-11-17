@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 
-// useState that survives a page refresh (used for the selected term).
 export function useStoredState(key, initialValue) {
   const [value, setValue] = useState(() => {
     try {
@@ -15,7 +14,6 @@ export function useStoredState(key, initialValue) {
     try {
       window.localStorage.setItem(key, JSON.stringify(value));
     } catch {
-      // Storage unavailable; the value still works for this session.
     }
   }, [key, value]);
 

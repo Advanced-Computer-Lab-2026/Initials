@@ -19,7 +19,7 @@ export default function MyAdvisor() {
 
   return (
     <div className="page page-narrow">
-      <PageHeader title="My advisor" description="Your advisor builds your schedule with you and reviews your requests." />
+      <PageHeader title="My advisor" />
 
       {loading ? <Loading label="Loading your advisor…" />
         : error ? <ErrorNotice error={error} title="Your advisor could not be loaded" onRetry={() => { setLoading(true); setReload((value) => value + 1) }} />

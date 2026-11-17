@@ -17,8 +17,6 @@ import { downloadSchedulePdf } from '../utils/downloadSchedulePdf'
 import { placementLabel } from '../utils/groups'
 import ReviewSlotRequests from '../components/ReviewSlotRequests'
 
-// Req 31: view my current weekly schedule.
-// Req 49: download or print my processed schedule.
 export default function MySchedulePage() {
   const { studentId, termId, term } = useScheduleSession();
   const { user } = useAuth();
@@ -56,7 +54,6 @@ export default function MySchedulePage() {
   const schedule = data?.schedule;
   if (!schedule) return null;
 
-  // Req 31: an advising student sees their schedule only once it is Ready for Student Review.
   if (schedule.visibleToStudent === false) {
     return (
       <>
@@ -68,7 +65,6 @@ export default function MySchedulePage() {
     );
   }
 
-  // Only processed schedules may be exported.
   const canExport = schedule.status === 'Processed';
 
   async function handleDownload() {
@@ -85,7 +81,6 @@ export default function MySchedulePage() {
   }
 
   return (
-    // "print-fit" scales the page down when printing so the week fits on one sheet.
     <div className="print-fit">
       <PageHeader
         title="My schedule"

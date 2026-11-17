@@ -5,7 +5,6 @@ import axios from 'axios';
 
 import academicOptions from '../../../../shared/academicOptions.json';
 
-// Winter, Spring and the two summer rounds.
 const SEASONS = academicOptions.seasons;
 const EMPTY = {
   academicYear: '', season: 'Winter', termStart: '', termEnd: '',
@@ -48,7 +47,6 @@ function validate(f) {
   return e;
 }
 
-/* The signature element: a term drawn to scale, with teaching window and deadline pins. */
 function TermTimeline({ term, animate = true }) {
   const s = ts(term.termStart), en = ts(term.termEnd);
   const ok = s && en && en > s;
@@ -127,7 +125,6 @@ export default function ManageTermsPage() {
 
   useEffect(() => { fetchTerms(); }, []);
 
-  // The current term is the one every student's schedule and assignment uses. Only one term has it.
   const [settingCurrent, setSettingCurrent] = useState(false);
   const makeCurrent = async (term) => {
     setSettingCurrent(true);
@@ -219,18 +216,17 @@ export default function ManageTermsPage() {
         }
       `}</style>
 
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+      <div className="page-header">
         <div>
-          <h1 className="text-3xl font-bold text-ink">Academic terms</h1>
-          <p className="text-muted mt-1 max-w-xl">
+          <h1>Academic terms</h1>
+          <p>
             Define each term's teaching window and deadlines, and mark the term everyone is in now as the current term.
             Actions are blocked automatically once a deadline passes.
           </p>
         </div>
         <button
           onClick={openCreate}
-          className="px-5 py-2.5 rounded-lg bg-brand text-on-brand font-semibold shadow-md hover:bg-brand-hover transition"
+          className="btn btn-primary"
         >
           New term
         </button>
@@ -243,7 +239,6 @@ export default function ManageTermsPage() {
         </div>
       )}
 
-      {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div className="flex gap-2" role="tablist" aria-label="Filter by season">
           {['All', ...SEASONS].map((s) => (
@@ -263,7 +258,6 @@ export default function ManageTermsPage() {
         <Legend />
       </div>
 
-      {/* Term list */}
       {loading ? (
         <div className="grid md:grid-cols-2 gap-5">
           {[0, 1].map((i) => <div key={i} className="h-56 rounded-xl bg-surface animate-pulse" />)}
@@ -272,7 +266,7 @@ export default function ManageTermsPage() {
         <div className="bg-surface border border-dashed border-line rounded-xl p-12 text-center">
           <p className="text-xl font-semibold text-ink">No academic terms yet</p>
           <p className="text-muted mt-1 mb-5">Create the first term to start building offerings and advising seasons.</p>
-          <button onClick={openCreate} className="px-5 py-2.5 rounded-lg bg-brand text-on-brand font-semibold hover:bg-brand-hover transition">
+          <button onClick={openCreate} className="btn btn-primary">
             Create a term
           </button>
         </div>
@@ -317,14 +311,14 @@ export default function ManageTermsPage() {
                     <button
                       onClick={() => makeCurrent(term)}
                       disabled={settingCurrent}
-                      className="px-4 py-1.5 rounded-lg border border-line text-ink text-sm font-semibold hover:bg-paper transition disabled:opacity-60"
+                      className="btn btn-secondary btn-sm"
                     >
                       Set as current term
                     </button>
                   )}
                   <button
                     onClick={() => handleEdit(term)}
-                    className="px-4 py-1.5 rounded-lg border border-line text-brand text-sm font-semibold hover:bg-brand hover:text-on-brand transition"
+                    className="btn btn-secondary btn-sm"
                   >
                     Edit term
                   </button>
@@ -335,7 +329,6 @@ export default function ManageTermsPage() {
         </div>
       )}
 
-      {/* Slide-over form (create / update) */}
       {panelOpen && (
         <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={editingId ? 'Edit term' : 'New term'}>
           <div className="tm-overlay absolute inset-0 bg-overlay" onClick={closePanel} />
@@ -411,12 +404,12 @@ export default function ManageTermsPage() {
             </div>
 
             <div className="px-6 py-4 border-t border-line bg-page flex gap-3">
-              <button type="button" onClick={closePanel} className="px-5 py-2.5 rounded-lg border border-line text-brand font-semibold hover:bg-paper transition">
+              <button type="button" onClick={closePanel} className="btn btn-secondary">
                 Cancel
               </button>
               <button
                 type="submit" disabled={saving}
-                className="flex-1 px-5 py-2.5 rounded-lg bg-brand text-on-brand font-semibold hover:bg-brand-hover disabled:opacity-60 transition"
+                className="btn btn-primary flex-1"
               >
                 {saving ? 'Saving…' : editingId ? 'Update term' : 'Create term'}
               </button>

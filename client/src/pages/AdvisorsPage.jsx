@@ -3,25 +3,18 @@ import api from '../api/axios'
 import AdvisorHistoryTable from '../components/AdvisorHistoryTable'
 import { ErrorNotice, Loading, Notice, PageHeader } from '../components/ui'
 
-// Coordinator page (requirements 11, 12 and 14). An advisor is added or removed by typing the
-// teaching assistant's GUC email: adding switches their "Advisor" flag to yes, removing switches
-// it back to no and keeps their account and history.
 export default function AdvisorsPage() {
-  // Every teaching assistant; used to recognise a typed email and to fill the advisor picker.
   const [advisors, setAdvisors] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [reload, setReload] = useState(0)
-  // The teaching assistant whose history is open, and that history once it has loaded.
   const [historyEmail, setHistoryEmail] = useState('')
   const [history, setHistory] = useState(null)
   const [historyError, setHistoryError] = useState('')
   const [studentId, setStudentId] = useState('')
   const [advisorEmail, setAdvisorEmail] = useState('')
   const [busy, setBusy] = useState(false)
-  // Result of the last assignment, shown inside the assign form.
   const [assignNotice, setAssignNotice] = useState(null)
-  // The email typed into the add/remove form, and the result of the last add or remove.
   const [memberEmail, setMemberEmail] = useState('')
   const [memberNotice, setMemberNotice] = useState(null)
 
@@ -34,10 +27,8 @@ export default function AdvisorsPage() {
     return () => controller.abort()
   }, [reload])
 
-  // Only active teaching assistants who are advisors right now can be given students.
   const currentAdvisors = advisors.filter((advisor) => advisor.inAdvisingSystem && advisor.isActive)
 
-  // The teaching assistant whose email is typed in the form, once it matches one exactly.
   const typedEmail = memberEmail.trim().toLowerCase()
   const typedMatch = advisors.find((advisor) => advisor.email === typedEmail) || null
   const historyOpen = Boolean(typedMatch) && historyEmail === typedMatch.email
@@ -78,7 +69,6 @@ export default function AdvisorsPage() {
       const { data } = await api.post('/advisors/assign', { studentId: studentId.trim(), advisorEmail: advisorEmail.trim() }, { feedback: false })
       setAssignNotice({ ok: true, text: data.message })
       if (data.changed) setStudentId('')
-      // The assignment may have added or closed a row in the history on screen.
       if (historyEmail) await loadHistory(historyEmail).catch(() => setHistory(null))
     } catch (err) {
       setAssignNotice({ ok: false, text: err.response?.data?.message || 'The advisor could not be assigned. Try again.' })
@@ -89,7 +79,7 @@ export default function AdvisorsPage() {
 
   return (
     <div className="page">
-      <PageHeader title="Advisors" description="Advisors are teaching assistants you add by email. Removing one only stops them advising: they stay a teaching assistant and keep their account and advising history." />
+      <PageHeader title="Advisors" description="Removing advising access preserves the teaching account and advising history." />
 
       <div className="stack">
         {loadError && <ErrorNotice error={loadError} title="Teaching assistants could not be loaded" onRetry={() => { setLoading(true); setReload((value) => value + 1) }} />}

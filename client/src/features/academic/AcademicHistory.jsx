@@ -101,7 +101,6 @@ function History({ history, studentId, request }) {
   )
 }
 
-// Requirement 54: student summary, completed, current and remaining courses, and past attempts.
 export default function AcademicHistory({ studentId = 'me', request }) {
   const basePath = `students/${encodeURIComponent(studentId)}`
   const history = useAcademicResource(`${basePath}/history`, request)

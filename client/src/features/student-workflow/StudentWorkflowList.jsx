@@ -3,11 +3,11 @@ import { useSearchParams } from 'react-router-dom'
 import { fetchStudentWorkflowStatuses, fetchStudentFilterOptions } from './studentWorkflowApi.js'
 import StudentTable from './StudentTable.jsx'
 import FilterBar from '../../components/FilterBar'
+import Pagination from '../../components/Pagination'
 import { EmptyState, ErrorNotice, Loading, PageHeader } from '../../components/ui'
 
 const ALL = 'All'
 
-// `key` is also the URL parameter name, so filtered results survive opening a student and going back.
 const FILTERS = [
   { key: 'type', label: 'Student type', all: 'All types', value: (s) => s.studentType },
   { key: 'advisor', label: 'Advisor', all: 'All advisors', value: (s) => s.advisor?.name ?? 'No advisor' },
@@ -30,6 +30,7 @@ function StudentWorkflowList() {
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [availableFilters, setAvailableFilters] = useState({})
+  const [page, setPage] = useState(1)
   const [params, setParams] = useSearchParams()
   const search = params.get('q') ?? ''
   const filters = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.key, params.get(f.key) ?? ALL])), [params])
@@ -43,7 +44,6 @@ function StudentWorkflowList() {
     return () => { cancelled = true }
   }, [reload])
 
-  // Options come from the full list, never from the currently filtered results.
   const { visible, fields } = useMemo(() => {
     const term = search.trim().toLowerCase()
     const visible = students.filter((s) => matchesSearch(s, term) && FILTERS.every((f) => filters[f.key] === ALL || f.value(s) === filters[f.key]))
@@ -58,6 +58,10 @@ function StudentWorkflowList() {
     return { visible, fields }
   }, [students, search, filters, availableFilters])
 
+  useEffect(() => { setPage(1) }, [search, params.toString()])
+  const pageSize = 10
+  const pageStudents = visible.slice((page - 1) * pageSize, page * pageSize)
+
   function setSearch(value) {
     setParams((previous) => { const next = new URLSearchParams(previous); if (value) next.set('q', value); else next.delete('q'); return next }, { replace: true })
   }
@@ -68,7 +72,7 @@ function StudentWorkflowList() {
 
   return (
     <div className="page">
-      <PageHeader title="Students" description="Every student with their scheduling progress. Select a student to open their page." />
+      <PageHeader title="Students" description="Select a student to view scheduling progress." />
 
       <FilterBar
         search={search}
@@ -86,9 +90,9 @@ function StudentWorkflowList() {
           <EmptyState title={students.length === 0 ? 'No students yet' : 'No students match'}>
             {students.length === 0 ? 'Students appear here once their accounts exist.' : 'Try a different search, or remove a filter.'}
           </EmptyState>
-        ) : <StudentTable students={visible} />}
+        ) : <><StudentTable students={pageStudents} /><Pagination page={page} pageSize={pageSize} totalItems={visible.length} onPageChange={setPage} noun="students" /></>}
 
-      {!loading && !error && <p className="count-note" role="status">Showing {visible.length} of {students.length} students</p>}
+      {!loading && !error && visible.length <= pageSize && <p className="count-note" role="status">Showing {visible.length} of {students.length} students</p>}
     </div>
   )
 }

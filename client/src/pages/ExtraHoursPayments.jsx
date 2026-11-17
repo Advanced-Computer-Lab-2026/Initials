@@ -63,7 +63,6 @@ export default function ExtraHoursPayments() {
       }
       const [tone, title, message] = messages[status] || ['info', 'Status updated', 'Refresh to see the latest payment status.']
       setFeedback({ id, tone, title, message })
-      // Keep the confirmed outcome visible even if refreshing the balance fails.
       setData(previous => ({ ...previous, charges: previous.charges.map(charge => charge._id === id ? { ...charge, ...response.data, approval: charge.approval } : charge) }))
       try { await load(); setError('') }
       catch { setError('Your action was processed, but the latest balances could not be loaded. Refresh the list before making another payment.') }
@@ -77,7 +76,7 @@ export default function ExtraHoursPayments() {
     finally { setBusy(false) }
   }
   return <div className="page page-narrow stack">
-    <PageHeader title="Extra-hours payments" description="Settle approved extra hours now or confirm payment with your next installment." />
+    <PageHeader title="Extra-hours payments" description="Pay now or add approved extra hours to your next installment." />
     <div className="page-header-actions" role="tablist" aria-label="Extra-hours payment pages">
       <button type="button" className={`btn ${tab === 'payments' ? 'btn-primary' : 'btn-secondary'}`} role="tab" aria-selected={tab === 'payments'} onClick={() => setTab('payments')}>Payment choices</button>
       <button type="button" className={`btn ${tab === 'history' ? 'btn-primary' : 'btn-secondary'}`} role="tab" aria-selected={tab === 'history'} onClick={() => { setTab('history'); if (!history) loadHistory() }}>Payment history</button>

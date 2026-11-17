@@ -17,9 +17,6 @@ import {
 import { groupForTutorial, placementLabel } from '../utils/groups'
 import { daysOffFor, slotToSession } from '../utils/time'
 
-// Req 30: place (or move) a normal student in a published tutorial.
-// The tutorial decides their tutorials and labs; its group decides
-// their lectures and days off.
 export default function AssignGroupPage() {
   const { students } = useScheduleSession();
 
@@ -32,8 +29,6 @@ export default function AssignGroupPage() {
   const normalStudents = students.filter((student) => student.studentType === 'Normal');
   const chosenStudent = normalStudents.find((item) => item.id === studentId) ?? null;
 
-  // The term is not chosen by hand: it is the current term, the same one for every student,
-  // which an administrator marks on the Academic terms page.
   const currentTerm = useApiQuery(studentId ? `/schedule-lookups/students/${studentId}/current-term` : null);
   const termReady = Boolean(studentId) && !currentTerm.loading && !currentTerm.error;
   const term = termReady ? (currentTerm.data?.term ?? null) : null;
@@ -50,7 +45,6 @@ export default function AssignGroupPage() {
   );
   const groups = groupsQuery.data?.groups ?? [];
 
-  // Only published tutorials can be assigned.
   const groupsWithTutorials = groups
     .map((group) => ({ ...group, published: group.tutorials.filter((tutorial) => tutorial.isPublished) }))
     .filter((group) => group.published.length > 0);

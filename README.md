@@ -45,7 +45,7 @@ Never commit `.env`. Never log secrets (`sendEmail` logs only recipient + messag
 - Only GUC emails are valid: students `@student.guc.edu.eg`, staff (advisor/coordinator/administrator) `@guc.edu.eg`. Logic in `server/utils/emailRules.js` → `isGucEmail(email)`, `emailMatchesRole(email, role)`.
 - Login rejects a user whose email domain does not match their role (403) or who is inactive (403).
 - Login errors for unknown email and wrong password are identical (`Invalid credentials`) to avoid account enumeration.
-- Palette is green; use CSS variables from `client/src/styles/theme.css` (below), not raw colours.
+- Palette is teal (#0F766E) on cream (#F7F3EA) (light by default); there is no sidebar, every page is reached from the Home tiles and the top bar links back to Home; flat fills only (no gradients); use CSS variables from `client/src/styles/theme.css` (below), not raw colours.
 
 ## Server (`server/`)
 
@@ -128,13 +128,13 @@ pages/Profile.jsx
 styles/theme.css          CSS variables
 ```
 
-Routes: public `/login`, `/forgot-password`, `/reset-password`. Administrators land at `/admin` after login, with sidebar and dashboard links for terms, course catalog, course offerings, All users (`/admin/users`), and Student profiles (`/admin/students`). Profile and notifications are accessed from the top bar. Student profiles includes search and a collapsible Filtering panel; the existing `/admin/student-search` route remains accessible for compatibility. Existing `/dashboard`, `/profile`, and `/notifications` links redirect administrators into that portal. Other roles keep their role-specific landing pages; coordinators access `/students`, `/student-search`, and `/students/:id` in the shared layout. The Advisor list remains at `/advisor/students`.
+Routes: public `/login`, `/forgot-password`, `/reset-password`. Administrators land at `/admin` after login, with Home tiles and dashboard links for terms, course catalog, course offerings, All users (`/admin/users`), and Student profiles (`/admin/students`). Profile and notifications are accessed from the top bar. Student profiles includes search and a collapsible Filtering panel; the existing `/admin/student-search` route remains accessible for compatibility. Existing `/dashboard`, `/profile`, and `/notifications` links redirect administrators into that portal. Other roles keep their role-specific landing pages; coordinators access `/students`, `/student-search`, and `/students/:id` in the shared layout. The Advisor list remains at `/advisor/students`.
 
 All users lets administrators activate or deactivate accounts. Deactivation blocks login and subsequent protected API requests with “Your account has been deactivated.” Restart the backend after adding API routes; a running `npm start` does not reload source changes. Student profiles opens a Filtering dialog with every supported option, independent of other selections; empty results show “No students available.”
 
 Course major dropdowns use MET and DMET. The separate `instructors` MongoDB collection stores teaching staff with multiple course names and majors; instructors are not login accounts. Startup inserts five missing sample records from `server/seed/seedInstructors.js` without replacing existing records. The `/admin/instructors` table and offering dropdown load `/api/instructors`; offerings and slots reference the Instructor model. Keep instructor IDs stable for saved assignments. Course names in the sample directory describe teaching subjects; actual term assignments are managed through course offerings, which support multiple instructors.
 
-Student workflow, search, and details are part of the protected React Router application. The old `student-workflow.html`, `student-search.html`, and `student-details.html` links remain in the production build and redirect to the appropriate portal routes with their query parameters intact. Search and filter state stays in the URL; opening details preserves the return location. Notifications have an inbox with All/Unread filters, individual and bulk read actions, plus a header preview. Profile and notifications use the same green portal styling as terms, courses, and offerings.
+Student workflow, search, and details are part of the protected React Router application. The old `student-workflow.html`, `student-search.html`, and `student-details.html` links remain in the production build and redirect to the appropriate portal routes with their query parameters intact. Search and filter state stays in the URL; opening details preserves the return location. Notifications have an inbox with All/Unread filters, individual and bulk read actions, plus a header preview. Profile and notifications use the same portal styling as terms, courses, and offerings.
 
 Auth state: JWT in `localStorage['token']`; session restored on load via `GET /auth/me`. Logout is client-side only (removes token).
 
@@ -226,7 +226,7 @@ From `client/`, run `npm.cmd run dev`, sign in as an advisor, and open `/advisor
 
 - Match existing style: CommonJS on the server, ES modules + function components on the client, small comments explaining *why*.
 - Controllers wrap everything in try/catch, log `error.message` only, and return `{ message }` JSON.
-- Use the theme variables; keep the green palette.
+- Use the theme variables; keep the teal and cream palette with flat fills (no gradients).
 - Keep auth responses generic (no account enumeration). Never log or hardcode secrets, OTPs or passwords.
 - Protect every new non-auth route with `protect` (and `authorizeRoles` where role-specific).
 - Use Git safely: small commits, never force-push or commit `.env`.

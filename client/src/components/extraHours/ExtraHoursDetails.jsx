@@ -1,11 +1,9 @@
-// Req 84 details panel, with the req 87 Approve / Reject actions (coordinator) and the req 96
-// Withdraw action (submitting advisor) for Pending requests.
 import { useEffect, useState } from 'react'
 import DecisionDialog from './DecisionDialog'
 import ExtraHoursHistory from './ExtraHoursHistory'
 import WithdrawDialog from './WithdrawDialog'
 import { CostTable, DecisionBadge, EligibilitySummary, SettlementBadge } from './ExtraHoursUi'
-import { formatDate, optionLabel, styles, termLabel } from './extraHoursFormat'
+import { formatDate, optionLabel, termLabel } from './extraHoursFormat'
 
 const rowStyle = {
   display: 'grid',
@@ -19,7 +17,7 @@ const rowStyle = {
 function Row({ label, children }) {
   return (
     <div style={rowStyle}>
-      <span style={styles.muted}>{label}</span>
+      <span className="muted">{label}</span>
       <span style={{ overflowWrap: 'anywhere' }}>{children}</span>
     </div>
   )
@@ -27,8 +25,6 @@ function Row({ label, children }) {
 
 const personLabel = (person) => (person ? person.fullName || person.email || 'Unknown' : '—')
 
-// canDecide: show Approve/Reject (coordinator only). canWithdraw: show Withdraw (the submitting
-// advisor only). viewerRole: who is looking, for the history. onDecided also receives withdrawals.
 export default function ExtraHoursDetails({
   request,
   onClose,
@@ -38,11 +34,10 @@ export default function ExtraHoursDetails({
   canWithdraw = false,
   viewerRole = 'coordinator',
 }) {
-  const [pendingDecision, setPendingDecision] = useState(null) // 'Approved' | 'Rejected' | null
+  const [pendingDecision, setPendingDecision] = useState(null)
   const [withdrawing, setWithdrawing] = useState(false)
   const dialogOpen = Boolean(pendingDecision) || withdrawing
 
-  // Escape closes the panel, unless a dialog is open (it handles Escape itself).
   useEffect(() => {
     function onKeyDown(event) {
       if (event.key === 'Escape' && !dialogOpen) onClose()
@@ -85,7 +80,7 @@ export default function ExtraHoursDetails({
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
           <div>
-            <p style={{ ...styles.muted, margin: 0, fontSize: 13 }}>Extra-hours request</p>
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>Extra-hours request</p>
             <h2 id="extra-hours-details-title" style={{ margin: '4px 0 8px', fontSize: 22 }}>
               {personLabel(student)}
             </h2>
@@ -97,7 +92,7 @@ export default function ExtraHoursDetails({
           <button
             type="button"
             aria-label="Close details"
-            style={{ ...styles.secondaryButton, minHeight: 36, padding: '0 12px', fontSize: 20 }}
+            className="btn btn-secondary" style={{ minHeight: 36, padding: '0 12px', fontSize: 20 }}
             onClick={onClose}
           >
             ×
@@ -106,23 +101,23 @@ export default function ExtraHoursDetails({
 
         {canWithdraw && request.decision === 'Pending' && (
           <div>
-            <button type="button" style={styles.dangerButton} onClick={() => setWithdrawing(true)}>
+            <button type="button" className="btn btn-danger" onClick={() => setWithdrawing(true)}>
               Withdraw request
             </button>
           </div>
         )}
         {canWithdraw && request.decision === 'Approved' && (
-          <p style={{ ...styles.muted, margin: 0, fontSize: 14 }}>
+          <p className="muted" style={{ margin: 0, fontSize: 14 }}>
             Approved requests cannot be withdrawn. They use the cancellation or refund flow.
           </p>
         )}
 
         {canDecide && request.decision === 'Pending' && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <button type="button" style={styles.primaryButton} onClick={() => setPendingDecision('Approved')}>
+            <button type="button" className="btn btn-primary" onClick={() => setPendingDecision('Approved')}>
               Approve
             </button>
-            <button type="button" style={styles.dangerButton} onClick={() => setPendingDecision('Rejected')}>
+            <button type="button" className="btn btn-danger" onClick={() => setPendingDecision('Rejected')}>
               Reject
             </button>
           </div>
@@ -163,7 +158,6 @@ export default function ExtraHoursDetails({
           <EligibilitySummary eligibility={request.eligibility} />
         </section>
 
-        {/* Req 95. Reloads whenever the decision or settlement changes. */}
         <section>
           <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>History</h3>
           <ExtraHoursHistory

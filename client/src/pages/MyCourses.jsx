@@ -7,7 +7,6 @@ const TYPE_LABELS = { lecture: 'Lecture', tutorial: 'Tutorial', lab: 'Lab' }
 const DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']
 const byDayThenTime = (a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || a.startTime.localeCompare(b.startTime)
 
-// For instructors and teaching assistants: the courses they are on and the sessions they teach.
 export default function MyCourses() {
   const [courses, setCourses] = useState(null)
   const [error, setError] = useState('')
@@ -23,7 +22,7 @@ export default function MyCourses() {
 
   return (
     <div className="page">
-      <PageHeader title="My courses" description="The course offerings you are on, and the sessions you teach in each. An administrator assigns these on the Course offerings page." />
+      <PageHeader title="My courses" description="Your assigned courses and sessions." />
 
       {error ? <ErrorNotice error={error} title="Your courses could not be loaded" onRetry={() => { setCourses(null); setReload((value) => value + 1) }} />
         : !courses ? <Loading label="Loading your courses…" />

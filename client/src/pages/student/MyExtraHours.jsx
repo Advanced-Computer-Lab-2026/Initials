@@ -1,29 +1,20 @@
-// Req 88: an advising student sees their Coordinator-approved extra-hours requests with the
-// itemized cost. Req 90: they choose Pay now or Add to next installment. Req 95: each card can
-// show the request's status and decision history.
 import { useCallback, useEffect, useState } from 'react'
 import api from '../../api/axios'
 import { useAuth } from '../../context/AuthContext'
 import { CostTable, SettlementBadge, StateMessage } from '../../components/extraHours/ExtraHoursUi'
 import ExtraHoursHistory from '../../components/extraHours/ExtraHoursHistory'
-import {
-  apiErrorMessage,
-  formatDate,
-  optionLabel,
-  styles,
-  termLabel,
-} from '../../components/extraHours/extraHoursFormat'
+import { apiErrorMessage, formatDate, optionLabel, termLabel } from '../../components/extraHours/extraHoursFormat'
 
 function RequestCard({ request, notice }) {
   const [showHistory, setShowHistory] = useState(false)
   const awaitingChoice = request.settlementStatus === 'AwaitingPaymentChoice'
 
   return (
-    <article style={{ ...styles.card, display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <article className="eh-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <header style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>{termLabel(request.term) ?? 'Extra-hours request'}</h2>
-          <span style={{ ...styles.muted, fontSize: 14 }}>Approved on {formatDate(request.decidedAt)}</span>
+          <span className="muted" style={{ fontSize: 14 }}>Approved on {formatDate(request.decidedAt)}</span>
         </div>
         <SettlementBadge status={request.settlementStatus} />
       </header>
@@ -37,7 +28,7 @@ function RequestCard({ request, notice }) {
 
       {request.settlementOption && (
         <p style={{ margin: 0 }}>
-          <span style={styles.muted}>Your payment choice: </span>
+          <span className="muted">Your payment choice: </span>
           <strong>{optionLabel(request.settlementOption)}</strong>
         </p>
       )}
@@ -53,14 +44,14 @@ function RequestCard({ request, notice }) {
 
       {awaitingChoice && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <a href="/payments" style={{ ...styles.primaryButton, textDecoration: 'none' }}>Choose payment method</a>
+          <a href="/payments" className="btn btn-primary" style={{ textDecoration: 'none' }}>Choose payment method</a>
         </div>
       )}
 
       <div>
         <button
           type="button"
-          style={{ ...styles.secondaryButton, minHeight: 36 }}
+          className="btn btn-secondary" style={{ minHeight: 36 }}
           aria-expanded={showHistory}
           onClick={() => setShowHistory((open) => !open)}
         >
@@ -85,7 +76,6 @@ export default function MyExtraHours() {
   const isStudent = user?.role === 'student'
   const [requests, setRequests] = useState([])
   const [reloadKey, setReloadKey] = useState(0)
-  // Which load finished last, and its error. While it differs from reloadKey we are loading.
   const [loaded, setLoaded] = useState({ key: null, error: '' })
   const status = loaded.key !== reloadKey ? 'loading' : loaded.error ? 'error' : 'ready'
   const error = loaded.error
@@ -113,16 +103,20 @@ export default function MyExtraHours() {
 
   if (!isStudent) {
     return (
-      <div style={styles.page}>
+      <div className="page">
         <StateMessage tone="error" title="This page is only for advising students." />
       </div>
     )
   }
 
   return (
-    <div style={styles.page}>
-      <h1 style={styles.heading}>My extra hours</h1>
-      <p style={styles.subtitle}>Your Coordinator-approved extra-hours requests, what they cost, and how you will pay.</p>
+    <div className="page">
+      <header className="page-header">
+        <div>
+          <h1>My extra hours</h1>
+          <p>Your Coordinator-approved extra-hours requests, what they cost, and how you will pay.</p>
+        </div>
+      </header>
 
       {status === 'loading' && <StateMessage title="Loading your requests…" />}
 
@@ -131,7 +125,7 @@ export default function MyExtraHours() {
           tone="error"
           title={error}
           action={
-            <button type="button" style={styles.secondaryButton} onClick={reload}>
+            <button type="button" className="btn btn-secondary" onClick={reload}>
               Try again
             </button>
           }

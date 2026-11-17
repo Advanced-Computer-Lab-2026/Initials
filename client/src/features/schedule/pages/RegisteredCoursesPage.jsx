@@ -12,7 +12,6 @@ const TYPE_ACCENT = {
   lab: 'border-lab text-lab',
 };
 
-// Req 33: the selected course's lecture, tutorial and lab details.
 function CourseDetails({ offeringId }) {
   const { studentId, termId } = useScheduleSession();
   const path = studentId && termId ? `/students/${studentId}/registered-courses/${offeringId}?termId=${termId}` : null;
@@ -71,7 +70,6 @@ function CourseDetails({ offeringId }) {
   );
 }
 
-// Req 32: my registered courses, credit hours, total credit hours.
 export default function RegisteredCoursesPage() {
   const { offeringId } = useParams();
   const navigate = useNavigate();

@@ -4,7 +4,6 @@ import { Badge, EmptyState } from './ui'
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 const formatDate = (value) => value ? dateFormat.format(new Date(value)) : 'Not recorded'
 
-// Rows come from the server's advisor history: one per student the advisor has advised.
 export default function AdvisorHistoryTable({ history, emptyText }) {
   if (history.length === 0) return <EmptyState boxed={false} title="No advising history">{emptyText}</EmptyState>
   return (

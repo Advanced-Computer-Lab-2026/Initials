@@ -1,86 +1,106 @@
-/* Design tokens. Components use these variables only, never raw colours.
-   Dark is the default; the top bar switch sets data-theme="light" on <html>. */
 :root {
-  color-scheme: dark;
-
-  --bg-page: #051f20;
-  --bg-surface: #0b2b26;
-  --bg-raised: #10352f;
-  --bg-input: #163832;
-  --border: #235347;
-  --border-subtle: #1a4239;
-
-  --text: #daf1de;
-  --text-muted: #8eb69b;
-
-  --accent: #8eb69b;
-  --accent-hover: #a9cbb4;
-  --accent-soft: rgb(142 182 155 / 14%);
-  --on-accent: #051f20;
-
-  --danger: #e57373;
-  --danger-soft: rgb(229 115 115 / 13%);
-  --on-danger: #2a0b0b;
-  --success: #86d6a4;
-  --success-soft: rgb(134 214 164 / 13%);
-  --warning: #e2c275;
-  --warning-soft: rgb(226 194 117 / 13%);
-
-  --focus: #daf1de;
-  --overlay: rgb(2 12 12 / 68%);
-  --shadow-pop: 0 14px 34px rgb(0 0 0 / 38%);
-
-  /* Weekly schedule session types: told apart by shade, and always labelled in text too. */
-  --lecture: #daf1de;
-  --lecture-soft: #2b6253;
-  --tutorial: #b4dcc0;
-  --tutorial-soft: #1a4a3f;
-  --lab: #8eb69b;
-  --lab-soft: #0f332d;
-
-  --radius-sm: 6px;
-  --radius: 10px;
-  --radius-lg: 14px;
-  --sidebar-width: 256px;
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-
-  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-}
-
-:root[data-theme="light"] {
   color-scheme: light;
 
-  --bg-page: #f2f7f2;
+  --bg-page: #f5f6f1;
   --bg-surface: #ffffff;
-  --bg-raised: #e9f2ea;
+  --bg-raised: #e6eee8;
   --bg-input: #ffffff;
-  --border: #c3d8c7;
-  --border-subtle: #dce9de;
-
-  --text: #051f20;
-  --text-muted: #40665a;
-
-  --accent: #235347;
-  --accent-hover: #163832;
-  --accent-soft: rgb(35 83 71 / 9%);
+  --border: #cdd8d1;
+  --border-subtle: #dfe8e2;
+  --text: #14281f;
+  --text-muted: #5a7266;
+  --accent: #1b5c45;
+  --accent-hover: #154a38;
+  --accent-soft: #dcefe4;
   --on-accent: #ffffff;
-
-  --danger: #b3261e;
-  --danger-soft: #fdecea;
+  --danger: #b4232d;
+  --danger-soft: #fcebeb;
   --on-danger: #ffffff;
-  --success: #1e6b41;
-  --success-soft: #e6f4ea;
-  --warning: #855c00;
-  --warning-soft: #fbf1d9;
+  --success: #2f7a4a;
+  --success-soft: #e6f2ea;
+  --warning: #8a5a00;
+  --warning-soft: #f8ebcb;
+  --info: #155e75;
+  --info-soft: #e2f0f4;
+  --focus: #1b5c45;
+  --overlay: rgb(20 40 31 / 42%);
+  --shadow-pop: 0 18px 40px rgb(20 40 31 / 12%);
+  --shadow-card: 0 1px 3px rgb(20 40 31 / 5%);
+  --shadow-button: 0 1px 2px rgb(20 40 31 / 14%);
+  --chrome-bg: #16352b;
+  --chrome-text: #e7f2eb;
+  --chrome-muted: #9db8ab;
+  --chrome-hover: rgb(231 242 235 / 8%);
+  --chrome-line: rgb(231 242 235 / 10%);
+  --chrome-selected: #fff;
+  --chrome-selected-text: #143528;
+  --chrome-mark-bg: #d7efe3;
+  --chrome-mark-text: #143528;
+  --lecture: #1b5c45;
+  --lecture-soft: #dcefe4;
+  --tutorial: #155e75;
+  --tutorial-soft: #e0eef3;
+  --lab: #7a5a1a;
+  --lab-soft: #f3e8cf;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 10px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --sidebar-width: 220px;
+  --content-pad: 32px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --font-sans: "Poppins", "Segoe UI", system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+}
 
-  --focus: #235347;
-  --overlay: rgb(5 31 32 / 45%);
-  --shadow-pop: 0 14px 34px rgb(5 31 32 / 16%);
-
-  --lecture: #0b2b26;
-  --lecture-soft: #bfddc6;
-  --tutorial: #235347;
-  --tutorial-soft: #ddefe0;
-  --lab: #3f6b55;
-  --lab-soft: #f1f8f1;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-page: #0e1a16;
+  --bg-surface: #14241f;
+  --bg-raised: #1b302a;
+  --bg-input: #10201c;
+  --border: #2e4740;
+  --border-subtle: #21362f;
+  --text: #eef6f1;
+  --text-muted: #a9bdb4;
+  --accent: #7ecfb8;
+  --accent-hover: #a4dfcd;
+  --accent-soft: #173f36;
+  --on-accent: #06201a;
+  --danger: #f29a9a;
+  --danger-soft: #4a2427;
+  --on-danger: #2a0d10;
+  --success: #7fd1a0;
+  --success-soft: #1d3f2d;
+  --warning: #e8c46f;
+  --warning-soft: #3f3320;
+  --info: #7cc4d8;
+  --info-soft: #173540;
+  --focus: #7ecfb8;
+  --overlay: rgb(2 10 8 / 70%);
+  --shadow-pop: 0 16px 36px rgb(0 0 0 / 38%);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 20%), 0 8px 20px rgb(0 0 0 / 12%);
+  --shadow-button: 0 1px 2px rgb(0 0 0 / 25%);
+  --chrome-bg: #0c1f1a;
+  --chrome-text: #eef6f1;
+  --chrome-muted: #9dbab2;
+  --chrome-hover: rgb(238 246 241 / 8%);
+  --chrome-line: rgb(238 246 241 / 10%);
+  --chrome-selected: #fff;
+  --chrome-selected-text: #143528;
+  --chrome-mark-bg: #7ecfb8;
+  --chrome-mark-text: #06201a;
+  --lecture: #7dd3c6;
+  --lecture-soft: #173f3a;
+  --tutorial: #8cc9da;
+  --tutorial-soft: #1a3742;
+  --lab: #e5c987;
+  --lab-soft: #3d3220;
 }

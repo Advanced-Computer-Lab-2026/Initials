@@ -6,8 +6,6 @@ import Icon from '../../components/Icon'
 import { EmptyState, ErrorNotice, Loading, PageHeader } from '../../components/ui'
 import { PersonCell, StatusBadge, errorText, formatDate } from './shared'
 
-// Advisor page: start a plan (Req 103), the advisor's private drafts (Req 106) with edit (104)
-// and delete (105), and the plans already sent to the coordinator (Reqs 107, 110-112).
 
 const courseCount = (plan) => (plan.terms || []).reduce((sum, entry) => sum + (entry.courses?.length || 0), 0)
 
@@ -41,12 +39,12 @@ export default function GraduationPlansPage() {
       await api.delete(`/graduation-plans/${planId}`)
       setConfirmDelete('')
       setReload((value) => value + 1)
-    } catch { /* the toast shows the reason */ } finally { setBusy(false) }
+    } catch {  } finally { setBusy(false) }
   }
 
   return (
     <div className="page">
-      <PageHeader title="Graduation plans" description="Plan every remaining course of an advising student into the next terms. A plan stays a private draft until you submit it to the coordinator." />
+      <PageHeader title="Graduation plans" description="Drafts stay private until submitted to the coordinator." />
 
       <div className="stack">
         <section className="panel">

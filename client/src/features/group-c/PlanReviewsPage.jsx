@@ -3,14 +3,13 @@ import api from '../../api/axios'
 import DataTable from '../../components/DataTable'
 import FilterBar from '../../components/FilterBar'
 import Icon from '../../components/Icon'
+import Pagination from '../../components/Pagination'
 import { EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../../components/ui'
 import { PersonCell, PlanTerms, StatusBadge, errorText, formatDate } from './shared'
 
-// Coordinator page for submitted graduation plans: list (Req 110), filter (111), search (112)
-// and accept or reject one with a note (113). A rejected plan goes back to its advisor as a draft.
 
 const STATUS_OPTIONS = ['Submitted', 'Accepted'].map((value) => ({ value, text: value }))
-const emptyFilters = { status: '', advisor: '' }
+const emptyFilters = { status: '', advisor: '', from: '', to: '' }
 
 function PlanView({ id, onBack, onReviewed }) {
   const [plan, setPlan] = useState(null)
@@ -79,19 +78,20 @@ export default function PlanReviewsPage() {
   const [reload, setReload] = useState(0)
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState(emptyFilters)
-  const [dates, setDates] = useState({ from: '', to: '' })
   const [advisors, setAdvisors] = useState(new Map())
   const [selectedId, setSelectedId] = useState('')
+  const [page, setPage] = useState(1)
+  const invalidRange = Boolean(filters.from && filters.to && filters.from > filters.to)
 
   useEffect(() => {
+    if (invalidRange) return
     const controller = new AbortController()
     const params = {
       q: search.trim() || undefined,
       status: filters.status || undefined,
       advisor: filters.advisor || undefined,
-      startDate: dates.from || undefined,
-      // Include the whole last day.
-      endDate: dates.to ? `${dates.to}T23:59:59.999` : undefined,
+      startDate: filters.from || undefined,
+      endDate: filters.to ? `${filters.to}T23:59:59.999` : undefined,
     }
     api.get('/graduation-plans/submitted', { params, signal: controller.signal })
       .then(({ data }) => {
@@ -104,18 +104,24 @@ export default function PlanReviewsPage() {
       })
       .catch((loadError) => { if (!controller.signal.aborted) setError(errorText(loadError)) })
     return () => controller.abort()
-  }, [search, filters, dates, reload])
+  }, [search, filters, invalidRange, reload])
+
+  useEffect(() => { setPage(1) }, [search, filters])
 
   if (selectedId) return <PlanView id={selectedId} onBack={() => setSelectedId('')} onReviewed={() => setReload((value) => value + 1)} />
 
   const fields = [
     { key: 'status', label: 'Status', all: 'All statuses', options: STATUS_OPTIONS },
     { key: 'advisor', label: 'Advisor', all: 'All advisors', options: [...advisors.values()].map((advisor) => ({ value: advisor._id, text: advisor.fullName || advisor.email })) },
+    { key: 'from', type: 'date', label: 'Submitted from', max: filters.to || undefined },
+    { key: 'to', type: 'date', label: 'Submitted to', min: filters.from || undefined },
   ].map((field) => ({ ...field, value: filters[field.key] }))
+  const pageSize = 10
+  const pagePlans = plans?.slice((page - 1) * pageSize, page * pageSize)
 
   return (
     <div className="page">
-      <PageHeader title="Graduation plans" description="Plans advisors have submitted. Open one to accept it or send it back with a note." />
+      <PageHeader title="Graduation plans" description="Accept a plan or return it with a note." />
 
       <FilterBar
         search={search}
@@ -123,20 +129,17 @@ export default function PlanReviewsPage() {
         placeholder="Search by student ID, advisor name or email"
         fields={fields}
         onChange={(key, value) => setFilters((current) => ({ ...current, [key]: value }))}
-        onClear={() => { setSearch(''); setFilters(emptyFilters); setDates({ from: '', to: '' }) }}
+        onClear={() => { setSearch(''); setFilters(emptyFilters) }}
       />
-      <div className="toolbar">
-        <label className="field" style={{ maxWidth: 200 }}><span className="field-label">Submitted from</span><input type="date" value={dates.from} onChange={(event) => setDates({ ...dates, from: event.target.value })} /></label>
-        <label className="field" style={{ maxWidth: 200 }}><span className="field-label">Submitted to</span><input type="date" value={dates.to} onChange={(event) => setDates({ ...dates, to: event.target.value })} /></label>
-      </div>
 
-      {error ? <ErrorNotice error={error} title="Plans could not be loaded" onRetry={() => setReload((value) => value + 1)} />
+      {invalidRange ? <Notice tone="error">The end date must be on or after the start date.</Notice>
+        : error ? <ErrorNotice error={error} title="Plans could not be loaded" onRetry={() => setReload((value) => value + 1)} />
         : !plans ? <Loading label="Loading plans…" />
         : plans.length === 0 ? <EmptyState title="No plans match">Try a different search, or remove a filter.</EmptyState>
         : (
           <DataTable>
             <thead><tr><th scope="col">Student</th><th scope="col">Advisor</th><th scope="col">Terms</th><th scope="col">Status</th><th scope="col">Submitted</th></tr></thead>
-            <tbody>{plans.map((plan) => (
+            <tbody>{pagePlans.map((plan) => (
               <tr key={plan._id} className="is-clickable" tabIndex={0} aria-label={`Open the plan for ${plan.student?.studentId}`}
                 onClick={() => setSelectedId(plan._id)}
                 onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedId(plan._id) } }}>
@@ -149,7 +152,7 @@ export default function PlanReviewsPage() {
             ))}</tbody>
           </DataTable>
         )}
-      {plans && !error && <p className="count-note" role="status">{plans.length} {plans.length === 1 ? 'plan' : 'plans'}</p>}
+      {plans && !error && !invalidRange && <Pagination page={page} pageSize={pageSize} totalItems={plans.length} onPageChange={setPage} noun="graduation plans" />}
     </div>
   )
 }
