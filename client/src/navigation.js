@@ -39,6 +39,14 @@ export function navigationFor(user) {
         { name: 'Advisors', path: '/advisors', icon: 'advisor', description: 'Add or remove advisors by email, and assign students to them.' },
       ],
     })
+    groups.push({
+      label: 'Advising requests',
+      items: [
+        { name: 'Mandatory removals', path: '/coordinator/mandatory-removals', icon: 'records', description: 'Approve or reject requests to remove a mandatory course.' },
+        { name: 'Graduation plans', path: '/coordinator/graduation-plans', icon: 'calendar', description: 'Accept submitted graduation plans or return them to the advisor.' },
+        { name: 'Exit exams', path: '/coordinator/exit-exams', icon: 'check', description: 'Approve or reject exit exam requests.' },
+      ],
+    })
   }
 
   if (user.role === 'ta' || user.role === 'dr') {
@@ -56,6 +64,8 @@ export function navigationFor(user) {
       label: 'Advising',
       items: [
         { name: 'Advising students', path: '/advisor/students', icon: 'users', description: 'Review each advising student’s profile, schedule and records.' },
+        { name: 'Graduation plans', path: '/advisor/graduation-plans', icon: 'calendar', description: 'Plan a student’s remaining courses and submit the plan to the coordinator.' },
+        { name: 'Course requests', path: '/advisor/requests', icon: 'records', description: 'Request a mandatory course removal or an exit exam.' },
       ],
     })
   }
@@ -78,6 +88,7 @@ export function navigationFor(user) {
         // Only advising students have a wallet and an advisor (req 15).
         ...(advising ? [{ name: 'Wallet', path: '/wallet', icon: 'wallet', description: 'Your balance and every refund or payment.' }] : []),
         ...(advising ? [{ name: 'My advisor', path: '/my-advisor', icon: 'advisor', description: 'Who advises you and how to reach them.' }] : []),
+        ...(advising ? [{ name: 'Graduation plan', path: '/graduation-plan', icon: 'calendar', description: 'Your accepted graduation plan and exit exam requests.' }] : []),
       ],
     })
   }

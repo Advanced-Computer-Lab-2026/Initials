@@ -34,6 +34,8 @@ app.use('/api/auth', authRoutes)
 app.use('/api/notifications', notificationRoutes)
 app.use('/api/mandatory-removals', require('../routes/mandatoryRemovalRoutes'))
 app.use('/api', require('../routes/exitExamRoutes'))
+// Review list for exit exam requests (coordinator: all, advisor: own).
+app.use('/api/exit-exam-requests', require('../routes/exitExamListRoutes'))
 app.use('/api/graduation-plans', graduationPlanRoutes)
 
 app.use('/api/graduation-plans', require('../routes/graduationPlanDraftRoutes'))
