@@ -48,8 +48,6 @@ export default function Profile() {
                 <AccountStatus active={profile.isActive} />
               </div>
               <dl className="detail-grid">
-                <div><dt>Full name</dt><dd>{profile.fullName || 'Not recorded'}</dd></div>
-                <div><dt>GUC email</dt><dd>{profile.email}</dd></div>
                 <div><dt>Role</dt><dd>{ROLE_LABELS[profile.role] || profile.role}</dd></div>
                 {profile.role === 'ta' && <div><dt>Advisor</dt><dd>{profile.inAdvisingSystem ? 'Yes' : 'No'}</dd></div>}
               </dl>
@@ -68,7 +66,7 @@ export default function Profile() {
           {['ta', 'dr'].includes(profile.role) && (
             <section className="panel">
               <div className="panel-header">
-                <div><h2>Teaching</h2><p>The courses you are on and the sessions you teach.</p></div>
+                <div><h2>Teaching</h2></div>
                 <Link to="/teaching" className="btn btn-secondary">Open my courses</Link>
               </div>
             </section>

@@ -22,7 +22,7 @@ export default function MyCourses() {
 
   return (
     <div className="page">
-      <PageHeader title="My courses" description="Your assigned courses and sessions." />
+      <PageHeader title="My courses" description="Open a course to see the sessions you teach." />
 
       {error ? <ErrorNotice error={error} title="Your courses could not be loaded" onRetry={() => { setCourses(null); setReload((value) => value + 1) }} />
         : !courses ? <Loading label="Loading your courses…" />
@@ -31,14 +31,14 @@ export default function MyCourses() {
         ) : (
           <div className="stack">
             {courses.map((course) => (
-              <section className="panel" key={course.offeringId} aria-labelledby={`course-${course.offeringId}`}>
-                <div className="panel-header">
+              <details className="panel teaching-offering" key={course.offeringId} aria-labelledby={`course-${course.offeringId}`}>
+                <summary className="panel-header">
                   <div>
                     <h2 id={`course-${course.offeringId}`}>{course.courseCode} · {course.courseName}</h2>
                     <p>{[course.term, course.creditHours != null && `${course.creditHours} credit hours`].filter(Boolean).join(' · ')}</p>
                   </div>
                   <Badge tone={course.isPublished ? 'success' : 'neutral'}>{course.isPublished ? 'Published' : 'Draft'}</Badge>
-                </div>
+                </summary>
                 {course.sessions.length === 0 ? (
                   <EmptyState boxed={false} title="No sessions assigned to you yet">You’re on this course’s teaching team, but none of its sessions has your name on it.</EmptyState>
                 ) : (
@@ -55,7 +55,7 @@ export default function MyCourses() {
                     ))}</tbody>
                   </DataTable>
                 )}
-              </section>
+              </details>
             ))}
           </div>
         )}

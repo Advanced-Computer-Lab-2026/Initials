@@ -23,24 +23,6 @@ function History({ history, studentId, request }) {
         </dl>
       </section>
 
-      <section className="panel" aria-labelledby="completed-heading">
-        <div className="panel-header">
-          <div><h2 id="completed-heading">Completed courses</h2><p>Open a course to see every attempt.</p></div>
-          <span className="muted">{countLabel(completedCourses.length)}</span>
-        </div>
-        {completedCourses.length === 0 ? <EmptyState boxed={false} title="No completed courses yet" /> :
-          completedCourses.map((course) => (
-            <details className="disclosure" key={course.id}>
-              <summary>
-                <strong>{course.code} · {course.name}</strong>
-                <span>{course.creditHours} credit hours · {course.attempts.length === 1 ? 'Grade' : 'Grades'} {course.attempts.map((attempt) => attempt.finalGrade ?? 'not available').join(' / ')}</span>
-                <Icon name="chevron-right" />
-              </summary>
-              <div className="disclosure-body"><AttemptTable attempts={course.attempts} caption={`${course.code}: all recorded attempts`} /></div>
-            </details>
-          ))}
-      </section>
-
       <section className="panel" aria-labelledby="current-heading">
         <div className="panel-header">
           <h2 id="current-heading">Courses this term</h2>
@@ -61,9 +43,27 @@ function History({ history, studentId, request }) {
         )}
       </section>
 
+      <section className="panel" aria-labelledby="completed-heading">
+        <div className="panel-header">
+          <div><h2 id="completed-heading">Completed courses</h2><p>Open a course to see every attempt.</p></div>
+          <span className="muted">{countLabel(completedCourses.length)}</span>
+        </div>
+        {completedCourses.length === 0 ? <EmptyState boxed={false} title="No completed courses yet" /> :
+          completedCourses.map((course) => (
+            <details className="disclosure" key={course.id}>
+              <summary>
+                <strong>{course.code} · {course.name}</strong>
+                <span>{course.creditHours} credit hours · {course.attempts.length === 1 ? 'Grade' : 'Grades'} {course.attempts.map((attempt) => attempt.finalGrade ?? 'not available').join(' / ')}</span>
+                <Icon name="chevron-right" />
+              </summary>
+              <div className="disclosure-body"><AttemptTable attempts={course.attempts} caption={`${course.code}: all recorded attempts`} /></div>
+            </details>
+          ))}
+      </section>
+
       <section className="panel" aria-labelledby="remaining-heading">
         <div className="panel-header">
-          <div><h2 id="remaining-heading">Remaining courses</h2><p>What is still needed to graduate, not counting this term’s courses. For electives, the count is how many still have to be chosen.</p></div>
+          <div><h2 id="remaining-heading">Remaining courses</h2><p>Courses still needed after this term. Elective counts show how many to choose.</p></div>
         </div>
         {remainingRequirements.length === 0 ? <EmptyState boxed={false} title="Nothing left beyond this term’s courses" /> : (
           <div className="panel-body">

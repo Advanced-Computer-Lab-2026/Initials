@@ -54,7 +54,7 @@ function CoordinatorDashboard({ groups }) {
                 {queues.every((queue) => queue.count === 0 && !queue.failed) && (
                   <Empty title="You are up to date">Nothing is waiting for a decision right now.</Empty>
                 )}
-                <QueueList items={queues.map((queue) => ({ ...queue, waitingText: `${queue.count} waiting for review`, clearText: 'Nothing waiting' }))} />
+                <QueueList items={[...queues].sort((a, b) => b.count - a.count).map((queue) => ({ ...queue, waitingText: `${queue.count} waiting for review`, clearText: 'Nothing waiting' }))} />
               </>
             )}
           </Loadable>
@@ -185,12 +185,12 @@ function StudentDashboard({ user, groups }) {
 
       <DashPanel index={1} className="span-4" title="Today">
         <Loadable result={week} rows={3}>
-          {({ sessions }) => <Agenda sessions={sessions.filter((session) => session.day === todayName()).sort(byTime)} emptyText="Enjoy the free day." />}
+          {({ sessions }) => <Agenda sessions={sessions.filter((session) => session.day === todayName()).sort(byTime)} emptyText="No classes scheduled today." />}
         </Loadable>
       </DashPanel>
 
       {advising ? <AdvisingStudentPanels userId={userId} /> : (
-        <DashPanel index={2} className="span-12" title="More for this term">
+        <DashPanel index={2} className="span-12" title="Manage your classes">
           <ShortcutList items={pick(groups, 'Registered courses', 'Swap groups')} />
         </DashPanel>
       )}
@@ -203,7 +203,7 @@ function AdvisingStudentPanels({ userId }) {
   const graduation = useLoad(loadStudentGraduation, userId)
   return (
     <>
-      <DashPanel index={2} className="span-6" title="Money" action={<Link className="btn btn-secondary btn-sm" to="/wallet">Wallet</Link>}>
+      <DashPanel index={2} className="span-6" title="Wallet and payments" action={<Link className="btn btn-secondary btn-sm" to="/wallet">Wallet</Link>}>
         <Loadable result={moneyResult} rows={2}>
           {({ balance, awaiting }) => (
             <div className="money-summary">
@@ -225,7 +225,7 @@ function AdvisingStudentPanels({ userId }) {
         </Loadable>
       </DashPanel>
 
-      <DashPanel index={3} className="span-6" title="Graduation" action={<Link className="btn btn-secondary btn-sm" to="/graduation-plan">Open</Link>}>
+      <DashPanel index={3} className="span-6" title="Graduation" action={<Link className="btn btn-secondary btn-sm" to="/graduation-plan">View plan</Link>}>
         <Loadable result={graduation} rows={2}>
           {({ hasPlan, planUnknown, exitExams }) => (
             <ul className="status-list">
@@ -249,7 +249,10 @@ function AdminDashboard({ groups }) {
   const result = useLoad(loadAdminOverview)
   return (
     <div className="dash-grid">
-      <DashPanel index={0} className="span-7" title="Accounts" action={<Link className="btn btn-secondary btn-sm" to="/admin/users">Manage</Link>}>
+      <DashPanel index={0} className="span-12" title="Set up the term">
+        <ShortcutList items={pick(groups, 'Academic terms', 'Course catalog', 'Course offerings')} />
+      </DashPanel>
+      <DashPanel index={1} className="span-7" title="Accounts" action={<Link className="btn btn-secondary btn-sm" to="/admin/users">Manage accounts</Link>}>
         <Loadable result={result} rows={4}>
           {({ accounts }) => !accounts
             ? <Empty icon="alert" title="Accounts could not be loaded">Open User accounts to try again.</Empty>
@@ -271,7 +274,7 @@ function AdminDashboard({ groups }) {
         </Loadable>
       </DashPanel>
 
-      <DashPanel index={1} className="span-5" title="Extra-hours payments" action={<Link className="btn btn-secondary btn-sm" to="/admin/extra-hours-financial-records">Records</Link>}>
+      <DashPanel index={2} className="span-5" title="Extra-hours payments" action={<Link className="btn btn-secondary btn-sm" to="/admin/extra-hours-financial-records">View records</Link>}>
         <Loadable result={result} rows={3}>
           {({ records }) => {
             if (!records) return <Empty icon="alert" title="Records could not be loaded">Open Financial records to try again.</Empty>
@@ -287,9 +290,7 @@ function AdminDashboard({ groups }) {
         </Loadable>
       </DashPanel>
 
-      <DashPanel index={2} className="span-12" title="Set up the term">
-        <ShortcutList items={pick(groups, 'Academic terms', 'Course catalog', 'Course offerings')} />
-      </DashPanel>
+
     </div>
   )
 }

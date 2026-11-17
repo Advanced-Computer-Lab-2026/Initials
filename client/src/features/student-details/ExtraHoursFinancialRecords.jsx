@@ -94,7 +94,7 @@ export default function ExtraHoursFinancialRecords() {
   }
 
   return <section className="panel">
-    <div className="panel-header"><div><h2>Financial records</h2><p>Extra-hours payments and deferred charges for all students.</p></div><button type="button" className="btn btn-primary" disabled={!visibleRecords?.length} onClick={exportVisible}>Export filtered records</button></div>
+    <div className="panel-header"><div><h2>Transactions{visibleRecords && <span className="muted"> ({visibleRecords.length})</span>}</h2></div><button type="button" className="btn btn-primary" disabled={!visibleRecords?.length} onClick={exportVisible}>Export filtered records</button></div>
     <div className="panel-body">
       <FilterBar search={search} onSearch={setSearch} searchLabel="Search financial records" placeholder="Student ID, request ID, transaction or deferred-charge reference" fields={fields} onChange={(key, value) => setFilters(current => ({ ...current, [key]: value }))} onClear={() => { setSearch(''); setFilters(EMPTY_FILTERS) }} />
     </div>
@@ -103,8 +103,8 @@ export default function ExtraHoursFinancialRecords() {
     {visibleRecords?.length === 0 && <EmptyState boxed={false} title={hasCriteria ? 'No matching financial records' : 'No extra-hours financial records'}>{hasCriteria ? 'Try a different search or remove a filter.' : 'Payment and deferred-charge records will appear here.'}</EmptyState>}
     {visibleRecords?.length > 0 && <DataTable flush>
       <thead><tr><th>Student</th><th>Request</th><th>Amount</th><th>Settlement option</th><th>Reference</th><th>Status</th><th>Date</th></tr></thead>
-      <tbody>{pagedRecords.map(record => <tr key={record.charge._id} tabIndex="0" className="cursor-pointer" onClick={() => openDetails(record.charge._id)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openDetails(record.charge._id) } }} aria-label={`Open financial record ${record.charge._id}`}>
-        <td>{record.charge.student?.fullName}<small>{record.charge.student?.studentId}</small></td>
+      <tbody>{pagedRecords.map(record => <tr key={record.charge._id} tabIndex="0" className="is-clickable" onClick={() => openDetails(record.charge._id)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openDetails(record.charge._id) } }} aria-label={`Open financial record ${record.charge._id}`}>
+        <td><span className="cell-title">{record.charge.student?.fullName}</span><span className="cell-sub">{record.charge.student?.studentId}</span></td>
         <td>{record.charge._id}</td>
         <td>{amount(record.charge)}</td>
         <td>{optionLabel(record.settlementOption)}</td>

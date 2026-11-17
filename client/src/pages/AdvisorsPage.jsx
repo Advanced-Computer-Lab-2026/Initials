@@ -79,14 +79,14 @@ export default function AdvisorsPage() {
 
   return (
     <div className="page">
-      <PageHeader title="Advisors" description="Removing advising access preserves the teaching account and advising history." />
+      <PageHeader title="Advisors" description="Manage advising access or assign a student." />
 
-      <div className="stack">
+      <div className="advisor-tasks">
         {loadError && <ErrorNotice error={loadError} title="Teaching assistants could not be loaded" onRetry={() => { setLoading(true); setReload((value) => value + 1) }} />}
 
         <section className="panel" aria-labelledby="member-heading">
           <div className="panel-header">
-            <div><h2 id="member-heading">Add or remove an advisor</h2><p>Type a teaching assistant’s GUC email. Their name appears once the email is recognised.</p></div>
+            <div><h2 id="member-heading">Add or remove an advisor</h2><p>Removing access keeps the teaching account and its history.</p></div>
           </div>
           <form className="panel-body" onSubmit={(event) => { event.preventDefault(); if (typedMatch && !typedMatch.inAdvisingSystem) changeMembership(true) }}>
             <div className="field" style={{ maxWidth: 460 }}>
@@ -95,7 +95,7 @@ export default function AdvisorsPage() {
               <p className="field-hint" id="member-email-hint" role="status">
                 {typedMatch
                   ? <><strong>{typedMatch.fullName || typedMatch.email}</strong> · {typedMatch.inAdvisingSystem ? 'currently an advisor' : 'not an advisor'}{!typedMatch.isActive && ' · account deactivated'}</>
-                  : typedEmail ? 'No teaching assistant has this email. Check the spelling.' : 'For example name@guc.edu.eg.'}
+                  : typedEmail ? 'No teaching assistant has this email. Check the spelling.' : ''}
               </p>
             </div>
             <div className="form-actions">
@@ -131,7 +131,7 @@ export default function AdvisorsPage() {
                   <option value="">{currentAdvisors.length === 0 ? 'No advisors yet' : 'Choose an advisor'}</option>
                   {currentAdvisors.map((advisor) => <option key={advisor.email} value={advisor.email}>{advisor.fullName || advisor.email}</option>)}
                 </select>
-                {currentAdvisors.length === 0 && <p className="field-hint">Add a teaching assistant as an advisor above first.</p>}
+                {currentAdvisors.length === 0 && <p className="field-hint">Add a teaching assistant as an advisor first.</p>}
               </div>
             </div>
             <div className="form-actions"><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Assign advisor'}</button></div>

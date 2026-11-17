@@ -519,7 +519,7 @@ export default function ManageOfferingsPage() {
         <div>
           <h1>Course offerings</h1>
           <p>
-            Build term-specific offerings, manage lecture/tutorial/lab groups, and control publication before schedules can use them.
+            Add sessions to a course, then publish it for scheduling.
           </p>
         </div>
         <div className="flex gap-3">
@@ -554,11 +554,11 @@ export default function ManageOfferingsPage() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by course code or name"
+            type="search" aria-label="Search course offerings" placeholder="Search by course code or name"
             className="w-full sm:w-72"
           />
           <select
-            value={termFilter}
+            aria-label="Filter offerings by term" value={termFilter}
             onChange={(e) => setTermFilter(e.target.value)}
             className="px-4 py-2 rounded-full bg-surface border border-line text-ink"
           >
@@ -577,7 +577,7 @@ export default function ManageOfferingsPage() {
           ].map(([value, label]) => (
             <button
               key={value}
-              onClick={() => setPublicationFilter(value)}
+              aria-pressed={publicationFilter === value} onClick={() => setPublicationFilter(value)}
               className={`px-3.5 py-1.5 rounded-full text-sm font-medium border transition ${
                 publicationFilter === value
                   ? 'bg-brand text-on-brand border-brand'

@@ -25,7 +25,7 @@ export default function Wallet() {
   const transactions = wallet?.transactions || []
 
   return (
-    <div className="page page-narrow">
+    <div className="page wallet-page">
       <PageHeader title="Wallet" />
 
       {loading && <Loading label="Loading your wallet…" />}
@@ -36,7 +36,7 @@ export default function Wallet() {
           <section className="panel balance" aria-label="Current balance">
             <div>
               <p className="section-note" style={{ margin: 0 }}>Current balance</p>
-              <p className="balance-amount" style={{ margin: 0 }}>{money.format(wallet.balance)}</p>
+              <p className="balance-amount" style={{ margin: 0 }}>{money.format(wallet.balance)} <small>EGP</small></p>
             </div>
             <p className="muted" style={{ margin: 0 }}>{transactions.length} {transactions.length === 1 ? 'transaction' : 'transactions'}</p>
           </section>
@@ -52,8 +52,8 @@ export default function Wallet() {
                     <th scope="col">Date</th>
                     <th scope="col">Type</th>
                     <th scope="col">Reference</th>
-                    <th scope="col" className="num">Amount</th>
-                    <th scope="col" className="num">Balance after</th>
+                    <th scope="col" className="num">Amount (EGP)</th>
+                    <th scope="col" className="num">Balance after (EGP)</th>
                   </tr>
                 </thead>
                 <tbody>

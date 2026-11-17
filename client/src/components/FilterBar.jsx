@@ -17,7 +17,7 @@ export default function FilterBar({ search, onSearch, placeholder, fields, empty
         <button type="button" className="btn btn-secondary" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
           <Icon name="filter" />Filters{active.length > 0 && <span className="filter-count">{active.length}</span>}
         </button>
-        <button type="button" className="btn btn-ghost" onClick={onClear} disabled={!anythingSet}>Clear all</button>
+        {anythingSet && <button type="button" className="btn btn-ghost" onClick={onClear}>Clear all</button>}
       </div>
 
       <div className="filter-panel" id={panelId} hidden={!open}>

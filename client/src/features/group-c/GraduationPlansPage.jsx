@@ -47,8 +47,8 @@ export default function GraduationPlansPage() {
       <PageHeader title="Graduation plans" description="Drafts stay private until submitted to the coordinator." />
 
       <div className="stack">
-        <section className="panel">
-          <div className="panel-header"><div><h2>Start a new plan</h2><p>You can save an unfinished plan as a draft and come back to it.</p></div></div>
+        <details className="panel task-disclosure">
+          <summary>Create a graduation plan</summary>
           <form className="panel-body" onSubmit={(event) => { event.preventDefault(); navigate(`/advisor/graduation-plans/new?student=${encodeURIComponent(newStudent)}`) }}>
             <div className="toolbar" style={{ margin: 0 }}>
               <select aria-label="Student" required value={newStudent} onChange={(event) => setNewStudent(event.target.value)} style={{ maxWidth: 420 }}>
@@ -58,7 +58,7 @@ export default function GraduationPlansPage() {
               <button type="submit" className="btn btn-primary" disabled={!newStudent}><Icon name="plus" />New plan</button>
             </div>
           </form>
-        </section>
+        </details>
 
         <div className="tabs" role="tablist" aria-label="Plans">
           <button type="button" role="tab" className="tab" aria-selected={tab === 'drafts'} onClick={() => setTab('drafts')}>My drafts</button>
@@ -69,7 +69,7 @@ export default function GraduationPlansPage() {
           : !plans ? <Loading label="Loading plans…" />
           : plans.length === 0 ? (
             <EmptyState title={tab === 'drafts' ? 'No drafts' : 'Nothing sent yet'}>
-              {tab === 'drafts' ? 'Start a plan above. Plans the coordinator rejects also come back here.' : 'Plans you submit appear here with the coordinator’s decision.'}
+              {tab === 'drafts' ? 'Open the new plan form above. Plans the coordinator rejects also come back here.' : 'Plans you submit appear here with the coordinator’s decision.'}
             </EmptyState>
           ) : (
             <DataTable>

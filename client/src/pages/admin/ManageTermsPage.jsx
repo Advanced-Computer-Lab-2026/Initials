@@ -220,8 +220,7 @@ export default function ManageTermsPage() {
         <div>
           <h1>Academic terms</h1>
           <p>
-            Define each term's teaching window and deadlines, and mark the term everyone is in now as the current term.
-            Actions are blocked automatically once a deadline passes.
+            Set teaching dates, deadlines and the current term.
           </p>
         </div>
         <button
@@ -240,11 +239,11 @@ export default function ManageTermsPage() {
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-        <div className="flex gap-2" role="tablist" aria-label="Filter by season">
+        <div className="flex gap-2" role="group" aria-label="Filter by season">
           {['All', ...SEASONS].map((s) => (
             <button
               key={s}
-              onClick={() => setFilter(s)}
+              aria-pressed={filter === s} onClick={() => setFilter(s)}
               className={`px-3.5 py-1.5 rounded-full text-sm font-medium border transition ${
                 filter === s
                   ? 'bg-brand text-on-brand border-brand'

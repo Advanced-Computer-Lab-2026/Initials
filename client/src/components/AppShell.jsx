@@ -5,6 +5,7 @@ import { navigationFor } from '../navigation'
 import Icon from './Icon'
 import NotificationCenter from './NotificationCenter'
 import ThemeToggle from './ThemeToggle'
+import PageFinder from './PageFinder'
 import { ROLE_LABELS, initialsOf } from './ui'
 
 const matches = (pathname, link, home) => pathname === link.path || (link !== home && pathname.startsWith(link.path + '/'))
@@ -68,6 +69,7 @@ export default function AppShell() {
 
   return (
     <div className="app-shell">
+      <a className="skip-content" href="#portal-content">Skip to content</a>
       {menuOpen && <button className="app-scrim" type="button" tabIndex={-1} aria-label="Close navigation" onClick={closeMenu} />}
       <aside id="workspace-navigation" className={'app-sidebar' + (menuOpen ? ' is-open' : '')} onKeyDown={event => { if (menuOpen && event.key === 'Escape') closeMenu() }}>
         {menuOpen && <button type="button" ref={closeButton} className="icon-button drawer-close" aria-label="Close navigation" onClick={closeMenu}><Icon name="close" /></button>}
@@ -104,6 +106,7 @@ export default function AppShell() {
             </nav>
           </div>
           <div className="app-topbar-actions">
+            <PageFinder groups={[{ label: 'Workspace', items: [home] }, ...groups, { label: 'Account', items: account }]} />
             <ThemeToggle />
             <NotificationCenter />
             <Link to={profilePath} className="app-user" title="My profile">
@@ -112,7 +115,7 @@ export default function AppShell() {
             </Link>
           </div>
         </header>
-        <main className="app-content"><Outlet /></main>
+        <main className="app-content" id="portal-content" tabIndex={-1}><Outlet /></main>
       </div>
     </div>
   )

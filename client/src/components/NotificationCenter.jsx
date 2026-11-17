@@ -93,7 +93,7 @@ export default function NotificationCenter({ fullPage = false }) {
               <button type="button" aria-pressed={filter === 'unread'} onClick={() => setFilter('unread')}>Unread</button>
             </div>
           )}
-          <button type="button" className="btn btn-ghost btn-sm" disabled={!unreadCount || busy} onClick={markAllRead}>Mark all as read</button>
+          {unreadCount > 0 && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={markAllRead}>Mark all as read</button>}
         </div>
       </div>
 

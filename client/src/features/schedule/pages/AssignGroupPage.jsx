@@ -5,7 +5,6 @@ import { useScheduleSession } from '../ScheduleSessionContext'
 import { useApiQuery } from '../hooks/useApiQuery'
 import WeeklySchedule, { DaysOffSummary } from '../components/WeeklySchedule'
 import {
-  EmptyState,
   ErrorNotice,
   Field,
   LoadingBlock,
@@ -100,10 +99,10 @@ export default function AssignGroupPage() {
     <>
       <PageHeader
         title="Assign students"
-        description="Place a normal student in a published tutorial for the current term. They get the tutorial’s sessions plus its group’s lectures."
+        description="Choose a student and tutorial, then review their schedule."
       />
 
-      <div className="grid gap-6 lg:grid-cols-[21rem_minmax(0,1fr)]">
+      <div className={chosen ? 'grid gap-4 lg:grid-cols-[21rem_minmax(0,1fr)]' : 'max-w-2xl'}>
         <div className="space-y-5 self-start rounded-lg border border-line bg-surface p-4">
           <Field label="Student" htmlFor="assign-student">
             <select id="assign-student" className={inputClass} value={studentId} onChange={chooseStudent}>
@@ -206,7 +205,7 @@ export default function AssignGroupPage() {
           {result && <Notice tone="success">{result}</Notice>}
           {saveError && <ErrorNotice error={saveError} />}
 
-          <button
+          {chosen && <button
             type="button"
             className={`${buttonPrimary} w-full`}
             disabled={!chosen || saving || isCurrent}
@@ -221,19 +220,15 @@ export default function AssignGroupPage() {
                   : chosen
                     ? `Place in tutorial ${chosen.studyGroup}`
                     : 'Choose a tutorial'}
-          </button>
+          </button>}
         </div>
 
-        <section aria-labelledby="assign-preview-heading" className="min-w-0">
+        {chosen && <section aria-labelledby="assign-preview-heading" className="min-w-0">
           <h2 id="assign-preview-heading" className="mb-3 text-lg font-bold">
             {chosen ? `${placementLabel(chosen.studyGroup)}: schedule` : 'Schedule preview'}
           </h2>
 
-          {!chosen ? (
-            <EmptyState title="No tutorial selected">
-              Choose a student and a tutorial to preview the schedule they'll get.
-            </EmptyState>
-          ) : previewQuery.loading && !previewQuery.data ? (
+          {previewQuery.loading && !previewQuery.data ? (
             <LoadingBlock label="Loading preview" />
           ) : previewQuery.error ? (
             <ErrorNotice error={previewQuery.error} onRetry={previewQuery.reload} />
@@ -243,7 +238,7 @@ export default function AssignGroupPage() {
               <WeeklySchedule sessions={previewSessions} />
             </div>
           )}
-        </section>
+        </section>}
       </div>
     </>
   );

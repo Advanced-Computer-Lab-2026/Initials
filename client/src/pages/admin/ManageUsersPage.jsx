@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import api from '../../api/axios'
 import DataTable from '../../components/DataTable'
-import Icon from '../../components/Icon'
+import FilterBar from '../../components/FilterBar'
 import { AccountStatus, EmptyState, ErrorNotice, Loading, PageHeader, ROLE_LABELS } from '../../components/ui'
 
 export default function ManageUsersPage() {
@@ -55,21 +55,14 @@ export default function ManageUsersPage() {
     <div className="page">
       <PageHeader title="User accounts" description="Deactivation blocks sign-in and preserves account history." />
 
-      <div className="toolbar">
-        <label className="search-field">
-          <Icon name="search" />
-          <input type="search" aria-label="Search users" placeholder="Search by name or email" value={query} onChange={(event) => setQuery(event.target.value)} />
-        </label>
-        <select aria-label="Role" value={role} onChange={(event) => setRole(event.target.value)}>
-          <option value="">All roles</option>
-          {['student', 'ta', 'dr', 'coordinator'].map((value) => <option key={value} value={value}>{ROLE_LABELS[value]}</option>)}
-        </select>
-        <select aria-label="Account status" value={status} onChange={(event) => setStatus(event.target.value)}>
-          <option value="">Any status</option>
-          <option value="active">Active</option>
-          <option value="inactive">Deactivated</option>
-        </select>
-      </div>
+      <FilterBar search={query} onSearch={setQuery} searchLabel="Search users" placeholder="Search by name or email"
+        fields={[
+          { key: 'role', label: 'Role', value: role, all: 'All roles', options: ['student', 'ta', 'dr', 'coordinator'].map(value => ({ value, text: ROLE_LABELS[value] })) },
+          { key: 'status', label: 'Account status', value: status, all: 'Any status', options: [{ value: 'active', text: 'Active' }, { value: 'inactive', text: 'Deactivated' }] },
+        ]}
+        onChange={(key, value) => key === 'role' ? setRole(value) : setStatus(value)}
+        onClear={() => { setQuery(''); setRole(''); setStatus('') }}
+      />
 
       {loading ? <Loading label="Loading user accounts…" />
         : error ? <ErrorNotice error={error} title="User accounts could not be loaded" onRetry={() => { setLoading(true); setReload((value) => value + 1) }} />

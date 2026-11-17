@@ -77,9 +77,9 @@ export default function ExtraHoursPayments() {
   }
   return <div className="page page-narrow stack">
     <PageHeader title="Extra-hours payments" description="Pay now or add approved extra hours to your next installment." />
-    <div className="page-header-actions" role="tablist" aria-label="Extra-hours payment pages">
-      <button type="button" className={`btn ${tab === 'payments' ? 'btn-primary' : 'btn-secondary'}`} role="tab" aria-selected={tab === 'payments'} onClick={() => setTab('payments')}>Payment choices</button>
-      <button type="button" className={`btn ${tab === 'history' ? 'btn-primary' : 'btn-secondary'}`} role="tab" aria-selected={tab === 'history'} onClick={() => { setTab('history'); if (!history) loadHistory() }}>Payment history</button>
+    <div className="segmented payment-switch" role="group" aria-label="Extra-hours payment pages">
+      <button type="button" aria-pressed={tab === 'payments'} onClick={() => setTab('payments')}>Payment choices</button>
+      <button type="button" aria-pressed={tab === 'history'} onClick={() => { setTab('history'); if (!history) loadHistory() }}>Payment history</button>
     </div>
     {error && <ErrorNotice error={error} onRetry={() => load().then(() => setError('')).catch(err => setError(err.message))} />}
     {tab === 'payments' && !data && !error && <Loading label="Loading approved charges…" />}
@@ -107,7 +107,7 @@ export default function ExtraHoursPayments() {
           </>}
           {['paid', 'deferred'].includes(charge.status) && <button className="btn btn-primary" disabled={busy} onClick={() => viewReceipt(charge._id)}>View {charge.status === 'paid' ? 'receipt' : 'deferred confirmation'}</button>}
         </div>
-        {charge.status === 'unpaid' && <p className="muted">{data.walletBalance * 100 < charge.amountMinor && 'Insufficient wallet balance. '}{!data.gatewayAvailable && 'Gateway is not configured. '}{!data.installment && 'No upcoming installment is recorded.'}</p>}
+        {charge.status === 'unpaid' && (data.walletBalance * 100 < charge.amountMinor || !data.gatewayAvailable || !data.installment) && <p className="muted">{data.walletBalance * 100 < charge.amountMinor && 'Insufficient wallet balance. '}{!data.gatewayAvailable && 'Gateway is not configured. '}{!data.installment && 'No upcoming installment is recorded.'}</p>}
     {confirm?.charge._id === charge._id && <section className="panel stack" style={{ padding: 20 }} aria-label="Confirm settlement">
       <h2>Confirm {confirm.action === 'wallet' ? 'wallet payment' : 'deferral'}</h2>
       <p>{confirm.action === 'wallet' ? `Deduct ${money(confirm.charge)} from your wallet?` : `Add ${money(confirm.charge)} to ${data.installment.label}, due ${new Date(data.installment.dueAt).toLocaleDateString()}? This remains outstanding and is not a paid receipt.`}</p>

@@ -425,12 +425,12 @@ export default function ManageCatalogPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <input
-          value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by code or name"
+          type="search" aria-label="Search courses" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by code or name"
           className="w-full sm:w-72"
         />
         <div className="flex gap-2">
           {[{ value: 'all', label: 'All' }, ...TYPES].map((t) => (
-            <button key={t.value} onClick={() => setTypeFilter(t.value)}
+            <button key={t.value} aria-pressed={typeFilter === t.value} onClick={() => setTypeFilter(t.value)}
               className={`px-3.5 py-1.5 rounded-full text-sm font-medium border transition ${typeFilter === t.value ? 'bg-brand text-on-brand border-brand' : 'bg-surface text-ink border-line hover:bg-paper'}`}>
               {t.label}
             </button>
@@ -444,6 +444,7 @@ export default function ManageCatalogPage() {
         <div className="bg-surface border border-dashed border-line rounded-xl p-12 text-center">
           <p className="text-xl font-semibold text-ink">{courses.length ? 'No courses match your search' : 'The catalog is empty'}</p>
           <p className="text-muted mt-1 mb-5">{courses.length ? 'Try a different search or filter.' : 'Add a course or import many at once from a CSV file.'}</p>
+          {courses.length > 0 && <button type="button" className="btn btn-secondary" onClick={() => { setSearch(''); setTypeFilter('all') }}>Clear search and filters</button>}
           {!courses.length && <button onClick={() => openForm(null)} className="btn btn-primary">Add a course</button>}
         </div>
       ) : (

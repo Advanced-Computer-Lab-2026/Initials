@@ -146,7 +146,7 @@ export default function ExtraHoursRequests() {
       <header className="page-header">
         <div>
           <h1>Extra-hours requests</h1>
-          <p>Search by student ID, filter the list, and approve or reject pending requests.</p>
+          <p>Open a pending request to approve or reject it.</p>
         </div>
       </header>
 
@@ -159,7 +159,7 @@ export default function ExtraHoursRequests() {
               value={studentIdInput}
               onChange={(e) => setStudentIdInput(e.target.value)}
               placeholder="e.g. 64-12345"
-              inputMode="numeric"
+              type="search"
               aria-invalid={Boolean(studentIdError)}
               aria-describedby={studentIdError ? 'student-id-error' : undefined}
             />
@@ -174,14 +174,17 @@ export default function ExtraHoursRequests() {
           )}
         </form>
 
-        <ExtraHoursFilters
+        <details className="task-disclosure">
+          <summary>Request filters{Object.values(values).some(Boolean) ? ' (active)' : ''}</summary>
+          <ExtraHoursFilters
           values={values}
           advisors={advisors}
           advisorsStatus={advisorsStatus}
           onChange={(key, value) => updateParams({ [key]: value })}
           onClear={clearAll}
           canClear={anyFilter}
-        />
+          />
+        </details>
       </div>
 
       {notice && (
