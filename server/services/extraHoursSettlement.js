@@ -7,6 +7,7 @@ const Deferred = require('../models/DeferredCharge');
 const Installment = require('../models/UniversityInstallment');
 const Wallet = require('../models/Wallet');
 const Registration = require('../models/Registration');
+const ExtraHoursRequest = require('../models/ExtraHoursRequest');
 const gateway = require('./paymentGateway');
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 
@@ -121,6 +122,18 @@ async function settle(student, id, method, verified) {
     await charge.save({ session });
     approval.activatedAt = now;
     await approval.save({ session });
+    if (approval.sourceRequest) {
+      const settlementOption = method === 'installment' ? 'Defer' : 'PayNow';
+      const settlementStatus = method === 'installment' ? 'DeferredToNextInstallment' : 'Paid';
+      await ExtraHoursRequest.updateOne(
+        { _id: approval.sourceRequest, decision: 'Approved' },
+        {
+          $set: { settlementOption, settlementStatus, settledAt: now },
+          $push: { history: { at: now, event: 'SettlementStatusChanged', decision: 'Approved', settlementOption, settlementStatus, by: { role: 'system' } } },
+        },
+        { session }
+      );
+    }
     for (const course of approval.courses) {
       await Registration.updateOne({ student, course, term: approval.term }, { $setOnInsert: { status: 'current' } }, { upsert: true, session });
     }

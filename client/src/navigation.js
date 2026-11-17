@@ -38,6 +38,7 @@ export function navigationFor(user) {
       items: [
         { name: 'Students', path: '/students', icon: 'users', description: 'Find a student and follow their scheduling progress.' },
         { name: 'Advisors', path: '/advisors', icon: 'advisor', description: 'Add or remove advisors by email, and assign students to them.' },
+        { name: 'Extra-hours requests', path: '/coordinator/extra-hours', icon: 'records', description: 'Review and decide advisor requests for extra hours.' },
         { name: 'Financial records', path: '/extra-hours-financial-records', icon: 'wallet', description: 'Review extra-hours payments and deferred charges.' },
       ],
     })
@@ -58,6 +59,7 @@ export function navigationFor(user) {
       label: 'Advising',
       items: [
         { name: 'Advising students', path: '/advisor/students', icon: 'users', description: 'Review each advising student’s profile, schedule and records.' },
+        { name: 'Extra-hours requests', path: '/advisor/extra-hours', icon: 'records', description: 'Request and track extra hours for your advising students.' },
       ],
     })
   }
@@ -80,6 +82,7 @@ export function navigationFor(user) {
         // Only advising students have a wallet and an advisor (req 15).
         ...(advising ? [{ name: 'Wallet', path: '/wallet', icon: 'wallet', description: 'Your balance and every refund or payment.' }] : []),
         ...(advising ? [{ name: 'Extra-hours payments', path: '/payments', icon: 'wallet', description: 'Pay approved extra hours or defer to your next installment.' }] : []),
+        ...(advising ? [{ name: 'My extra-hours requests', path: '/student/extra-hours', icon: 'records', description: 'Review approved extra-hours requests and their status.' }] : []),
         ...(advising ? [{ name: 'My advisor', path: '/my-advisor', icon: 'advisor', description: 'Who advises you and how to reach them.' }] : []),
       ],
     })

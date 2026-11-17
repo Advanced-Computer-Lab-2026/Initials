@@ -13,6 +13,9 @@ import Wallet from './pages/Wallet'
 import ExtraHoursPayments from './pages/ExtraHoursPayments'
 import ExtraHoursFinancialRecordsPage from './pages/ExtraHoursFinancialRecordsPage'
 import SchedulingPreferences from './pages/SchedulingPreferences'
+import ExtraHoursRequests from './pages/coordinator/ExtraHoursRequests'
+import MyExtraHours from './pages/student/MyExtraHours'
+import AdvisorExtraHours from './pages/advisor/AdvisorExtraHours'
 import ProtectedRoute from './components/ProtectedRoute'
 import AppShell from './components/AppShell'
 import RoleHomeRedirect from './components/RoleHomeRedirect'
@@ -45,6 +48,10 @@ function AdvisingStudentsPage() {
   const { user } = useAuth()
   return user.inAdvisingSystem ? <AdvisingStudents /> : <Navigate to="/dashboard" replace />
 }
+function AdvisorOnly({ children }) {
+  const { user } = useAuth()
+  return user.inAdvisingSystem ? children : <Navigate to="/dashboard" replace />
+}
 // Only advising students have an advisor or a wallet; a normal student is sent back to the home page.
 function AdvisingStudentOnly({ children }) {
   const { user } = useAuth()
@@ -69,6 +76,7 @@ function App() {
       <Route element={<ProtectedRoute roles={['ta']} />}>
         <Route element={<AppShell />}>
           <Route path="/advisor/students" element={<AdvisingStudentsPage />} />
+          <Route path="/advisor/extra-hours" element={<AdvisorOnly><AdvisorExtraHours /></AdvisorOnly>} />
         </Route>
       </Route>
 
@@ -81,6 +89,7 @@ function App() {
       <Route element={<ProtectedRoute roles={['coordinator']} />}>
         <Route element={<AppShell />}>
           <Route path="/advisors" element={<AdvisorsPage />} />
+          <Route path="/coordinator/extra-hours" element={<ExtraHoursRequests />} />
           {coordinatorScheduleRoutes}
         </Route>
       </Route>
@@ -94,6 +103,7 @@ function App() {
           <Route path="/transcript" element={<YearlyTranscriptPage backTo="/academic-records" />} />
           <Route path="/wallet" element={<AdvisingStudentOnly><Wallet /></AdvisingStudentOnly>} />
           <Route path="/payments" element={<AdvisingStudentOnly><ExtraHoursPayments /></AdvisingStudentOnly>} />
+          <Route path="/student/extra-hours" element={<AdvisingStudentOnly><MyExtraHours /></AdvisingStudentOnly>} />
           <Route path="/scheduling-preferences" element={<SchedulingPreferences />} />
           {studentScheduleRoutes}
         </Route>

@@ -3,6 +3,8 @@ const { Schema } = mongoose;
 // Written only by the upstream approval workflow, never by student payment routes.
 const schema = new Schema({
   student: { type: Schema.Types.ObjectId, ref: 'Student', required: true, index: true },
+  // Links the advisor/coordinator request workflow to the payment workflow.
+  sourceRequest: { type: Schema.Types.ObjectId, ref: 'ExtraHoursRequest', unique: true, sparse: true },
   term: { type: Schema.Types.ObjectId, ref: 'Term', required: true },
   approvedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   approvedAt: { type: Date, required: true },
