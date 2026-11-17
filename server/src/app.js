@@ -13,6 +13,8 @@ const offeringRoutes = require('../routes/offeringRoutes')
 const userRoutes = require('../routes/userRoutes')
 const instructorRoutes = require('../routes/instructorRoutes')
 const { createAcademicRouter } = require('../routes/academicRoutes')
+const graduationPlanRoutes = require('../routes/graduationPlanRoutes')
+
 const academicModels = {
   Student: require('../models/Student'),
   User: require('../models/User'),
@@ -34,6 +36,13 @@ app.use('/api/extra-hours/financial-records', require('../routes/extraHoursFinan
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }))
 app.use('/api/auth', authRoutes)
 app.use('/api/notifications', notificationRoutes)
+app.use('/api/mandatory-removals', require('../routes/mandatoryRemovalRoutes'))
+app.use('/api', require('../routes/exitExamRoutes'))
+// Review list for exit exam requests (coordinator: all, advisor: own).
+app.use('/api/exit-exam-requests', require('../routes/exitExamListRoutes'))
+app.use('/api/graduation-plans', graduationPlanRoutes)
+
+app.use('/api/graduation-plans', require('../routes/graduationPlanDraftRoutes'))
 app.use('/api/advisor/students', advisorStudentRoutes)
 app.use('/api/advising-info', require('../routes/advisingInfoRoutes'))
 app.use('/api/bachelor-projects', require('../routes/bachelorProjectRoutes'))
@@ -55,12 +64,14 @@ app.use('/api/academic', createAcademicRouter({
   authenticate: protect,
   getApprovedMandatoryCourseIds: require('../services/advisingApprovals').getApprovedMandatoryCourseIds,
 }))
+
 const adminOnly = [protect, authorizeRoles('administrator')]
 app.use('/api/users', adminOnly, userRoutes)
 app.use('/api/instructors', adminOnly, instructorRoutes)
 app.use('/api/terms', adminOnly, termRoutes)
 app.use('/api/courses', adminOnly, courseRoutes)
 app.use('/api/offerings', adminOnly, offeringRoutes)
+
 app.use((error, _req, res, _next) => {
   console.error(error)
   return res.status(500).json({ message: 'An unexpected server error occurred.' })

@@ -32,6 +32,7 @@ import { studentScheduleRoutes, coordinatorScheduleRoutes } from './features/sch
 import AcademicRecordsHome from './features/academic/AcademicRecordsHome'
 import CourseProgressPage from './features/academic/CourseProgressPage'
 import YearlyTranscriptPage from './features/academic/YearlyTranscriptPage'
+import { advisorGroupCRoutes, coordinatorGroupCRoutes, studentGroupCRoutes } from './features/group-c/routes.jsx'
 
 // Administrators have their own copies of the account pages under /admin.
 function AccountPage({ page }) {
@@ -77,6 +78,7 @@ function App() {
         <Route element={<AppShell />}>
           <Route path="/advisor/students" element={<AdvisingStudentsPage />} />
           <Route path="/advisor/extra-hours" element={<AdvisorOnly><AdvisorExtraHours /></AdvisorOnly>} />
+          {advisorGroupCRoutes}
         </Route>
       </Route>
 
@@ -91,6 +93,7 @@ function App() {
           <Route path="/advisors" element={<AdvisorsPage />} />
           <Route path="/coordinator/extra-hours" element={<ExtraHoursRequests />} />
           {coordinatorScheduleRoutes}
+          {coordinatorGroupCRoutes}
         </Route>
       </Route>
 
@@ -106,6 +109,7 @@ function App() {
           <Route path="/student/extra-hours" element={<AdvisingStudentOnly><MyExtraHours /></AdvisingStudentOnly>} />
           <Route path="/scheduling-preferences" element={<SchedulingPreferences />} />
           {studentScheduleRoutes}
+          {studentGroupCRoutes}
         </Route>
       </Route>
 
