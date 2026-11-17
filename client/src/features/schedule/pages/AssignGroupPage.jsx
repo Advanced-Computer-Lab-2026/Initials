@@ -38,13 +38,14 @@ export default function AssignGroupPage() {
   const termReady = Boolean(studentId) && !currentTerm.loading && !currentTerm.error;
   const term = termReady ? (currentTerm.data?.term ?? null) : null;
   const termId = term?.id ?? '';
+  const scheduleSemester = currentTerm.data?.semester ?? chosenStudent?.currentSemester;
   const student = chosenStudent
     ? { ...chosenStudent, currentGroup: termReady ? (currentTerm.data?.currentGroup ?? null) : null }
     : null;
 
   const groupsQuery = useApiQuery(
     student && termId
-      ? `/lecture-groups?termId=${termId}&major=${student.major}&semester=${student.currentSemester}`
+      ? `/lecture-groups?termId=${termId}&major=${student.major}&semester=${scheduleSemester}`
       : null,
   );
   const groups = groupsQuery.data?.groups ?? [];
@@ -128,6 +129,10 @@ export default function AssignGroupPage() {
               <dd className="font-medium">{student.major}</dd>
               <dt className="text-muted">Semester</dt>
               <dd className="font-medium">{student.currentSemester}</dd>
+              {scheduleSemester !== student.currentSemester && <>
+                <dt className="text-muted">Coursework plan</dt>
+                <dd className="font-medium">Semester {scheduleSemester} courses (project deferred to semester 10)</dd>
+              </>}
               <dt className="text-muted">Term</dt>
               <dd className="font-medium">{currentTerm.loading ? 'Loading…' : term ? term.name : 'None yet'}</dd>
               <dt className="text-muted">Currently in</dt>
@@ -151,7 +156,7 @@ export default function AssignGroupPage() {
                 <ErrorNotice error={groupsQuery.error} onRetry={groupsQuery.reload} />
               ) : groupsWithTutorials.length === 0 ? (
                 <p className="text-sm text-muted">
-                  No published tutorials for {student.major} semester {student.currentSemester}.{' '}
+                  No published tutorials for {student.major} semester {scheduleSemester}.{' '}
                   <Link to="/coordinator/groups" className="font-medium text-brand underline">
                     Manage groups
                   </Link>

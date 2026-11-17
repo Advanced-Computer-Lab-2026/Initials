@@ -28,7 +28,7 @@ function describeError(err) {
 }
 
 // Read-only view of the scheduling preferences one student submitted, for advisors and coordinators.
-export default function StudentPreferencesView({ studentId }) {
+export default function StudentPreferencesView({ studentId, compact = false }) {
   // The answer is stored together with the student it belongs to, so the
   // component knows it is still loading whenever studentId has changed.
   const [result, setResult] = useState({ studentId: null, preferences: null, error: null })
@@ -49,12 +49,23 @@ export default function StudentPreferencesView({ studentId }) {
 
   const { preferences } = result
   if (!preferences) {
-    return <EmptyState title="No preferences submitted">This student hasn’t filled in their scheduling preferences yet.</EmptyState>
+    if (compact) return <p className="field-hint">No preferences submitted. You can still create a draft.</p>
+    return <EmptyState title="No preferences submitted">You can create and edit this student's draft without preferences.</EmptyState>
   }
 
   // Use the student's own priority order, then any category they left out.
   const savedOrder = (preferences.priorityOrder || []).filter((key) => PRIORITY_KEYS.includes(key))
   const order = [...new Set(savedOrder), ...PRIORITY_KEYS.filter((key) => !savedOrder.includes(key))]
+
+  if (compact) {
+    const filled = order.filter(key => valuesFor(key, preferences).length > 0)
+    return <div className="compact-preferences">
+      <p className="field-hint">{preferences.updatedAt ? `Updated ${dateFormat.format(new Date(preferences.updatedAt))}` : 'Update time unavailable'}{savedOrder.length > 0 ? ' - ranked by the student' : ''}</p>
+      <dl>{filled.map(key => <div key={key}><dt>{savedOrder.includes(key) ? `${savedOrder.indexOf(key) + 1}. ` : ''}{PRIORITY_LABELS[key]}</dt><dd>{valuesFor(key, preferences).join(', ')}</dd></div>)}</dl>
+      {!filled.length && <p className="field-hint">No specific scheduling requests.</p>}
+      {preferences.note && <p className="preference-note"><strong>Student note:</strong> {preferences.note}</p>}
+    </div>
+  }
 
   return (
     <div className="stack">

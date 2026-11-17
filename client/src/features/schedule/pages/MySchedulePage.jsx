@@ -15,7 +15,7 @@ import {
 } from '../components/ui'
 import { downloadSchedulePdf } from '../utils/downloadSchedulePdf'
 import { placementLabel } from '../utils/groups'
-import { isAdvisingStudent, sampleSchedule } from '../advisingSampleSchedule'
+import ReviewSlotRequests from '../components/ReviewSlotRequests'
 
 // Req 31: view my current weekly schedule.
 // Req 49: download or print my processed schedule.
@@ -25,16 +25,8 @@ export default function MySchedulePage() {
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState(null);
 
-  // Advising students see a hardcoded sample schedule; see advisingSampleSchedule.js.
-  const useSample = isAdvisingStudent(user);
-  // The sample's stage is picked from the student ID, which the sign-in response does not carry.
-  const profile = useApiQuery(useSample ? '/auth/me' : null);
-  const sampleUser = { ...user, studentId: profile.data?.user?.studentId };
-  const path = !useSample && studentId && termId ? `/students/${studentId}/schedule?termId=${termId}` : null;
-  const query = useApiQuery(path);
-  const { data, error, loading, reload } = useSample
-    ? { data: profile.data ? sampleSchedule(sampleUser, term) : null, error: profile.error, loading: profile.loading, reload: profile.reload }
-    : query;
+  const path = studentId && termId ? `/students/${studentId}/schedule?termId=${termId}` : null;
+  const { data, error, loading, reload } = useApiQuery(path);
 
   if (!studentId || !termId) return <NeedsTerm />;
 
@@ -76,7 +68,7 @@ export default function MySchedulePage() {
     );
   }
 
-  // The API only returns processed schedules, but check anyway.
+  // Only processed schedules may be exported.
   const canExport = schedule.status === 'Processed';
 
   async function handleDownload() {
@@ -100,7 +92,7 @@ export default function MySchedulePage() {
         description={[
           schedule.student.fullName + (schedule.student.studentId ? ` (${schedule.student.studentId})` : ''),
           schedule.term.name,
-          placementLabel(schedule.studyGroup),
+          schedule.studyGroup ? placementLabel(schedule.studyGroup) : 'Individual schedule',
         ].filter(Boolean).join(', ')}
         actions={
           canExport && (
@@ -132,7 +124,9 @@ export default function MySchedulePage() {
         <DaysOffSummary daysOff={schedule.daysOff} />
       </div>
 
+      {schedule.bachelorProject?.season && <Notice title="Bachelor project">{schedule.bachelorProject.season}</Notice>}
       <WeeklySchedule sessions={schedule.sessions} />
+      {user.studentType === 'Advising' && <ReviewSlotRequests schedule={schedule} onChanged={reload} />}
     </div>
   );
 }

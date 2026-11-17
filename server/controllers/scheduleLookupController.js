@@ -11,6 +11,7 @@ const mongoose = require('mongoose');
 const Term = require('../models/Term');
 const Student = require('../models/Student');
 const StudentSchedule = require('../models/StudentSchedule');
+const { normalBachelorPlan } = require('../services/normalBachelorPlan');
 const CourseOffering = require('../models/CourseOffering');
 require('../models/Slot');
 const { requiredSessionsOf } = require('../utils/groupRules');
@@ -77,7 +78,7 @@ async function listStudents(req, res) {
       });
     }
 
-    const filter = studentType ? { studentType } : {};
+    const filter = { role: 'student', studentType: studentType || { $in: ['Normal', 'Advising'] } };
 
     const students = await Student.find(filter)
       .select(
@@ -137,7 +138,7 @@ async function getStudentCurrentTerm(req, res) {
       return res.status(403).json({ message: "You cannot view this student's term" });
     }
 
-    const student = await Student.findById(studentId).select("currentSemester").lean();
+    const student = await Student.findById(studentId).select("currentSemester studentType bachelorSemester").lean();
     if (!student) {
       return res.status(404).json({ message: "Student not found" });
     }
@@ -145,7 +146,7 @@ async function getStudentCurrentTerm(req, res) {
     const term = pickCurrentTerm(await Term.find().lean());
 
     if (!term) {
-      return res.status(200).json({ term: null, semester: student.currentSemester, currentGroup: null });
+      return res.status(200).json({ term: null, semester: normalBachelorPlan(student)?.curriculumSemester ?? student.currentSemester, currentSemester: student.currentSemester, currentGroup: null });
     }
 
     const schedule = await StudentSchedule.findOne({ term: term._id, student: student._id })
@@ -154,7 +155,8 @@ async function getStudentCurrentTerm(req, res) {
 
     return res.status(200).json({
       term: { id: term._id, season: term.season, academicYear: term.academicYear, name: `${term.season} ${term.academicYear}` },
-      semester: student.currentSemester,
+      semester: normalBachelorPlan(student)?.curriculumSemester ?? student.currentSemester,
+      currentSemester: student.currentSemester,
       currentGroup: schedule?.studyGroup ?? null,
     });
   } catch (error) {

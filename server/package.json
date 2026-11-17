@@ -8,6 +8,7 @@
     "dev": "nodemon index.js",
     "seed": "node seed/seedUsers.js",
     "seed:academic-demo": "node seed/seedAcademicDemoData.js",
+    "seed:bachelor-demo": "node seed/seedNormalBachelorDemo.js",
     "seed:courses": "node seed/seedCourses.js",
     "seed:wallets": "node seed/seedWallets.js",
     "seed:payments": "node seed/seedExtraHoursPayments.js",

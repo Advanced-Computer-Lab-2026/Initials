@@ -4,7 +4,7 @@ const { getWorkflowState, getStatuses } = require('../services/workflowStatus')
 const { ADVISING_REASONS, PENDING_REQUEST_TYPES } = require('../utils/enums')
 const { getLatestActions } = require('../services/studentWorkflow')
 
-const ADVISING = { studentType: 'Advising' }
+const ADVISING = { role: 'student', studentType: 'Advising' }
 const ADVISOR_FIELDS = 'fullName email'
 
 function escapeRegex(value) {

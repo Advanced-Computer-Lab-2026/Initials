@@ -2,6 +2,8 @@ const mongoose = require('mongoose');
 const Student = require('../models/Student');
 const ScheduleTemplate = require('../models/ScheduleTemplate');
 const StudentSchedule = require('../models/StudentSchedule');
+const { normalBachelorPlan, offeringMatchesStudent, lockNormalPlan } = require('../services/normalBachelorPlan');
+const CourseResult = require('../models/CourseResult');
 const { Slot } = require('../models/Slot');
 require('../models/Course');
 require('../models/CourseOffering');
@@ -89,7 +91,7 @@ async function assignStudentToGroup(req, res) {
     const template = await ScheduleTemplate.findOne({
       term,
       major: student.major,
-      semester: student.currentSemester,
+      semester: normalBachelorPlan(student)?.curriculumSemester ?? student.currentSemester,
       studyGroup: cleanGroup,
       isPublished: true,
     }).populate({
@@ -109,6 +111,20 @@ async function assignStudentToGroup(req, res) {
 
     // 4. Group template slots by offering.
     const byOffering = groupSlotsByOffering(template.slots);
+    const semesterPlan = normalBachelorPlan(student);
+    if (semesterPlan?.courseworkNow && student.currentSemester === 8) {
+      const results = await CourseResult.find({ student: student._id, countsTowardCompletion: true, outcome: { $in: ['passed', 'exempt'] } }).lean();
+      const completed = new Set(results.map(result => String(result.course)));
+      for (const { offering } of byOffering.values()) {
+        const course = offering.course;
+        if (!course || !offering.isPublished || String(offering.term) !== String(term) || !offeringMatchesStudent(offering, student)) {
+          return res.status(409).json({ message: 'The exchanged template must use published offerings for this major and semester-10 coursework.' });
+        }
+        if (completed.has(String(course._id)) || (course.prerequisites || []).some(id => !completed.has(String(id)))) {
+          return res.status(409).json({ message: `${course.courseCode} is completed or has unmet prerequisites. Choose another template or select eligible courses in the coursework builder.` });
+        }
+      }
+    }
 
     // 5. Build the course assignment list with credit hours.
     const courses = [];
@@ -138,6 +154,9 @@ async function assignStudentToGroup(req, res) {
       student: student._id,
       term,
     });
+    if (existing && (existing.status === 'Draft' || existing.bachelorProject?.season)) {
+      return res.status(409).json({ message: 'This term has a bachelor schedule or draft. Manage its courses in the bachelor schedule builder instead of assigning a standard group.' });
+    }
 
     // Seats: the student leaves the slots of their old group and takes one seat
     // in each slot of the new one. A full slot stops the whole assignment.
@@ -156,6 +175,7 @@ async function assignStudentToGroup(req, res) {
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
+        if ([8, 10].includes(student.currentSemester)) await lockNormalPlan(student, session);
         fullSlot = null;
 
         await Slot.updateMany(
@@ -227,6 +247,7 @@ async function assignStudentToGroup(req, res) {
 
     return res.status(status).json({ message, schedule: populated });
   } catch (error) {
+    if (error.status === 409) return res.status(409).json({ message: error.message });
     console.error("Assign student to group failed:", error.name, error.message);
 
     return res.status(500).json({

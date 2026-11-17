@@ -30,17 +30,30 @@ const studentScheduleSchema = new mongoose.Schema(
     template: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "ScheduleTemplate",
-      required: true,
+      required: function () { return this.status === 'Processed' && this.scheduleType !== 'Advising'; },
     },
-    studyGroup: { type: String, required: true, trim: true },
+    studyGroup: { type: String, required: function () { return this.status === 'Processed' && this.scheduleType !== 'Advising'; }, trim: true },
+    scheduleType: { type: String, enum: ['Standard', 'Advising'], default: 'Standard' },
+    readyAt: Date,
+    requestRevision: { type: Number, default: 0 },
     status: {
       type: String,
-      enum: ["Processed"],
+      enum: ["Draft", "Ready for Student Review", "Processed"],
       default: "Processed",
     },
     courses: [courseAssignmentSchema],
+    // Req. 60: the project is separate from the maximum four accompanying courses.
+    bachelorProject: {
+      season: { type: String, enum: ['Winter', 'Spring'] },
+      outcome: { type: String, enum: ['pending', 'passed', 'failed'], default: 'pending' },
+    },
+    extraHours: {
+      total: { type: Number, min: 0, default: 0 },
+      approvalStatus: { type: String, enum: ['Not Required', 'Pending', 'Approved', 'Rejected'], default: 'Not Required' },
+      paymentStatus: { type: String, enum: ['Not Required', 'Awaiting Approval', 'Pending', 'Paid', 'Deferred'], default: 'Not Required' },
+    },
     totalCreditHours: { type: Number, required: true, min: 0 },
-    processedAt: { type: Date, required: true },
+    processedAt: { type: Date, required: function () { return this.status === 'Processed'; } },
   },
   { timestamps: true }
 );

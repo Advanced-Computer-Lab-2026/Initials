@@ -1,3 +1,4 @@
+import AdvisingInfoCard from '../features/student-details/AdvisingInfoCard'
 import { useEffect, useState } from 'react'
 import { API_BASE_URL, authHeader } from '../api/axios'
 import { demoStudents } from '../demoData'
@@ -92,8 +93,8 @@ function StudentView({ studentId, demoMode, onBack }) {
                 </dl>
               </div>
             </section>
-            {/* Advising schedules are not built yet, so this shows the same hardcoded sample the student sees. */}
-            {student._id && <StudentScheduleCard studentId={student._id} sampleFor={student} />}
+            {!demoMode && student._id && <StudentScheduleCard key={student._id} studentId={student._id} />}
+            {!demoMode && student._id && <AdvisingInfoCard studentId={student._id} />}
             {student._id && <AdvisingStudentRecords studentId={student._id} />}
           </div>
         )}

@@ -19,6 +19,8 @@ const studentSchema = new mongoose.Schema({
   studentType: { type: String, required: true, enum: STUDENT_TYPES },
   major: { type: String, required: true, enum: MAJORS },
   currentSemester: { type: Number, required: true, min: 1 },
+  // Normal students can exchange semester-10 coursework with the semester-8 project.
+  bachelorSemester: { type: Number, enum: [8, 10] },
   // Every student in this system belongs to the MET faculty.
   faculty: { type: String, default: 'MET', trim: true },
   // GUC scale: 0.7 is the best grade and 5.0 the worst.

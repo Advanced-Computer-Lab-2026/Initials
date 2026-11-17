@@ -1,0 +1,14 @@
+.advising-draft-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.advising-draft-layout form > .field { max-width: 360px; }
+.advising-draft-layout form > .btn { justify-self: start; }
+.draft-preferences { border-top: 1px solid var(--border-subtle); padding-top: 16px; }
+.draft-preferences summary { cursor: pointer; font-weight: 600; }
+.draft-preferences > p { margin: 10px 0; }
+.compact-preferences dl { display: grid; gap: 10px; margin: 12px 0; }
+.compact-preferences dl > div { display: grid; grid-template-columns: minmax(130px, 180px) minmax(0, 1fr); gap: 14px; font-size: .875rem; }
+.compact-preferences dt { color: var(--text-muted); }
+.compact-preferences dd { margin: 0; overflow-wrap: anywhere; }
+.preference-note { margin: 12px 0 0; font-size: .875rem; white-space: pre-wrap; }
+.draft-section h3 { margin: 0 0 6px; font-size: 1rem; }
+.draft-section > p { margin: 0 0 16px; }
+@media (max-width: 600px) { .compact-preferences dl > div { grid-template-columns: minmax(0, 1fr); gap: 3px; } }

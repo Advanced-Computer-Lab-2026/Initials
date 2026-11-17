@@ -75,7 +75,7 @@ try {
     }
 
     const student = await Student.findById(studentId)
-    .select("studentId fullName studentType");
+    .select("studentId fullName studentType currentSemester");
 
     if (!student) {
     return res.status(404).json({
@@ -86,11 +86,11 @@ try {
     /*
      * Req 31: coordinators and administrators may view any student's schedule.
      * An advisor (a teaching assistant in the advising system) may view
-     * advising students' schedules only.
+     * advising schedules and normal bachelor drafts in semesters 8–10.
      */
     if (
     viewer.role === "ta" &&
-    student.studentType !== "Advising"
+    student.studentType !== "Advising" && ![8, 10].includes(student.currentSemester)
     ) {
     return res.status(403).json({
         message:
@@ -115,7 +115,7 @@ try {
     let stage = "Processed";
 
     if (isAdvising) {
-    const latest = (await getLatestActions([student._id])).get(String(student._id));
+    const latest = (await getLatestActions([student._id], termId)).get(String(student._id));
     stage = getWorkflowState("Advising", latest?.action).status;
     }
 
@@ -137,8 +137,8 @@ try {
     const schedule = await StudentSchedule.findOne({
     student: student._id,
     term: termId,
-    // A normal student only ever has a processed standard schedule.
-    ...(isAdvising ? {} : { status: "Processed" }),
+    // Normal bachelor drafts are visible to staff; students only see processed normal schedules.
+    ...(!isAdvising && isStudent ? { status: "Processed" } : {}),
     })
     .populate("term", "academicYear season")
     .populate({
@@ -160,11 +160,29 @@ try {
     });
     }
 
-    if (!schedule.term || schedule.courses.length === 0) {
+    if (isAdvising && schedule.scheduleType === 'Advising') {
+      if (schedule.status === 'Processed') stage = 'Processed';
+      else if (schedule.status === 'Draft') stage = 'Draft';
+      else if (DRAFT_STAGES.includes(stage)) stage = 'Ready for Student Review';
+      if (isStudent && schedule.status === 'Draft') return res.status(404).json(notReady);
+    }
+
+    if (!isAdvising && viewer.role === 'ta' && !schedule.bachelorProject?.season && schedule.status !== 'Draft') {
+      return res.status(403).json({ message: 'Advisors may view normal students only while building a bachelor schedule.' });
+    }
+    if (!isAdvising && schedule.status === 'Draft') {
+      if (isStudent) return res.status(404).json(notReady);
+      stage = 'Draft';
+    }
+    const isDraft = schedule.status === 'Draft' && DRAFT_STAGES.includes(stage);
+
+    const emptyDraft = schedule.courses.length === 0 && !schedule.bachelorProject?.season;
+    if (!schedule.term || (emptyDraft && !isDraft)) {
     return incomplete("The saved schedule has missing data");
     }
 
     const sessions = [];
+    const missing = emptyDraft ? ['Course selection'] : [];
 
     const slotFields = [
     ["lectureSlots", "Lecture"],
@@ -191,7 +209,8 @@ try {
         !Number.isInteger(required) ||
         slots.length !== required
         ) {
-        return incomplete("The saved schedule has missing or inconsistent sessions");
+        if (!isDraft) return incomplete("The saved schedule has missing or inconsistent sessions");
+        missing.push(`${course.courseCode} ${expectedType.toLowerCase()}`);
         }
 
         for (const slot of slots) {
@@ -253,8 +272,22 @@ academicYear: schedule.term.academicYear,
 season: schedule.term.season,
 name: `${schedule.term.season} ${schedule.term.academicYear}`,
 },
-        // Advising: the workflow stage. Normal: always "Processed".
-        status: isAdvising ? stage : schedule.status,
+        // Advising uses the workflow stage; normal schedules use their saved draft/processed status.
+        status: isAdvising && schedule.status === 'Ready for Student Review' ? 'Ready for Student Review' : isAdvising ? stage : schedule.status,
+        workflowStatus: isAdvising ? stage : schedule.status,
+        complete: missing.length === 0,
+        missing,
+        visibleToStudent: !isDraft && (!isAdvising || !DRAFT_STAGES.includes(stage)),
+        bachelorProject: schedule.bachelorProject,
+        extraHours: schedule.extraHours,
+        canRequestSlotChange: isAdvising && schedule.status === 'Ready for Student Review',
+        canDownload: schedule.status === 'Processed',
+        courses: schedule.courses.map(assignment => ({
+          courseOfferingId: assignment.courseOffering._id,
+          courseCode: assignment.courseOffering.course.courseCode,
+          courseName: assignment.courseOffering.course.name,
+          creditHours: assignment.creditHours,
+        })),
         studyGroup: schedule.studyGroup,
         sessions,
         daysOff,

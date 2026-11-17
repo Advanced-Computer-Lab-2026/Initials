@@ -25,6 +25,8 @@ const { getLatestActions } = require('../services/studentWorkflow');
 const ADVISOR_FIELDS = 'fullName email';
 
 const SEARCH_LIMIT = 50;
+// Students share the users collection with staff. Check the role as well as the discriminator.
+const STUDENT_FILTER = { role: 'student', studentType: { $in: STUDENT_TYPES } };
 
 function toStudentRow(student, latest) {
   const { status, blockingStep } = getWorkflowState(student.studentType, latest?.action);
@@ -54,7 +56,7 @@ function escapeRegex(text) {
 async function listStudentWorkflowStatuses(req, res) {
   try {
     const [students, latestByStudent] = await Promise.all([
-      Student.find().populate('advisor', ADVISOR_FIELDS).sort({ fullName: 1 }).lean(),
+      Student.find(STUDENT_FILTER).populate('advisor', ADVISOR_FIELDS).sort({ fullName: 1 }).lean(),
       getLatestActions(),
     ]);
 
@@ -75,6 +77,7 @@ async function searchStudents(req, res) {
   try {
     const pattern = new RegExp(escapeRegex(q), 'i');
     const students = await Student.find({
+      ...STUDENT_FILTER,
       $or: [{ studentId: pattern }, { fullName: pattern }, { email: pattern }],
     })
       .populate('advisor', ADVISOR_FIELDS)
@@ -97,7 +100,7 @@ async function getStudentDetails(req, res) {
   }
 
   try {
-    const student = await Student.findById(req.params.id).populate('advisor', ADVISOR_FIELDS).lean();
+    const student = await Student.findOne({ ...STUDENT_FILTER, _id: req.params.id }).populate('advisor', ADVISOR_FIELDS).lean();
     if (!student) {
       return res.status(404).json({ message: 'Student not found' });
     }
@@ -115,6 +118,7 @@ async function getStudentDetails(req, res) {
         status: getWorkflowState(student.studentType, a.action).status,
         completedAt: a.completedAt,
         performedBy: a.performedBy?.name ? a.performedBy : null,
+        reason: a.reason || null,
       })),
     });
   } catch (err) {

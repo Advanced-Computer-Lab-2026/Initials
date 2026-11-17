@@ -1,3 +1,4 @@
+import AdvisingInfoCard from './AdvisingInfoCard'
 import { useEffect, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 import { fetchStudentDetails } from '../student-workflow/studentWorkflowApi.js'
@@ -6,7 +7,9 @@ import { useAuth } from '../../context/AuthContext'
 import DataTable from '../../components/DataTable'
 import { Badge, EmptyState, ErrorNotice, Loading, PageHeader } from '../../components/ui'
 import StudentScheduleCard from './StudentScheduleCard.jsx'
+import NormalBachelorSchedule from './NormalBachelorSchedule.jsx'
 import AdvisingStudentRecords from './AdvisingStudentRecords.jsx'
+import './AdvisingWorkspace.css'
 
 function StudentDetails() {
   const { id: studentId } = useParams()
@@ -69,7 +72,7 @@ function StudentDetails() {
 
       {student && (
         <div className="stack">
-          <section className="panel">
+          <section className="panel student-profile-section">
             <div className="panel-header"><h2>Profile</h2></div>
             <div className="panel-body">
               <dl className="detail-grid">
@@ -78,13 +81,13 @@ function StudentDetails() {
             </div>
           </section>
 
-          {/* Coordinators and administrators see any student's schedule (administrators read-only, like
-              everyone here). Advising schedules are not built yet, so those show the hardcoded sample. */}
-          <StudentScheduleCard studentId={student.id} sampleFor={student.studentType === 'Advising' ? student : null} />
+          {student.studentType === 'Advising' && <AdvisingInfoCard studentId={student.id} />}
+          {student.studentType === 'Normal' && user.role === 'coordinator' && <NormalBachelorSchedule key={student.id} student={student} onSaved={() => setReload(value => value + 1)} />}
+          <StudentScheduleCard studentId={student.id} />
 
           {user.role === 'coordinator' && student.studentType === 'Advising' && <AdvisingStudentRecords studentId={student.id} />}
 
-          <section className="panel">
+          <section className="panel student-history-section">
             <div className="panel-header"><div><h2>Scheduling history</h2><p>Each completed step in this student’s scheduling, oldest first.</p></div></div>
             {student.history.length === 0 ? (
               <EmptyState boxed={false} title="Nothing recorded yet">Steps appear here as the student’s schedule moves forward.</EmptyState>
@@ -103,7 +106,7 @@ function StudentDetails() {
                   {student.history.map((entry, index) => (
                     <tr key={entry.id}>
                       <td>{index + 1}</td>
-                      <td>{entry.action}</td>
+                      <td>{entry.action}{entry.reason && <span className="cell-sub">{entry.reason}</span>}</td>
                       <td>{entry.status ?? '—'}</td>
                       <td>{entry.performedBy ? `${entry.performedBy.name}${entry.performedBy.role ? ` (${entry.performedBy.role})` : ''}` : '—'}</td>
                       <td style={{ whiteSpace: 'nowrap' }}>{formatDate(entry.completedAt)}</td>
