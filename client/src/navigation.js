@@ -70,6 +70,11 @@ export function navigationFor(user) {
         { name: 'Registered courses', path: '/student/courses', icon: 'book', description: 'Your courses this term and where each session meets.' },
         // Whole-schedule swaps are for normal students only (req 34).
         ...(advising ? [] : [{ name: 'Swap groups', path: '/student/swap-groups', icon: 'swap', description: 'Find tutorials you could swap your whole schedule into.' }]),
+        // Reqs 35 and 36: whole-schedule swap requests, also normal students only.
+        ...(advising ? [] : [{ name: 'Request a swap', path: '/student/swap-request', icon: 'assign', description: 'Ask to swap your whole schedule into one or more tutorials.' }]),
+        ...(advising ? [] : [{ name: 'Open swap requests', path: '/student/swap-requests', icon: 'search', description: 'Anonymous requests to swap into your tutorial that you could complete.' }]),
+        // Reqs 38 and 39.
+        ...(advising ? [] : [{ name: 'My swap requests', path: '/student/my-swap-requests', icon: 'records', description: 'Your submitted and completed swap requests, their statuses, and withdrawing an open one.' }]),
         ...(advising ? [{ name: 'Scheduling preferences', path: '/scheduling-preferences', icon: 'sliders', description: 'Tell your advisor which days and times suit you.' }] : []),
         ...(advising ? [{ name: 'Slot-change requests', path: '/student/slot-change-requests', icon: 'swap', description: 'Review or withdraw a pending request to change a course slot.' }] : []),
       ],
