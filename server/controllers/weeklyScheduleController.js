@@ -140,7 +140,7 @@ try {
     // Normal bachelor drafts are visible to staff; students only see processed normal schedules.
     ...(!isAdvising && isStudent ? { status: "Processed" } : {}),
     })
-    .populate("term", "academicYear season")
+    .populate("term", "academicYear season advisingDeadline")
     .populate({
         path: "courses.courseOffering",
         populate: [
@@ -225,6 +225,7 @@ try {
 
         sessions.push({
             id: slot._id.toString(),
+            courseOfferingId: offering._id.toString(),
             courseCode: course.courseCode,
             courseName: course.name,
             type: slot.type,
@@ -271,6 +272,7 @@ id: schedule.term._id,
 academicYear: schedule.term.academicYear,
 season: schedule.term.season,
 name: `${schedule.term.season} ${schedule.term.academicYear}`,
+advisingDeadline: schedule.term.advisingDeadline,
 },
         // Advising uses the workflow stage; normal schedules use their saved draft/processed status.
         status: isAdvising && schedule.status === 'Ready for Student Review' ? 'Ready for Student Review' : isAdvising ? stage : schedule.status,

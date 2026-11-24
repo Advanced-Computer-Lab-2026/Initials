@@ -6,6 +6,7 @@ import Home from './pages/Home'
 import Profile from './pages/Profile'
 import Notifications from './pages/Notifications'
 import AdvisingStudents from './pages/AdvisingStudents'
+import StaffSlotChangeRequests from './pages/StaffSlotChangeRequests'
 import AdvisorsPage from './pages/AdvisorsPage'
 import MyAdvisor from './pages/MyAdvisor'
 import MyCourses from './pages/MyCourses'
@@ -76,6 +77,7 @@ function App() {
           <Route path="/advisor/students" element={<AdvisingStudentsPage />} />
           <Route path="/advisor/extra-hours" element={<AdvisorOnly><AdvisorExtraHours /></AdvisorOnly>} />
           {advisorGroupCRoutes}
+          <Route path="/advisor/slot-change-requests" element={<AdvisorOnly><StaffSlotChangeRequests /></AdvisorOnly>} />
         </Route>
       </Route>
 
@@ -89,6 +91,7 @@ function App() {
         <Route element={<AppShell />}>
           <Route path="/advisors" element={<AdvisorsPage />} />
           <Route path="/coordinator/extra-hours" element={<ExtraHoursRequests />} />
+          <Route path="/coordinator/slot-change-requests" element={<StaffSlotChangeRequests />} />
           {coordinatorScheduleRoutes}
           {coordinatorGroupCRoutes}
         </Route>

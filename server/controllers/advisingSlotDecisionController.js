@@ -29,8 +29,10 @@ async function loadRequest(req, session) {
   const request = await scope(SlotChangeRequest.findOne({ _id: req.params.requestId, student: req.workflowStudent._id, term: termId }), session)
   if (!request) throw problem('Slot-change request not found for this student and term.', 404)
   if (request.status !== 'Pending') throw problem(`This request is ${request.status}. Only Pending requests can be decided.`)
-  const schedule = await scope(StudentSchedule.findOne({ _id: request.schedule, student: req.workflowStudent._id, term: termId }), session)
+  const schedule = await scope(StudentSchedule.findOne({ ...(request.schedule && { _id: request.schedule }), student: req.workflowStudent._id, term: termId }), session)
   if (!schedule || schedule.status !== 'Ready for Student Review') throw problem('Decisions require a completed schedule that is Ready for Student Review. Processed or reopened drafts cannot be changed here.')
+  request.schedule ||= schedule._id
+  request.originalSlot ||= request.currentSlot
   return { request, schedule }
 }
 async function loadAlternatives(req, session) {
@@ -58,8 +60,8 @@ async function listRequests(req, res, next) {
     const term = termIdOf(req)
     const requests = await SlotChangeRequest.find({ student: req.workflowStudent._id, term })
       .populate({ path: 'courseOffering', populate: { path: 'course', select: 'courseCode name' } })
-      .populate('originalSlot').populate('replacementSlot').populate('approvedSlot').sort({ createdAt: -1 }).lean()
-    return res.json({ requests })
+      .populate('currentSlot').populate('originalSlot').populate('replacementSlot').populate('approvedSlot').sort({ createdAt: -1 }).lean()
+    return res.json({ requests: requests.map(request => ({ ...request, originalSlot: request.originalSlot || request.currentSlot })) })
   } catch (error) { sendError(error, res, next) }
 }
 async function getAlternatives(req, res, next) {

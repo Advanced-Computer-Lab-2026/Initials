@@ -60,7 +60,7 @@ function CoordinatorDashboard({ groups }) {
           </Loadable>
         </DashPanel>
         <DashPanel index={2} title="Build the term’s schedule">
-          <ShortcutList items={pick(groups, 'Groups and tutorials', 'Assign students')} />
+          <ShortcutList items={pick(groups, 'Groups and tutorials', 'Assign students', 'Slot-change requests')} />
         </DashPanel>
       </div>
       <div className="dashboard-column">
@@ -191,7 +191,7 @@ function StudentDashboard({ user, groups }) {
 
       {advising ? <AdvisingStudentPanels userId={userId} /> : (
         <DashPanel index={2} className="span-12" title="Manage your classes">
-          <ShortcutList items={pick(groups, 'Registered courses', 'Swap groups')} />
+          <ShortcutList items={pick(groups, 'Registered courses', 'Request a swap', 'Open swap requests', 'My swap requests')} />
         </DashPanel>
       )}
     </div>

@@ -59,22 +59,27 @@ async function getOptions(req, res, next) {
   try { return res.json({ options: (await loadOptions(req)).options }) }
   catch (err) { sendError(err, res, next) }
 }
-async function submitRequest(req, res, next) {
+function submitRequest(req, res, next) {
+  return submitSlotRequest(req, res, next, false)
+}
+async function submitSlotRequest(req, res, next, preferenceOnly) {
   const replacementSlotId = req.body?.replacementSlotId
-  if (!mongoose.isObjectIdOrHexString(replacementSlotId)) return res.status(400).json({ message: 'Choose a valid replacement session.' })
+  if (!preferenceOnly && !mongoose.isObjectIdOrHexString(replacementSlotId)) return res.status(400).json({ message: 'Choose a valid replacement session.' })
   let session
   try {
     session = await mongoose.startSession()
     let request
     await session.withTransaction(async () => {
       const { schedule, assignment, original, options } = await loadOptions(req, session)
-      const selected = options.find(slot => slot.id === replacementSlotId.toLowerCase())
-      if (!selected || selected.conflict || selected.remainingCapacity < 1) throw error('Choose an available replacement of the same type that does not overlap your other sessions.')
+      if (preferenceOnly && (String(assignment.courseOffering) !== req.body.courseOfferingId || original.type !== req.body.componentType)) throw error('The slot does not match the selected course and component.', 400)
+      const selected = !preferenceOnly && options.find(slot => slot.id === replacementSlotId.toLowerCase())
+      if (!preferenceOnly && (!selected || selected.conflict || selected.remainingCapacity < 1)) throw error('Choose an available replacement of the same type that does not overlap your other sessions.')
       schedule.requestRevision = (schedule.requestRevision || 0) + 1
       await schedule.save({ session })
       ;[request] = await SlotChangeRequest.create([{
         student: req.user._id, term: schedule.term, schedule: schedule._id, courseOffering: assignment.courseOffering,
-        originalSlot: original._id, replacementSlot: selected.id, status: 'Pending',
+        originalSlot: original._id, currentSlot: original._id, componentType: original.type,
+        ...(preferenceOnly ? { preferenceNote: req.body.preferenceNote } : { replacementSlot: selected.id }), status: 'Pending',
       }], { session })
       await WorkflowAction.create([{
         student: req.user._id, term: schedule.term, action: 'CHANGE_REQUESTED',
@@ -96,6 +101,8 @@ async function withdrawRequest(req, res, next) {
       if (!request) throw error('Pending request not found.', 404)
       schedule.requestRevision = (schedule.requestRevision || 0) + 1
       await schedule.save({ session })
+      request.schedule ||= schedule._id
+      request.originalSlot ||= request.currentSlot
       request.status = 'Withdrawn'
       await request.save({ session })
       const remaining = await SlotChangeRequest.countDocuments({ student: req.user._id, term: schedule.term, status: 'Pending' }).session(session)
@@ -108,4 +115,4 @@ async function withdrawRequest(req, res, next) {
   finally { if (session) await session.endSession() }
 }
 
-module.exports = { requireAdvisingStudent, getRequests, getOptions, submitRequest, withdrawRequest }
+module.exports = { requireAdvisingStudent, getRequests, getOptions, submitRequest, submitSlotRequest, withdrawRequest }

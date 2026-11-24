@@ -38,6 +38,7 @@ export function navigationFor(user) {
       items: [
         { name: 'Groups and tutorials', path: '/coordinator/groups', icon: 'grid', description: 'Build the standard schedule groups for each term.' },
         { name: 'Assign students', path: '/coordinator/assign', icon: 'assign', description: 'Place normal students in a published tutorial.' },
+        { name: 'Slot-change requests', path: '/coordinator/slot-change-requests', icon: 'swap', description: 'Search and compare advising-student slot-change requests.' },
       ],
     })
     groups.push({
@@ -86,6 +87,7 @@ export function navigationFor(user) {
         { name: 'Graduation plans', path: '/advisor/graduation-plans', icon: 'calendar', description: 'Plan a student’s remaining courses and submit the plan to the coordinator.' },
         { name: 'Removals and exit exams', path: '/advisor/requests', icon: 'records', description: 'Request a mandatory course removal or an exit exam for a student.' },
         { name: 'Extra-hours requests', path: '/advisor/extra-hours', icon: 'plus', description: 'Request and track extra hours for your advising students.' },
+        { name: 'Slot-change requests', path: '/advisor/slot-change-requests', icon: 'swap', description: 'Review requests from your assigned advising students.' },
       ],
     })
   }
@@ -97,10 +99,21 @@ export function navigationFor(user) {
       items: [
         { name: 'My schedule', path: '/student/schedule', icon: 'calendar', description: 'See your week, then print it or save it as a PDF.' },
         { name: 'Registered courses', path: '/student/courses', icon: 'book', description: 'Your courses this term and where each session meets.' },
-        ...(advising ? [] : [{ name: 'Swap groups', path: '/student/swap-groups', icon: 'swap', description: 'Find tutorials you could swap your whole schedule into.' }]),
         ...(advising ? [{ name: 'Scheduling preferences', path: '/scheduling-preferences', icon: 'sliders', description: 'Tell your advisor which days and times suit you.' }] : []),
+        ...(advising ? [{ name: 'Slot-change requests', path: '/student/slot-change-requests', icon: 'swap', description: 'Review or withdraw a pending request to change a course slot.' }] : []),
       ],
     })
+    if (!advising) {
+      groups.push({
+        label: 'Tutorial swaps',
+        items: [
+          { name: 'Swap groups', path: '/student/swap-groups', icon: 'swap', description: 'Find tutorials you could swap your whole schedule into.' },
+          { name: 'Request a swap', path: '/student/swap-request', icon: 'assign', description: 'Ask to swap your whole schedule into one or more tutorials.' },
+          { name: 'Open swap requests', path: '/student/swap-requests', icon: 'search', description: 'Anonymous requests to swap into your tutorial that you could complete.' },
+          { name: 'My swap requests', path: '/student/my-swap-requests', icon: 'records', description: 'Your submitted and completed swap requests, their statuses, and withdrawing an open one.' },
+        ],
+      })
+    }
     if (advising) {
       groups.push({
         label: 'My studies',

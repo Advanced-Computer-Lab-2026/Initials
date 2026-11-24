@@ -287,4 +287,8 @@ async function getSwapEligibleGroups(req, res) {
 
 module.exports = {
   getSwapEligibleGroups,
+  // Shared with the swap request service (Reqs 35, 36).
+  courseCodesFromSlots,
+  setsMatch,
+  renderTemplateSchedule,
 };
