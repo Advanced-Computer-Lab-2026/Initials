@@ -53,6 +53,8 @@ async function startServer() {
   await syncTeachingDirectory()
 
   app.listen(port, () => console.log(`Server listening on port ${port}`))
+
+  require('./services/deadlineReminders').startReminderScheduler()
 }
 
 if (require.main === module) {

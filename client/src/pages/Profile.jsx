@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import api from '../api/axios'
 import AdvisorHistoryTable from '../components/AdvisorHistoryTable'
 import { AccountStatus, ErrorNotice, Loading, PageHeader, ROLE_LABELS, initialsOf } from '../components/ui'
+import CalendarConnectCard from '../components/CalendarConnectCard'
 
 const STUDENT_ROWS = [
   ['Student ID', (p) => p.studentId], ['Student type', (p) => p.studentType],
@@ -62,7 +63,7 @@ export default function Profile() {
               </div>
             </section>
           )}
-
+          {profile.role === 'student' && <CalendarConnectCard />}
           {['ta', 'dr'].includes(profile.role) && (
             <section className="panel">
               <div className="panel-header">
