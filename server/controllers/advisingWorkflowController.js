@@ -6,6 +6,8 @@ const Term = require('../models/Term')
 const SlotChangeRequest = require('../models/SlotChangeRequest')
 const validator = require('../services/advisingScheduleValidation')
 
+const { recordScheduleAction } = require('../services/scheduleHistory')
+
 const conflict = message => Object.assign(new Error(message), { status: 409 })
 async function loadWorkflowStudent(req, res, next) {
   try {
@@ -31,6 +33,7 @@ async function loadContext(req, session) {
 }
 
 function sendError(error, res, next) {
+  if (['CONFLICT', 'ALREADY_PROCESSED', 'NOT_PROCESSED'].includes(error.code)) return res.status(409).json({ message: error.message })
   if ([400, 404, 409].includes(error.status)) return res.status(error.status).json({ message: error.message, ...(error.validation ? { validation: error.validation } : {}) })
   next(error)
 }
@@ -88,9 +91,14 @@ async function transition(req, res, next) {
       // Processing and request submission both write this schedule in their transaction.
       schedule.requestRevision = (schedule.requestRevision || 0) + 1
       await schedule.save({ session })
+      if (action === 'process' || action === 'reopen') {
+        await recordScheduleAction({ studentId: context.student._id, term: context.term._id, staff: req.user,
+          action: action === 'process' ? 'PROCESSED' : 'REOPENED', reason, session })
+        return
+      }
       await WorkflowAction.create([{
         student: context.student._id, term: context.term._id,
-        action: { ready: 'SENT_FOR_REVIEW', process: 'PROCESSED', reopen: 'REOPENED', 'return-to-draft': 'REVIEW_WITHDRAWN' }[action],
+        action: { ready: 'SENT_FOR_REVIEW', 'return-to-draft': 'REVIEW_WITHDRAWN' }[action],
         ...(returnsToDraft ? { reason } : {}),
         performedBy: { name: req.user.fullName, role: req.user.role },
       }], { session })

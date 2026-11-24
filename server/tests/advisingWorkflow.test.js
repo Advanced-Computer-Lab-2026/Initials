@@ -16,8 +16,8 @@ test('Req 79–82 enforce roles, validate fresh state, process only shared/resol
   const secret = process.env.JWT_SECRET
   process.env.JWT_SECRET = 'advising-workflow-tests'
   const users = [
-    { _id: id(1), role: 'coordinator', isActive: true, fullName: 'Coordinator' },
-    { _id: id(2), role: 'ta', inAdvisingSystem: true, isActive: true, fullName: 'Other Advisor' },
+    { _id: id(1), role: 'coordinator', isActive: true, fullName: 'Coordinator', email: 'coordinator@guc.edu.eg' },
+    { _id: id(2), role: 'ta', inAdvisingSystem: true, isActive: true, fullName: 'Other Advisor', email: 'advisor@guc.edu.eg' },
     { _id: id(3), role: 'ta', inAdvisingSystem: false, isActive: true },
     { _id: id(4), role: 'student', studentType: 'Advising', isActive: true },
     { _id: id(5), role: 'administrator', isActive: true },
@@ -27,7 +27,7 @@ test('Req 79–82 enforce roles, validate fresh state, process only shared/resol
   const schedule = { _id: id(30), student: student._id, term: term._id, status: 'Draft', courses: [], updatedAt: new Date('2026-11-10T10:00:00Z'), async save({ session }) { assert.ok(session); this.updatedAt = new Date(this.updatedAt.getTime() + 1000); return this } }
   let actions = [], failAudit = false, checkedInTransaction = false, cancellations = 0
   let validation = { issues: [], valid: true, processable: true }
-  const targets = [[User, 'findById'], [Student, 'findOne'], [StudentSchedule, 'findOne'], [Term, 'findById'], [WorkflowAction, 'create'], [mongoose, 'startSession'], [validator, 'validateAdvisingSchedule'], [SlotChangeRequest, 'updateMany']]
+  const targets = [[User, 'findById'], [Student, 'findOne'], [StudentSchedule, 'findOne'], [Term, 'findById'], [WorkflowAction, 'create'], [Student, 'findById'], [WorkflowAction, 'findOne'], [WorkflowAction, 'countDocuments'], [mongoose, 'startSession'], [validator, 'validateAdvisingSchedule'], [SlotChangeRequest, 'updateMany']]
   const originals = targets.map(([model, key]) => model[key])
   const query = value => ({ session() { return this }, lean: async () => value, then(resolve, reject) { return Promise.resolve(value).then(resolve, reject) } })
   User.findById = value => ({ select: async () => users.find(user => user._id === String(value)) })
@@ -38,7 +38,10 @@ test('Req 79–82 enforce roles, validate fresh state, process only shared/resol
   StudentSchedule.findOne = filter => query(String(filter.term) === term._id ? schedule : null)
   Term.findById = value => query(String(value) === term._id ? term : null)
   validator.validateAdvisingSchedule = async (_student, _term, _schedule, options) => { if (options?.session) checkedInTransaction = true; return structuredClone(validation) }
-  WorkflowAction.create = async (rows, options) => { assert.ok(options.session); if (failAudit) throw Error('Audit failure'); actions.push(...rows); return rows }
+  Student.findById = () => ({ select: () => query(student) })
+  WorkflowAction.findOne = () => ({ sort: () => query(actions.filter(row => ['PROCESSED', 'REOPENED'].includes(row.action)).at(-1)) })
+  WorkflowAction.countDocuments = () => query(actions.filter(row => row.action === 'PROCESSED').length)
+  WorkflowAction.create = async (rows, options) => { assert.ok(options.session); if (failAudit) throw Error('Audit failure'); actions.push(...rows); return rows.map(row => ({ toObject: () => row })) }
   SlotChangeRequest.updateMany = async (filter, update, options) => {
     assert.equal(filter.student, student._id)
     assert.equal(filter.term, term._id)
@@ -128,6 +131,9 @@ test('Req 79–82 enforce roles, validate fresh state, process only shared/resol
     assert.equal(schedule.processedAt, undefined)
     assert.equal(actions.at(-1).reason, 'Fix a session')
     assert.equal(actions.at(-1).action, 'REOPENED')
+    assert.equal(actions.at(-1).scheduleVersion, 1)
+    assert.equal(actions.at(-1).reopeningReason, 'Fix a session')
+    assert.equal(actions.at(-1).performedBy.email, users[1].email)
     student.studentType = 'Normal'
     assert.equal((await request('ready')).status, 404)
   } finally {

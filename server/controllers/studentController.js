@@ -20,7 +20,9 @@ async function getFilterOptions(_req, res, next) {
     });
   } catch (error) { next(error); }
 }
-const { getLatestActions } = require('../services/studentWorkflow');
+const { getLatestActions, buildPendingWork } = require('../services/studentWorkflow');
+const { getPendingRequests } = require('../services/pendingRequests');
+const { listScheduleHistory, MAX_PAGE_SIZE } = require('../services/scheduleHistory');
 
 const ADVISOR_FIELDS = 'fullName email';
 
@@ -67,6 +69,23 @@ async function listStudentWorkflowStatuses(req, res) {
   }
 }
 
+// GET /api/students/pending-work
+async function getPendingWork(req, res) {
+  try {
+    const [students, latestByStudent, pending] = await Promise.all([
+      Student.find().populate('advisor', ADVISOR_FIELDS).sort({ fullName: 1 }).lean(),
+      getLatestActions(),
+      getPendingRequests(),
+    ]);
+
+    const rows = students.map((s) => toStudentRow(s, latestByStudent.get(String(s._id))));
+    res.json({ ...buildPendingWork(rows, pending.requests), unavailableRequestTypes: pending.failed });
+  } catch (err) {
+    console.error('Failed to load pending work:', err);
+    res.status(500).json({ message: 'Failed to load pending work' });
+  }
+}
+
 // GET /api/students/search?q=<student ID, full name or GUC email>
 async function searchStudents(req, res) {
   const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
@@ -109,9 +128,14 @@ async function getStudentDetails(req, res) {
       .sort({ completedAt: 1, _id: 1 })
       .lean();
     const latest = actions[actions.length - 1];
+    // Processing and reopening history (req 123); only advising students have one.
+    const { entries: scheduleHistory } = student.studentType === 'Advising'
+      ? await listScheduleHistory({ studentId: student._id, pageSize: MAX_PAGE_SIZE })
+      : { entries: [] };
 
     res.json({
       ...toStudentRow(student, latest),
+      scheduleHistory,
       history: actions.map((a) => ({
         id: a._id,
         action: a.action,
@@ -127,4 +151,4 @@ async function getStudentDetails(req, res) {
   }
 }
 
-module.exports = { listStudentWorkflowStatuses, searchStudents, getStudentDetails, getFilterOptions };
+module.exports = { listStudentWorkflowStatuses, getPendingWork, searchStudents, getStudentDetails, getFilterOptions };

@@ -29,6 +29,12 @@ export function navigationFor(user) {
         { name: 'Financial records', path: '/admin/extra-hours-financial-records', icon: 'wallet', description: 'Review extra-hours payments and deferred charges.' },
       ],
     })
+    groups.push({
+      label: 'Oversight',
+      items: [
+        { name: 'Schedule history', path: '/admin/schedule-history', icon: 'records', description: 'See who processed or reopened each advising schedule, and when.' },
+      ],
+    })
   }
 
   if (user.role === 'coordinator') {
@@ -39,6 +45,13 @@ export function navigationFor(user) {
         { name: 'Groups and tutorials', path: '/coordinator/groups', icon: 'grid', description: 'Build the standard schedule groups for each term.' },
         { name: 'Assign students', path: '/coordinator/assign', icon: 'assign', description: 'Place normal students in a published tutorial.' },
         { name: 'Slot-change requests', path: '/coordinator/slot-change-requests', icon: 'swap', description: 'Search and compare advising-student slot-change requests.' },
+      ],
+    })
+    groups.push({
+      label: 'Oversight',
+      items: [
+        { name: 'Pending work', path: '/pending-work', icon: 'layers', description: 'See what is holding each student up and which requests need a decision.' },
+        { name: 'Schedule history', path: '/schedule-history', icon: 'records', description: 'See who processed or reopened each advising schedule, and when.' },
       ],
     })
     groups.push({

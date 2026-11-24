@@ -26,6 +26,8 @@ import ManageCatalogPage from './pages/admin/ManageCatalogPage'
 import ManageOfferingsPage from './pages/admin/ManageOfferingsPage'
 import ManageUsersPage from './pages/admin/ManageUsersPage'
 import StudentWorkflowList from './features/student-workflow/StudentWorkflowList'
+import PendingWorkDashboard from './features/student-workflow/PendingWorkDashboard'
+import ScheduleHistoryPage from './features/schedule-history/ScheduleHistoryPage'
 import StudentSearch from './features/student-search/StudentSearch'
 import StudentDetails from './features/student-details/StudentDetails'
 import { useAuth } from './context/AuthContext'
@@ -92,6 +94,8 @@ function App() {
           <Route path="/advisors" element={<AdvisorsPage />} />
           <Route path="/coordinator/extra-hours" element={<ExtraHoursRequests />} />
           <Route path="/coordinator/slot-change-requests" element={<StaffSlotChangeRequests />} />
+          <Route path="/pending-work" element={<PendingWorkDashboard />} />
+          <Route path="/schedule-history" element={<ScheduleHistoryPage />} />
           {coordinatorScheduleRoutes}
           {coordinatorGroupCRoutes}
         </Route>
@@ -136,6 +140,7 @@ function App() {
           <Route path="student-search" element={<StudentSearch />} />
           <Route path="students/:id" element={<StudentDetails />} />
           <Route path="extra-hours-financial-records" element={<ExtraHoursFinancialRecordsPage />} />
+          <Route path="schedule-history" element={<ScheduleHistoryPage />} />
           <Route path="profile" element={<Profile />} />
           <Route path="notifications" element={<Notifications />} />
         </Route>
