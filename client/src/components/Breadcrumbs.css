@@ -1,0 +1,8 @@
+.app-topbar-start { flex: 1; min-width: 0; }
+.app-trail { display: flex; align-items: center; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.app-trail ol { display: flex; flex-shrink: 0; align-items: center; gap: 10px; list-style: none; margin: 0; padding: 0; white-space: nowrap; }
+.app-trail li { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.app-trail li + li::before { content: '/'; color: var(--text-muted); opacity: .5; font-weight: 400; }
+.app-trail [aria-current="page"] { color: var(--text); font-weight: 650; }
+.app-trail [aria-current="page"]::before { content: none; }
+.app-trail a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 3px; }

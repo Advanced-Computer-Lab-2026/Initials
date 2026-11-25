@@ -446,12 +446,6 @@ input:where(:not([type="checkbox"], [type="radio"], [type="file"])), select, tex
 .group-summary { cursor: pointer; padding: 14px 18px; color: var(--text); }
 .group-summary span { display: inline-block; margin-inline-start: 1rem; color: var(--text-muted); font-size: .82rem; }
 .group-summary:is(:hover, :focus-visible), details[open] > .group-summary { background: var(--chrome-selected); color: var(--chrome-selected-text); }
-@supports (appearance: base-select) {
-  select:not([multiple], [size]), select:not([multiple], [size])::picker(select) { appearance: base-select; }
-  select:not([multiple], [size])::picker(select) { background: var(--bg-page); color: inherit; border: 1px solid var(--chrome-muted); border-radius: 8px; }
-  select:not([multiple], [size]) option { padding: 8px 12px; }
-  select:not([multiple], [size]) option:is(:checked, :hover, :focus-visible) { background: var(--chrome-bg); color: var(--chrome-text); }
-}
 
 /* Navigation and task surfaces shared by every workspace. */
 .skip-content { position: fixed; left: 8px; top: 8px; z-index: 60; transform: translateY(-160%); border-radius: 8px; background: var(--bg-surface); color: var(--accent); padding: 10px 16px; }

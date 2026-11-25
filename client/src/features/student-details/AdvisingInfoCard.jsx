@@ -6,12 +6,12 @@ import BachelorProjectCard from './BachelorProjectCard'
 import AdvisingDraftCard from './AdvisingDraftCard'
 import StudentPreferencesView from '../../components/StudentPreferencesView'
 
-export default function AdvisingInfoCard({ studentId }) {
+export default function AdvisingInfoCard({ studentId, overviewOnly = false, initialTermId = '', hideScheduleStatus = false }) {
   const { user } = useAuth()
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
-  const [termId, setTermId] = useState('')
+  const [termId, setTermId] = useState(initialTermId)
   const [activeTab, setActiveTab] = useState('schedule')
   const tabs = [['schedule', 'Schedule'], ['preferences', 'Preferences'], ['bachelor', 'Bachelor project']]
   const tabId = name => `advising-${studentId}-${name}`
@@ -61,15 +61,15 @@ export default function AdvisingInfoCard({ studentId }) {
     <div className="panel-body">
       {error ? <ErrorNotice error={error} onRetry={() => setReload(value => value + 1)} />
         : !data ? <Loading label="Loading advising information..." />
-          : <dl className="detail-grid advising-summary">
+          : <dl className={`detail-grid advising-summary${hideScheduleStatus ? ' advising-summary--without-status' : ''}`}>
             <div><dt>Advising reason</dt><dd>{data.advisingReason}</dd></div>
             <div><dt>Credit-hour allowance</dt><dd>{data.creditHourAllowance.allowedHours === null ? 'Cannot calculate' : `${data.creditHourAllowance.allowedHours} hours`}<small>{data.creditHourAllowance.explanation}</small></dd></div>
-            <div><dt>Schedule status</dt><dd>{data.scheduleStatus}</dd></div>
+            {!hideScheduleStatus && <div><dt>Schedule status</dt><dd>{data.scheduleStatus}</dd></div>}
             <div><dt>Bachelor-project eligibility</dt><dd>{data.bachelorEligibility.eligible === null ? 'Academic records needed' : data.bachelorEligibility.eligible ? 'Eligible' : 'Not eligible yet'}<small>{data.bachelorEligibility.reason}</small></dd></div>
           </dl>}
     </div>
   </section>
-    {canManageProject && <>
+    {canManageProject && !overviewOnly && <>
       <div className="advising-tabs" role="tablist" aria-label="Advising tools">
         {tabs.map(([name, label], index) => <button key={name} type="button" role="tab" id={tabId(name)} aria-controls={`${tabId(name)}-panel`} aria-selected={activeTab === name} tabIndex={activeTab === name ? 0 : -1} onClick={() => setActiveTab(name)} onKeyDown={event => moveTab(event, index)}>{label}</button>)}
       </div>

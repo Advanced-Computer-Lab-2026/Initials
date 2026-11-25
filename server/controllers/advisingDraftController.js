@@ -40,7 +40,9 @@ async function getAdvisingDraft(req, res, next) {
     const schedule = termId ? await StudentSchedule.findOne({ student: req.draftStudent._id, term: termId }).lean() : null
     const latest = termId ? (await getLatestActions([req.draftStudent._id], termId)).get(String(req.draftStudent._id)) : null
     const editable = ['Not Started', 'Draft', 'Reopened'].includes(getWorkflowState('Advising', latest?.action).status)
-    return res.json({ terms, termId, schedule, studentType: req.draftStudent.studentType, normalPlan: normalBachelorPlan(req.draftStudent), canEdit: schedule?.status === 'Draft' && editable, creditHourAllowance: calculateAllowance(req.draftStudent) })
+    const workflowStatus = getWorkflowState(req.draftStudent.studentType, latest?.action).status
+    const scheduleStatus = ['Processed', 'Ready for Student Review'].includes(schedule?.status) ? schedule.status : workflowStatus || schedule?.status
+    return res.json({ terms, termId, schedule, scheduleStatus, studentType: req.draftStudent.studentType, normalPlan: normalBachelorPlan(req.draftStudent), canEdit: schedule?.status === 'Draft' && editable, creditHourAllowance: calculateAllowance(req.draftStudent) })
   } catch (error) { next(error) }
 }
 

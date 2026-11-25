@@ -1,0 +1,100 @@
+.schedule-builder .workflow-checks-heading { margin-bottom: 8px; }
+.schedule-builder .workflow-issue-group { padding: 0; border: 0; border-radius: 0; background: transparent; }
+.workflow-issue-heading { display: flex; justify-content: flex-start; align-items: center; gap: 12px; padding: 4px 0 8px; }
+.advising-workspace .schedule-builder .workflow-issue-heading h4 { margin: 0; font-size: .8rem; font-weight: 600; color: var(--text); }
+.workflow-issue-heading > span { color: var(--text-muted); font-size: .75rem; }
+.schedule-builder .workflow-issue-group ul { list-style: none; margin: 0; padding: 0; }
+.schedule-builder .workflow-issue-group li { display: grid; align-items: center; gap: 8px 12px; margin: 0; padding: 9px 0; border-top: 1px solid var(--border-subtle); font-size: .85rem; line-height: 1.5; }
+.workflow-issue-group li > svg { width: 16px; height: 16px; margin-top: 2px; color: var(--warning); }
+.workflow-issue-group--review li > svg { color: var(--danger); }
+.workflow-issue-action { display: inline-flex; align-items: center; gap: 4px; border: 0; padding: 0; background: transparent; color: var(--accent); font: inherit; font-size: .78rem; font-weight: 600; text-decoration: none; cursor: pointer; }
+.workflow-issue-action svg { width: 14px; height: 14px; flex-shrink: 0; }
+.workflow-issue-action:hover { text-decoration: underline; }
+.workflow-issue-owner { display: block; color: var(--text-muted); font-size: .72rem; }
+.workflow-validation-summary { display: flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--text-muted); }
+.workflow-validation-summary svg { width: 17px; height: 17px; color: var(--accent); }
+.builder-request-section { padding: 14px 16px; }
+.schedule-builder .builder-tab-panel--review:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.schedule-builder .builder-tab-panel--review > .builder-request-section { border-top: 0; border-left: 1px solid var(--border-subtle); }
+.request-session-grid { display: grid; grid-template-columns: repeat(var(--request-columns, 2), minmax(0, 1fr)); gap: 12px 0; margin: 0; }
+.request-session-grid > div { min-width: 0; }
+.request-session-grid > div + div { padding-left: 16px; margin-left: 16px; border-left: 1px solid var(--border-subtle); }
+.request-session-grid dt { color: var(--text-muted); font-size: .75rem; font-weight: 400; margin-bottom: 6px; }
+.request-session-grid dd { margin: 0; font-size: .9rem; font-weight: 600; }
+.request-session { display: grid; gap: 4px; line-height: 1.5; }
+.request-session-kind { color: var(--text); font-size: .85rem; text-transform: capitalize; font-weight: 600; }
+.request-session small { color: var(--text); font-size: .8rem; font-weight: 600; }
+.request-note { display: grid; gap: 4px; font-size: .85rem; font-weight: 600; margin-block: 8px; white-space: pre-wrap; }
+.request-note > span { color: var(--text-muted); font-size: .75rem; font-weight: 400; }
+.request-list { display: grid; gap: 8px; }
+.request-history { padding-top: 10px; border-top: 1px solid var(--border-subtle); margin-top: 12px; }
+.request-history > summary { color: var(--text-muted); font-size: .85rem; font-weight: 500; cursor: pointer; margin-bottom: 10px; }
+.request-notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.request-notes .request-note { margin: 8px 0 0; }
+.workflow-review-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+.workflow-check-list { display: grid; gap: 10px; min-width: 0; }
+.workflow-check-list .workflow-validation-summary { padding-bottom: 2px; }
+.workflow-check-list .workflow-issue-group li { grid-template-columns: 16px fit-content(76ch) max-content; justify-content: start; }
+.workflow-check-list .workflow-issue-action { grid-column: 3; justify-self: start; align-self: center; font-weight: 500; }
+.workflow-check-list .workflow-issue-group li > span { max-width: 76ch; }
+.workflow-issue-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; }
+.workflow-issue-text > small { color: var(--text-muted); font-size: .75rem; }
+.workflow-issue-text > .workflow-issue-owner { flex-basis: 100%; }
+.workflow-next-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--border-subtle); }
+.workflow-primary-action { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.advising-workspace .schedule-builder .workflow-primary-action h4 { margin: 0; color: var(--text); font-size: .9rem; font-weight: 600; }
+.workflow-primary-action p { flex: 1; margin: 0; color: var(--text-muted); font-size: .8rem; line-height: 1.5; }
+.workflow-primary-action > .btn { margin: 0; font-size: .8rem; }
+.advising-workspace .schedule-builder .workflow-checks-heading h3 { font-size: .95rem; font-weight: 600; margin: 0; }
+.workflow-next-actions .workflow-deferred { padding-top: 10px; font-size: .8rem; }
+.workflow-next-actions .workflow-deferred summary { font-size: .8rem; font-weight: 500; }
+.workflow-next-actions .workflow-deferred ul { margin: 8px 0 0; padding-left: 18px; }
+.workflow-edit-controls { border-top: 1px solid var(--border-subtle); padding-top: 10px; }
+.workflow-edit-controls > summary { color: var(--accent); font-size: .85rem; font-weight: 500; cursor: pointer; }
+.workflow-edit-controls > form { display: grid; gap: 10px; padding-top: 12px; }
+.workflow-edit-controls .field-label { font-size: .8rem; }
+.workflow-edit-controls textarea { font-size: .8rem; }
+.workflow-edit-controls .field-hint { margin: 0; font-size: .75rem; line-height: 1.5; }
+.workflow-edit-controls .btn { font-size: .8rem; justify-self: start; }
+.schedule-builder .builder-request-section { border-top: 1px solid var(--border-subtle); }
+.request-list { display: grid; gap: 0; }
+.schedule-builder .request-list .slot-request-card { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 10px 20px; padding: 12px 0; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; }
+.schedule-builder .request-list .slot-request-card:last-child { border-bottom: 0; }
+.request-card-heading { display: flex; flex-direction: column; align-items: start; gap: 8px; }
+.advising-workspace .schedule-builder .request-card-heading .request-course-title { font-size: .85rem; font-weight: 600; color: var(--text); margin: 0; }
+.request-card-heading > .badge { font-size: .68rem; padding: 3px 7px; }
+.request-list .request-session-grid { grid-column: 2; grid-row: 1; gap: 12px; }
+.request-list .request-session-grid > div + div { padding-left: 14px; margin-left: 0; }
+.request-list .request-session-grid dt { font-size: .72rem; margin-bottom: 5px; }
+.request-list .request-session-grid dd { font-size: .8rem; }
+.request-list .request-session { gap: 3px; line-height: 1.45; }
+.request-list .request-session-kind { font-size: .8rem; }
+.request-list .request-notes { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.request-list .request-note { margin: 0; max-width: 70ch; font-size: .8rem; }
+.request-list .request-note > span { font-size: .7rem; }
+.request-list .request-open-action { grid-column: 2; justify-self: start; }
+.request-list .request-decision { grid-column: 1 / -1; padding: 14px; border-radius: 10px; background: var(--bg-raised); }
+.request-history > summary { padding: 2px 0; }
+.request-section-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+.request-section-heading > span { font-size: .75rem; color: var(--text-muted); }
+.request-history { padding-top: 8px; margin-top: 8px; }
+.workflow-next-actions .workflow-deferred { justify-self: end; max-width: 76ch; }
+@media (max-width: 1100px) {
+  .schedule-builder .builder-tab-panel--review:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .schedule-builder .builder-tab-panel--review > .builder-request-section { border-left: 0; border-top: 1px solid var(--border-subtle); }
+}
+@media (max-width: 700px) {
+  .workflow-primary-action { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .workflow-primary-action > .btn { grid-column: 1; grid-row: auto; justify-self: start; }
+  .workflow-check-list .workflow-issue-group li { grid-template-columns: 16px minmax(0, 1fr); }
+  .workflow-check-list .workflow-issue-action { grid-column: 2; justify-self: start; }
+  .schedule-builder .request-list .slot-request-card { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .request-card-heading { flex-direction: row; justify-content: space-between; align-items: center; }
+  .request-list .request-session-grid, .request-list .request-notes, .request-list .request-open-action { grid-column: 1; grid-row: auto; }
+  .request-list .request-session-grid { grid-template-columns: repeat(var(--request-columns, 2), minmax(0, 1fr)); }
+  .request-list .request-session-grid > div + div { border-top: 0; border-left: 1px solid var(--border-subtle); padding: 0 0 0 10px; }
+}
+@media (max-width: 440px) {
+  .request-list .request-session-grid { grid-template-columns: minmax(0, 1fr); }
+  .request-list .request-session-grid > div + div { border-left: 0; border-top: 1px solid var(--border-subtle); padding: 8px 0 0; }
+}

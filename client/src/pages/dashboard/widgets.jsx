@@ -54,7 +54,7 @@ export function SkeletonRows({ rows = 3 }) {
   )
 }
 
-export function WidgetError({ onRetry, text = 'This part of your dashboard could not be loaded.' }) {
+export function WidgetError({ onRetry, text = 'This part of your home page could not be loaded.' }) {
   return (
     <div className="dash-error" role="alert">
       <Icon name="alert" />

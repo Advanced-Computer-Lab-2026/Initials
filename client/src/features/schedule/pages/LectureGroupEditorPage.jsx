@@ -5,6 +5,7 @@ import { useScheduleSession } from '../ScheduleSessionContext'
 import { useApiQuery } from '../hooks/useApiQuery'
 import WeeklySchedule from '../components/WeeklySchedule'
 import SlotOption from '../components/SlotOption'
+import GroupSaveFeedback from '../components/GroupSaveFeedback'
 import {
   EmptyState,
   ErrorNotice,
@@ -19,6 +20,7 @@ import {
 } from '../components/ui'
 import { STUDY_DAYS, seasonForSemester, semesterFitsSeason, tutorialRange } from '../utils/groups'
 import { findConflicts } from '../utils/time'
+import '../GroupsWorkspace.css'
 
 const EMPTY_FORM = { term: '', major: 'CS', semester: '', groupNumber: '' };
 
@@ -38,6 +40,8 @@ export default function LectureGroupEditorPage() {
   const [selected, setSelected] = useState([]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
+  const [activeTab, setActiveTab] = useState(isEdit ? 'lectures' : 'details');
+  const [activeCourse, setActiveCourse] = useState('');
 
   const existing = useApiQuery(isEdit ? `/lecture-groups/${groupId}` : null);
   const group = existing.data?.group;
@@ -86,16 +90,8 @@ export default function LectureGroupEditorPage() {
 
   const unavailable = useMemo(
     () =>
-      [
-        ...(offeringsQuery.data?.offerings ?? [])
-          .filter((offering) => offering.requiredSessions.lecture === 0)
-          .map((offering) => ({
-            courseCode: offering.courseCode,
-            courseName: offering.courseName,
-            reason: 'Its course offering has no lecture slots yet',
-          })),
-        ...(offeringsQuery.data?.unavailableCourses ?? []),
-      ].sort((first, second) => first.courseCode.localeCompare(second.courseCode)),
+      [...(offeringsQuery.data?.unavailableCourses ?? [])]
+        .sort((first, second) => first.courseCode.localeCompare(second.courseCode)),
     [offeringsQuery.data],
   );
 
@@ -232,12 +228,14 @@ export default function LectureGroupEditorPage() {
 
   const range = groupNumber ? tutorialRange(groupNumber) : null;
   const identityLocked = readOnly || hasTutorials;
+  const shownCourse = offerings.find(offering => offering.id === activeCourse) ??
+    offerings.find(offering => offering.lectures.some(slot => selectedIds.has(slot.id))) ?? offerings[0];
+  const tabs = [{ id: 'details', label: 'Details & days off' }, { id: 'lectures', label: 'Lectures' }, { id: 'preview', label: 'Timetable' }];
 
   return (
-    <form onSubmit={handleSave} noValidate>
+    <form className="groups-workspace group-editor" onSubmit={handleSave} noValidate>
       <PageHeader
         title={isEdit ? `Group ${form.groupNumber}` : 'New group'}
-        description="Pick the lectures and days off shared by every tutorial in this group."
         actions={
           <>
             {isEdit && !hasTutorials && (
@@ -260,13 +258,20 @@ export default function LectureGroupEditorPage() {
         )}
         {!readOnly && hasTutorials && (
           <Notice tone="info">
-            This group has {tutorials.length} tutorial(s). Saving re-checks each of them against the new lectures and
-            days off, and refuses the change if any tutorial would break.
+            Changes must remain compatible with this group's {tutorials.length} existing tutorial(s).
           </Notice>
         )}
       </div>
 
-      <fieldset disabled={readOnly} className="space-y-8">
+      <div className="group-editor-tabs" role="tablist" aria-label="Group editor">
+        {tabs.map((tab, index) => <button key={tab.id} type="button" role="tab" id={`group-tab-${tab.id}`} aria-selected={activeTab === tab.id} aria-controls={`group-panel-${tab.id}`} tabIndex={activeTab === tab.id ? 0 : -1} onClick={() => setActiveTab(tab.id)} onKeyDown={event => {
+          const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null;
+          if (next === null) return;
+          event.preventDefault(); setActiveTab(tabs[next].id); document.getElementById(`group-tab-${tabs[next].id}`)?.focus();
+        }}>{tab.label}{tab.id === 'lectures' && <span>{sessions.length}</span>}</button>)}
+      </div>
+      <div role="tabpanel" id="group-panel-details" aria-labelledby="group-tab-details" hidden={activeTab !== 'details'}>
+      <fieldset disabled={readOnly} className="group-editor-sections">
         <section aria-labelledby="group-details">
           <h2 id="group-details" className="mb-3 text-lg font-bold">
             Details
@@ -317,7 +322,7 @@ export default function LectureGroupEditorPage() {
           </div>
         </section>
 
-        <section aria-labelledby="days-off-heading">
+        <section aria-labelledby="days-off-heading" className="group-days-off">
           <h2 id="days-off-heading" className="mb-1 text-lg font-bold">
             Days off
           </h2>
@@ -342,21 +347,24 @@ export default function LectureGroupEditorPage() {
             })}
           </div>
         </section>
-
-        <section aria-labelledby="lectures-heading">
+      </fieldset>
+      </div>
+      <div role="tabpanel" id="group-panel-lectures" aria-labelledby="group-tab-lectures" hidden={activeTab !== 'lectures'}>
+      <div className="group-editor-sections">
+        <section aria-labelledby="lectures-heading" className="group-session-section">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 id="lectures-heading" className="text-lg font-bold">
                 Lectures
               </h2>
-              <p className="text-sm text-muted">Only lecture sessions numbered for group {groupNumber ?? '…'} are listed.</p>
+              <p className="text-sm text-muted">{sessions.length} selected for group {groupNumber ?? '…'}</p>
             </div>
             {offerings.length > 0 && groupNumber && (
               <div className="flex flex-wrap gap-2">
-                <button type="button" className={buttonSecondary} onClick={selectAll}>
+                <button type="button" className={buttonSecondary} onClick={selectAll} disabled={readOnly}>
                   Use all group {groupNumber} lectures
                 </button>
-                <button type="button" className={buttonSecondary} onClick={() => setSelected([])} disabled={selected.length === 0}>
+                <button type="button" className={buttonSecondary} onClick={() => setSelected([])} disabled={readOnly || selected.length === 0}>
                   Clear all
                 </button>
               </div>
@@ -364,22 +372,29 @@ export default function LectureGroupEditorPage() {
           </div>
 
           {!form.term || !semester || !groupNumber ? (
-            <EmptyState title="Fill in the details first">
+            <div className="group-session-empty"><EmptyState boxed={false} title="Choose the group details">
               Choose a term, major, semester and group number to see the lectures available.
-            </EmptyState>
+            </EmptyState></div>
           ) : offeringsQuery.loading && !offeringsQuery.data ? (
             <LoadingBlock label="Loading courses" />
           ) : offeringsQuery.error ? (
             <ErrorNotice error={offeringsQuery.error} onRetry={offeringsQuery.reload} />
           ) : offerings.length === 0 ? (
-            <EmptyState title="No courses can be scheduled yet">
+            <div className="group-session-empty"><EmptyState boxed={false} title="No lecture sessions available">
               {unavailable.length > 0
                 ? `None of the ${form.major} semester ${semester} courses has a published offering with lecture slots in this term. See what each one is missing below.`
                 : `The course catalog has no ${form.major} semester ${semester} courses. An administrator adds them under Course catalog.`}
-            </EmptyState>
+            </EmptyState></div>
           ) : (
-            <div className="grid gap-4 lg:grid-cols-2">
-              {offerings.map((offering) => {
+            <>
+            <label className="group-course-picker" htmlFor="group-course">
+              <span className="field-label">Course</span>
+              <select id="group-course" value={shownCourse?.id ?? ''} onChange={event => setActiveCourse(event.target.value)}>
+                {offerings.map(offering => <option key={offering.id} value={offering.id}>{offering.courseCode} — {offering.courseName} ({offering.lectures.filter(slot => selectedIds.has(slot.id)).length}/{offering.requiredSessions.lecture} selected)</option>)}
+              </select>
+            </label>
+            <div className="group-course-options">
+              {offerings.filter(offering => offering.id === shownCourse?.id).map((offering) => {
                 const chosen = offering.lectures.filter((slot) => selectedIds.has(slot.id)).length;
                 return (
                   <article key={offering.id} className="rounded-lg border border-line bg-surface">
@@ -414,7 +429,7 @@ export default function LectureGroupEditorPage() {
                         Lecture, choose {offering.requiredSessions.lecture}
                       </p>
                       {offering.lectures.length === 0 ? (
-                        <p className="text-sm text-muted">No lecture sessions exist for group {groupNumber} yet.</p>
+                        <div className="group-session-empty"><strong>No lecture sessions available</strong><span>Group {groupNumber} · {offering.courseCode}</span></div>
                       ) : (
                         <div className="grid gap-2 sm:grid-cols-2">
                           {offering.lectures.map((slot) => (
@@ -434,13 +449,12 @@ export default function LectureGroupEditorPage() {
                 );
               })}
             </div>
+            </>
           )}
 
           {unavailable.length > 0 && (
-            <div className="mt-4 rounded-lg border border-line bg-surface">
-              <h3 className="border-b border-line px-4 py-3 text-sm font-bold">
-                {form.major} semester {semester} courses that can't be scheduled yet
-              </h3>
+            <details className="group-unavailable">
+              <summary>Unavailable courses ({unavailable.length})</summary>
               <ul className="divide-y divide-line">
                 {unavailable.map((course) => (
                   <li key={course.courseCode} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
@@ -455,35 +469,20 @@ export default function LectureGroupEditorPage() {
               <p className="border-t border-line px-4 py-3 text-xs text-muted">
                 An administrator creates the offering, adds its slots and publishes it under Course offerings.
               </p>
-            </div>
+            </details>
           )}
         </section>
-      </fieldset>
-
-      <section aria-labelledby="group-preview" className="mt-8">
-        <h2 id="group-preview" className="mb-3 text-lg font-bold">
-          Shared lectures preview
-        </h2>
-        <WeeklySchedule sessions={sessions} conflictIds={conflicts.ids} offDays={[...daysOff, 'Friday']} />
-      </section>
+      </div>
+      </div>
+      <div role="tabpanel" id="group-panel-preview" aria-labelledby="group-tab-preview" hidden={activeTab !== 'preview'} className="group-timetable-panel">
+        <WeeklySchedule compactEmptyDays sessions={sessions} conflictIds={conflicts.ids} offDays={[...daysOff, 'Friday']} />
+      </div>
 
       {!readOnly && (
-        <div className="sticky bottom-0 z-10 mt-8 border-t border-line bg-page">
+        <div className="group-save-bar">
           <div className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="min-w-0 flex-1 text-sm" aria-live="polite">
-              {saveError ? (
-                <p className="font-medium text-danger">{saveError.message}</p>
-              ) : issues.length > 0 ? (
-                <p className="text-danger">
-                  <span className="font-semibold">To fix: </span>
-                  {issues.slice(0, 2).join(' ')}
-                  {issues.length > 2 && ` And ${issues.length - 2} more.`}
-                </p>
-              ) : (
-                <p className="text-success">
-                  {sessions.length} lecture(s), days off {daysOff.length ? daysOff.join(', ') : 'none'} plus Friday. Ready to save.
-                </p>
-              )}
+              <GroupSaveFeedback issues={issues} error={saveError}>Ready to save · {sessions.length} {sessions.length === 1 ? 'lecture' : 'lectures'}, no clashes.</GroupSaveFeedback>
             </div>
             <button type="submit" className={buttonPrimary} disabled={saving || issues.length > 0}>
               {saving ? 'Saving…' : isEdit ? 'Save group' : 'Create group'}

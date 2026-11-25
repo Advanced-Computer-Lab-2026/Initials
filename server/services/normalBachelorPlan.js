@@ -20,7 +20,9 @@ function bachelorSemesterProblem(student) {
 }
 
 function offeringMatchesStudent(offering, student) {
-  const semester = normalBachelorPlan(student)?.curriculumSemester ?? student.currentSemester
+  const plan = normalBachelorPlan(student)
+  const semester = plan?.curriculumSemester ?? student.currentSemester
+  if (plan?.courseworkNow && offering.course?.recommendedSemester !== plan.courseworkSemester) return false
   return (offering.eligibleGroups || []).some(group => group.major === student.major && group.semester === semester)
 }
 

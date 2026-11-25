@@ -22,7 +22,7 @@ function outcomeTone(outcome) {
 
 export function AttemptTable({ attempts, showTerm = true, caption }) {
   return (
-    <DataTable>
+    <DataTable paginate={attempts.length > 5} defaultPageSize={5} pageSizes={[5, 10, 20]} noun="attempts">
       <caption>{caption}</caption>
       <thead><tr>
         <th scope="col">Course</th>

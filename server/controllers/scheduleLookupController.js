@@ -189,7 +189,7 @@ async function listSchedulableOfferings(req, res) {
       isPublished: true,
       eligibleGroups: { $elemMatch: { major, semester } },
     })
-      .populate("course", "courseCode name creditHours lectureHours tutorialHours labHours")
+      .populate("course", "courseCode name creditHours lectureHours tutorialHours labHours recommendedSemester")
       .populate("slots")
       .lean();
 
@@ -210,7 +210,7 @@ async function listSchedulableOfferings(req, res) {
     );
 
     const result = offerings
-      .filter((offering) => offering.course)
+      .filter((offering) => offering.course?.recommendedSemester === semester)
       .map((offering) => {
         const offeringSlots = slotsByOffering.get(String(offering._id)) || [];
 

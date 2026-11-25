@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { API_BASE_URL, authHeader } from '../../api/axios'
-import { Badge, ErrorNotice, Loading, Notice } from '../../components/ui'
-import DataTable from '../../components/DataTable'
+import { ErrorNotice, Loading } from '../../components/ui'
+import PaginatedList from '../../components/PaginatedList'
+import Icon from '../../components/Icon'
 import { creditLimitMessage, focusError, readableError } from './selectionFeedback'
+import './CourseSelection.css'
 
-export default function EligibleCourseList({ studentId, termId, onChanged, disabled = false }) {
+export default function EligibleCourseList({ studentId, termId, onChanged, disabled = false, requiredCourses, alternativeTerm, onChooseTerm }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -23,7 +25,7 @@ export default function EligibleCourseList({ studentId, termId, onChanged, disab
       try {
         const response = await fetch(`${API_BASE_URL}/advising-drafts/${studentId}/eligible-courses?termId=${encodeURIComponent(termId)}`, { headers: authHeader(), signal: controller.signal })
         const body = await response.json()
-        if (!response.ok) throw new Error(body.message || 'Could not load eligible courses.')
+        if (!response.ok) throw new Error(body.message || 'Could not load available courses.')
         if (!controller.signal.aborted) setData(body)
       } catch (err) { if (!controller.signal.aborted) setError(readableError(err)) }
     }
@@ -61,36 +63,59 @@ export default function EligibleCourseList({ studentId, termId, onChanged, disab
 
   const matches = course => `${course.code} ${course.name}`.toLowerCase().includes(search.trim().toLowerCase())
   const available = data?.courses.filter(course => !course.alreadySelected && matches(course)) || []
-  const selected = data?.selectedCourses.filter(matches) || []
+  const selected = data?.selectedCourses || []
   const eligibleIds = new Set((data?.courses || []).map(course => course.offeringId))
 
-  function table(courses, removing) {
-    return <DataTable flush>
-      <thead><tr><th scope="col">Course</th><th scope="col">Credit hours</th><th scope="col">Action</th></tr></thead>
-      <tbody>{courses.map(course => <tr key={course.offeringId}>
-        <td><strong>{course.code}</strong><span className="cell-sub">{course.name}</span>{removing && !eligibleIds.has(course.offeringId) && <span className="cell-sub">No longer eligible for addition. You can remove it from this draft.</span>}</td>
-        <td>{course.creditHours}</td>
-        <td><button type="button" className="btn btn-secondary btn-sm" disabled={disabled || !data.canEdit || Boolean(busy) || (removing ? !course.removable : data.missingMandatory > 0)} onClick={() => changeCourse(course, removing)} aria-label={`${removing ? 'Remove' : 'Add'} ${course.code}`}>
-          {busy === course.offeringId ? 'Saving...' : removing ? (course.removable ? 'Remove' : 'Needs review') : 'Add to draft'}
-        </button></td>
-      </tr>)}</tbody>
-    </DataTable>
+  function projectLimitReason(course) {
+    if (!data.hasBachelorProject) return ''
+    if (!data.extraHoursAllowed) return 'Extra hours are not allowed.'
+    if (!course.bachelorCategory) return 'Not permitted with the project.'
+    if (data.selectedAllCourses.length >= 4) return 'Project limit reached: 4 courses.'
+    const count = data.selectedAllCourses.filter(saved => saved.bachelorCategory === course.bachelorCategory).length
+    return count >= 2 ? `${course.bachelorCategory === 'core' ? 'Core' : 'Humanities'} limit reached: 2/2.` : ''
   }
 
-  return <section className="draft-section" aria-labelledby="eligible-courses-title">
-    <h3 id="eligible-courses-title">{data?.normalPlan?.courseworkNow ? 'Semester-10 coursework' : data?.studentType === 'Normal' ? 'Accompanying courses' : 'Other eligible courses'} {data && <Badge plain>{data.courses.length}</Badge>}</h3>
-    <p className="field-hint">{data ? `${data.term.season} ${data.term.academicYear}. ` : ''}{data?.normalPlan?.courseworkNow ? `Semester-10 coursework is taken in semester ${data.normalPlan.currentSemester}; the project semester is ${data.normalPlan.projectSemester}. Regular credit-hour limits apply.` : data?.studentType === 'Normal' ? 'Select or exchange the courses that accompany the bachelor project.' : 'Add courses after selecting the required courses above.'}</p>
-    {error && <div ref={errorRef} tabIndex={-1}><ErrorNotice error={error} onRetry={() => setReload(value => value + 1)} /></div>}
-    {message && <Notice tone="success">{message}</Notice>}
-    {!data && !error && <Loading label="Checking course eligibility..." />}
-    {data && <div className="stack">
-      {!data.canEdit && <p className="selection-help">{data.hasDraft ? 'Reopen this schedule before changing its courses.' : 'Create a draft above before adding courses.'}</p>}
-      {data.canEdit && data.missingMandatory > 0 && <p className="selection-help">Save all available required courses above to enable adding other courses.</p>}
-      {(data.courses.length > 0 || data.selectedCourses.length > 0) && <label className="field"><span className="field-label">Find a course</span><input type="search" placeholder="Course name or code" value={search} onChange={event => setSearch(event.target.value)} /></label>}
-      {selected.length > 0 && <><h4>Non-mandatory courses in this draft</h4>{table(selected, true)}</>}
-      <h4>Available to add</h4>
-      {available.length > 0 ? table(available, false) : <p className="field-hint">{search ? 'No courses match your search.' : 'No other eligible courses are available in this term.'}</p>}
-      {data.hasBachelorProject && <p className="field-hint">With the bachelor project: {data.selectedAllCourses.filter(course => course.bachelorCategory === 'core').length}/2 core courses and {data.selectedAllCourses.filter(course => course.bachelorCategory === 'humanities').length}/2 humanities, including required courses. Permitted humanities are German courses, Seminar, Introduction to Management and Project Management. All accompanying course hours follow the extra-hours approval and payment process.</p>}
-    </div>}
+  function courseList(courses, removing) {
+    const rows = courses.map(course => <div className="builder-course-row" role="listitem" key={course.offeringId}>
+        <div className="builder-course-info"><span className="builder-course-name">{course.name}</span><span className="builder-course-meta"><span>{course.code}</span><span>{course.creditHours} credit hours</span></span>{removing && !eligibleIds.has(course.offeringId) && <span className="cell-sub">No longer available for addition.</span>}{!removing && data.canEdit && projectLimitReason(course) && <span className="builder-course-limit">{projectLimitReason(course)}</span>}</div>
+        <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || !data.canEdit || Boolean(busy) || (removing ? !course.removable : data.missingMandatory > 0 || Boolean(projectLimitReason(course)))} onClick={() => changeCourse(course, removing)} aria-label={`${removing ? 'Remove' : 'Add'} ${course.code}`}>
+          {!removing && !busy && <Icon name="plus" />}{busy === course.offeringId ? 'Saving...' : removing ? (course.removable ? 'Remove' : 'Needs review') : 'Add'}
+        </button>
+      </div>)
+    return courses.length > 4
+      ? <PaginatedList noun="courses" defaultPageSize={4} showPageSize={false} className="builder-course-list" role="list">{rows}</PaginatedList>
+      : <div className="builder-course-list" role="list">{rows}</div>
+  }
+
+  const normal = data?.studentType === 'Normal'
+  return <section className="course-selection-layout" aria-label="Course selection">
+    <div className="course-selection-rail">
+      <header className="course-pane-heading"><div><Icon name="book" /><h3>{normal ? 'Courses in draft' : 'Course selection'}</h3></div>{data && <span>{data.selectedAllCourses.length} saved</span>}</header>
+      {requiredCourses}
+      <section className="selected-course-section" aria-label="Selected additional courses">
+        {!normal && <h4>{requiredCourses ? 'Additional courses' : 'Courses in draft'}</h4>}
+        {!data && !error && <Loading label="Loading selected courses..." />}
+        {data && (selected.length ? courseList(selected, true) : <p className="course-empty-state">No additional courses selected.</p>)}
+      </section>
+      {data?.hasBachelorProject && <section className="course-project-allowance" aria-label="Bachelor project course limits">
+        <div className="course-limit-heading"><h4>Project allowance</h4><details><summary>Course rules</summary><p>At most two core courses and two humanities, including required courses. Permitted humanities: German courses, Seminar, Introduction to Management and Project Management. All accompanying hours require extra-hours approval and payment.</p></details></div>
+        {['core', 'humanities'].map(category => {
+          const count = data.selectedAllCourses.filter(course => course.bachelorCategory === category).length
+          return <div className="course-limit-row" key={category}><span>{category === 'core' ? 'Core' : 'Humanities'}</span><span className="course-limit-track" aria-hidden="true"><span style={{ width: `${Math.min(2, Math.max(0, count)) * 50}%` }} /></span><span>{count} / 2{count >= 2 ? ' full' : ''}</span></div>
+        })}
+      </section>}
+    </div>
+    <section className={`course-catalogue${data && !available.length ? ' is-empty' : ''}`} aria-labelledby="eligible-courses-title">
+      <header className="course-pane-heading"><div><Icon name="plus" /><h3 id="eligible-courses-title">{data?.normalPlan?.courseworkNow ? 'Semester-10 courses' : 'Available courses'}</h3></div>{data && available.length > 0 && <span>{available.length} courses</span>}</header>
+      {error && <div ref={errorRef} tabIndex={-1}><ErrorNotice error={error} onRetry={() => setReload(value => value + 1)} /></div>}
+      {message && <div className="course-save-feedback" role="status"><Icon name="check" /><span>{message}</span></div>}
+      {!data && !error && <Loading label="Loading available courses..." />}
+      {data && <>
+        {!data.canEdit && <p className="course-availability-note"><Icon name="info" />{data.hasDraft ? 'Course changes are locked.' : 'No draft for this term.'}</p>}
+        {data.canEdit && data.missingMandatory > 0 && <p className="course-availability-note"><Icon name="info" />Save required courses to enable adding courses.</p>}
+        {(data.courses.length > 0 || search) && <label className="builder-course-search"><Icon name="search" /><span className="sr-only">Find an available course</span><input type="search" placeholder="Search by course name or code" value={search} onChange={event => setSearch(event.target.value)} /></label>}
+        {available.length ? courseList(available, false) : <div className="course-catalogue-empty" role="status"><Icon name={search ? 'search' : 'book'} /><p>{search ? 'No matching courses' : data.courses.length ? 'All available courses are selected' : 'No courses available for this term'}</p>{search && <span>Try another course name or code.</span>}{!search && data.courses.length === 0 && alternativeTerm && <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || Boolean(busy)} onClick={() => onChooseTerm(alternativeTerm._id)}>View Spring {alternativeTerm.academicYear}</button>}</div>}
+      </>}
+    </section>
   </section>
 }

@@ -43,7 +43,6 @@ export function navigationFor(user) {
       hint: 'Build the term’s schedule groups and place students in them.',
       items: [
         { name: 'Groups and tutorials', path: '/coordinator/groups', icon: 'grid', description: 'Build the standard schedule groups for each term.' },
-        { name: 'Assign students', path: '/coordinator/assign', icon: 'assign', description: 'Place normal students in a published tutorial.' },
         { name: 'Slot-change requests', path: '/coordinator/slot-change-requests', icon: 'swap', description: 'Search and compare advising-student slot-change requests.' },
       ],
     })
@@ -148,6 +147,36 @@ export function navigationFor(user) {
       })
     }
   }
+
+  // Keep the existing destinations and screens; only reorganize their navigation groups.
+  const pages = new Map(groups.flatMap(group => group.items).map(item => [item.path, item]))
+  function regroup(definitions) {
+    const next = definitions.map(([label, paths]) => ({ label, items: paths.map(path => pages.get(path)).filter(Boolean) }))
+    groups.splice(0, groups.length, ...next)
+  }
+
+  if (admin) regroup([
+    ['Academic setup', ['/admin/terms', '/admin/catalog', '/admin/offerings']],
+    ['People', ['/admin/users', '/admin/students']],
+    ['Records & payments', ['/admin/schedule-history', '/admin/extra-hours-financial-records']],
+  ])
+  if (user.role === 'coordinator') regroup([
+    ['Students & advising', ['/students', '/advisors', '/coordinator/graduation-plans']],
+    ['Scheduling & records', ['/coordinator/groups', '/pending-work', '/schedule-history', '/extra-hours-financial-records']],
+    ['Requests & approvals', ['/coordinator/slot-change-requests', '/coordinator/mandatory-removals', '/coordinator/extra-hours', '/coordinator/exit-exams']],
+  ])
+  if (user.role === 'ta' && user.inAdvisingSystem) regroup([
+    ['Students & teaching', ['/advisor/students', '/teaching', '/advisor/graduation-plans']],
+    ['Requests', ['/advisor/requests', '/advisor/extra-hours', '/advisor/slot-change-requests']],
+  ])
+  if (user.role === 'student') regroup(advising ? [
+    ['Classes & scheduling', ['/student/schedule', '/student/courses', '/scheduling-preferences', '/student/slot-change-requests']],
+    ['Studies & advising', ['/academic-records', '/graduation-plan', '/my-advisor']],
+    ['Extra hours & payments', ['/student/extra-hours', '/payments', '/wallet']],
+  ] : [
+    ['My classes', ['/student/schedule', '/student/courses']],
+    ['Tutorial swaps', ['/student/swap-groups', '/student/swap-request', '/student/swap-requests', '/student/my-swap-requests']],
+  ])
 
   return {
     home: { name: 'Home', path: admin ? '/admin' : '/dashboard', icon: 'home' },

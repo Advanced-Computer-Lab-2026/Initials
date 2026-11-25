@@ -15,18 +15,21 @@ import {
 } from '../components/ui'
 import { groupForTutorial, placementLabel } from '../utils/groups'
 import { daysOffFor, slotToSession } from '../utils/time'
+import Icon from '../../../components/Icon'
+import './AssignGroupPage.css'
 
-export default function AssignGroupPage() {
+export default function AssignGroupPage({ fixedStudent, onSaved }) {
   const { students } = useScheduleSession();
 
-  const [studentId, setStudentId] = useState('');
+  const [selectedStudentId, setStudentId] = useState('');
+  const studentId = fixedStudent?.id ?? selectedStudentId;
   const [templateId, setTemplateId] = useState('');
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState(null);
   const [saveError, setSaveError] = useState(null);
 
   const normalStudents = students.filter((student) => student.studentType === 'Normal');
-  const chosenStudent = normalStudents.find((item) => item.id === studentId) ?? null;
+  const chosenStudent = fixedStudent ?? normalStudents.find((item) => item.id === studentId) ?? null;
 
   const currentTerm = useApiQuery(studentId ? `/schedule-lookups/students/${studentId}/current-term` : null);
   const termReady = Boolean(studentId) && !currentTerm.loading && !currentTerm.error;
@@ -84,6 +87,7 @@ export default function AssignGroupPage() {
             } credit hours registered.`,
       );
       currentTerm.reload();
+      onSaved?.();
     } catch (requestError) {
       setSaveError(requestError);
     } finally {
@@ -97,14 +101,15 @@ export default function AssignGroupPage() {
 
   return (
     <>
-      <PageHeader
+      {!fixedStudent && <PageHeader
         title="Assign students"
         description="Choose a student and tutorial, then review their schedule."
-      />
+      />}
 
-      <div className={chosen ? 'grid gap-4 lg:grid-cols-[21rem_minmax(0,1fr)]' : 'max-w-2xl'}>
-        <div className="space-y-5 self-start rounded-lg border border-line bg-surface p-4">
-          <Field label="Student" htmlFor="assign-student">
+      <div className="tutorial-assignment">
+        <div className="assignment-choices">
+          <header className="assignment-heading"><Icon name="assign" /><div><h2>Choose a tutorial</h2><p>Published schedules for this student</p></div></header>
+          {!fixedStudent && <Field label="Student" htmlFor="assign-student">
             <select id="assign-student" className={inputClass} value={studentId} onChange={chooseStudent}>
               <option value="">Choose a student</option>
               {normalStudents.map((item) => (
@@ -114,10 +119,10 @@ export default function AssignGroupPage() {
                 </option>
               ))}
             </select>
-          </Field>
+          </Field>}
 
           {student && (
-            <dl className="grid grid-cols-2 gap-y-1 text-sm">
+            <dl className="assignment-summary">
               <dt className="text-muted">Major</dt>
               <dd className="font-medium">{student.major}</dd>
               <dt className="text-muted">Semester</dt>
@@ -129,7 +134,7 @@ export default function AssignGroupPage() {
               <dt className="text-muted">Term</dt>
               <dd className="font-medium">{currentTerm.loading ? 'Loading…' : term ? term.name : 'None yet'}</dd>
               <dt className="text-muted">Currently in</dt>
-              <dd className="font-medium">{student.currentGroup ? placementLabel(student.currentGroup) : 'Nothing yet'}</dd>
+                <dd className="font-medium">{student.currentGroup ? placementLabel(student.currentGroup) : 'Not assigned'}</dd>
             </dl>
           )}
 
@@ -157,21 +162,16 @@ export default function AssignGroupPage() {
               ) : (
                 <div className="space-y-4">
                   {groupsWithTutorials.map((group) => (
-                    <div key={group.id}>
-                      <p className="mb-1.5 text-xs font-semibold text-muted">
-                        Group {group.groupNumber}, days off{' '}
-                        {group.daysOff.filter((day) => day !== 'Friday').join(', ') || 'none'}
-                      </p>
-                      <div className="flex flex-wrap gap-2">
+                    <div key={group.id} className="assignment-group">
+                      <header><strong>Group {group.groupNumber}</strong><span>Days off: {[...group.daysOff.filter(day => day !== 'Friday'), 'Friday'].join(', ')}</span></header>
+                      <div className="assignment-tutorial-options">
                         {group.published.map((tutorial) => {
                           const active = templateId === tutorial.id;
                           const current = student.currentGroup === tutorial.studyGroup;
                           return (
                             <label
                               key={tutorial.id}
-                              className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm ${
-                                active ? 'border-brand bg-brand-soft' : 'border-line hover:border-brand'
-                              }`}
+                              className={`assignment-tutorial${active ? ' is-selected' : ''}${current ? ' is-current' : ''}`}
                             >
                               <input
                                 type="radio"
@@ -184,8 +184,8 @@ export default function AssignGroupPage() {
                                   setSaveError(null);
                                 }}
                               />
-                              <span className="font-semibold">T{tutorial.studyGroup}</span>
-                              {current && <span className="text-xs text-muted">current</span>}
+                              <span className="font-semibold">Tutorial {tutorial.studyGroup}</span>
+                              {current ? <span className="assignment-current-label">Current</span> : active ? <Icon name="check" /> : null}
                             </label>
                           );
                         })}
@@ -223,22 +223,22 @@ export default function AssignGroupPage() {
           </button>}
         </div>
 
-        {chosen && <section aria-labelledby="assign-preview-heading" className="min-w-0">
-          <h2 id="assign-preview-heading" className="mb-3 text-lg font-bold">
+        <section aria-labelledby="assign-preview-heading" className="assignment-preview">
+          <header className="assignment-heading"><Icon name="calendar" /><div><h2 id="assign-preview-heading">
             {chosen ? `${placementLabel(chosen.studyGroup)}: schedule` : 'Schedule preview'}
-          </h2>
+          </h2><p>{chosen ? 'Review the sessions before confirming assignment' : 'Choose a tutorial to see its weekly timetable'}</p></div></header>
 
-          {previewQuery.loading && !previewQuery.data ? (
+          {!chosen ? <div className="assignment-preview-empty"><Icon name="calendar" /><strong>No tutorial selected</strong><span>Select a published tutorial to preview its courses and times.</span><div className="assignment-session-key"><span>Lectures</span><span>Tutorials</span><span>Labs</span></div></div> : previewQuery.loading && !previewQuery.data ? (
             <LoadingBlock label="Loading preview" />
           ) : previewQuery.error ? (
             <ErrorNotice error={previewQuery.error} onRetry={previewQuery.reload} />
           ) : (
             <div className="space-y-3">
               <DaysOffSummary daysOff={daysOffFor(previewSessions)} />
-              <WeeklySchedule sessions={previewSessions} />
+              <WeeklySchedule compactEmptyDays sessions={previewSessions} />
             </div>
           )}
-        </section>}
+        </section>
       </div>
     </>
   );

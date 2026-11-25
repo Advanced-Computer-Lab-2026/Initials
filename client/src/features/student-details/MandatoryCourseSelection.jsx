@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { API_BASE_URL, authHeader } from '../../api/axios'
 import { Badge, ErrorNotice, Loading, Notice } from '../../components/ui'
 import { creditLimitMessage, focusError, readableError } from './selectionFeedback'
 import './BachelorProjectCard.css'
 
-export default function MandatoryCourseSelection({ studentId, termId, onSaved, onSelectionChange, disabled = false }) {
+export default function MandatoryCourseSelection({ studentId, termId, onSaved, onSelectionChange, disabled = false, readOnly = false }) {
   const [data, setData] = useState(null)
   const [selectedIds, setSelectedIds] = useState([])
   const [error, setError] = useState('')
@@ -12,6 +12,7 @@ export default function MandatoryCourseSelection({ studentId, termId, onSaved, o
   const [saving, setSaving] = useState(false)
   const [reload, setReload] = useState(0)
   const errorRef = useRef(null)
+  const formId = useId()
   function reportError(message) { setError(message); focusError(errorRef) }
   useEffect(() => {
     const controller = new AbortController()
@@ -65,11 +66,11 @@ export default function MandatoryCourseSelection({ studentId, termId, onSaved, o
   const deferredCandidates = (data?.candidates || []).filter(course => course.unavailableReason && !selectedIds.includes(String(course.offeringId)))
 
   return <section className="draft-section" aria-labelledby="mandatory-selection-title">
-    <h3 id="mandatory-selection-title">Required courses for this term</h3><p className="field-hint">Select eligible failed or unattended courses first. Courses waiting for prerequisites or another offering stay under Later courses.</p>
+    <div className="builder-required-heading"><h3 id="mandatory-selection-title">Required courses</h3>{data && !readOnly && <button form={formId} className="btn btn-secondary btn-sm" disabled={disabled || saving || data.schedule?.status !== 'Draft'} type="submit">{saving ? 'Saving...' : 'Save selection'}</button>}</div>
     <div className="stack">
       {error && <div ref={errorRef} tabIndex={-1}><ErrorNotice error={error} onRetry={() => setReload(value => value + 1)} /></div>}
       {message && <Notice tone="success">{message}</Notice>}
-      {data && <form className="stack" onSubmit={save}>
+      {data && <form id={formId} className="stack builder-required-form" onSubmit={save}>
         <div aria-live="polite">
           {creditIssue ? <p className="selection-error" role="alert">{creditIssue}</p> : remaining !== null && remaining <= 0 && <p className="selection-help">The standard allowance is full. Additional courses require extra-hours approval.</p>}
         </div>
@@ -87,7 +88,6 @@ export default function MandatoryCourseSelection({ studentId, termId, onSaved, o
           <Badge plain>{course.removalApproved ? 'Optional — removal approved' : course.unavailableReason ? 'Unavailable this term' : 'Required'}</Badge>
         </label>)}
         {deferredCandidates.length > 0 && <details className="workflow-deferred"><summary>Later courses ({deferredCandidates.length})</summary><ul>{deferredCandidates.map(course => <li key={course.id}><strong>{course.code}</strong> — {course.unavailableReason}</li>)}</ul></details>}
-        <button className="btn btn-primary" disabled={disabled || saving || data.schedule?.status !== 'Draft'} type="submit">{saving ? 'Saving...' : 'Save mandatory courses'}</button>
         {data.schedule?.status !== 'Draft' && <p className="field-hint">Create or reopen a draft before selecting mandatory courses.</p>}
       </form>}
     </div>

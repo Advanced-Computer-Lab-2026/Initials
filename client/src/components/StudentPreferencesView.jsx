@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getStudentPreferences } from '../api/preferences'
-import { Badge, EmptyState, ErrorNotice, Loading, Notice } from './ui'
+import { EmptyState, ErrorNotice, Loading } from './ui'
+import './StudentPreferencesView.css'
 
 const PRIORITY_LABELS = {
   preferredDays: 'Preferred days',
@@ -44,7 +45,7 @@ export default function StudentPreferencesView({ studentId, compact = false }) {
 
   const { preferences } = result
   if (!preferences) {
-    if (compact) return <p className="field-hint">No preferences submitted. You can still create a draft.</p>
+    if (compact) return <p className="field-hint">No preferences submitted.</p>
     return <EmptyState title="No preferences submitted">You can create and edit this student's draft without preferences.</EmptyState>
   }
 
@@ -54,49 +55,22 @@ export default function StudentPreferencesView({ studentId, compact = false }) {
   if (compact) {
     const filled = order.filter(key => valuesFor(key, preferences).length > 0)
     return <div className="compact-preferences">
-      <p className="field-hint">{preferences.updatedAt ? `Updated ${dateFormat.format(new Date(preferences.updatedAt))}` : 'Update time unavailable'}{savedOrder.length > 0 ? ' - ranked by the student' : ''}</p>
-      <dl>{filled.map(key => <div key={key}><dt>{savedOrder.includes(key) ? `${savedOrder.indexOf(key) + 1}. ` : ''}{PRIORITY_LABELS[key]}</dt><dd>{valuesFor(key, preferences).join(', ')}</dd></div>)}</dl>
-      {!filled.length && <p className="field-hint">No specific scheduling requests.</p>}
-      {preferences.note && <p className="preference-note"><strong>Student note:</strong> {preferences.note}</p>}
+      <dl>{filled.map(key => <div key={key}><dt>{savedOrder.includes(key) && <span className="preference-priority" aria-label={`Priority ${savedOrder.indexOf(key) + 1}`}>{savedOrder.indexOf(key) + 1}</span>}{PRIORITY_LABELS[key]}</dt><dd><ul className="preference-values">{valuesFor(key, preferences).map((value, index) => <li key={index}>{value}</li>)}</ul></dd></div>)}</dl>
+      {!filled.length && !preferences.note && <p className="field-hint">No specific scheduling requests.</p>}
+      {preferences.note && <p className="preference-note"><span>Student note</span>{preferences.note}</p>}
+      {preferences.updatedAt && <p className="preference-updated">Updated {dateFormat.format(new Date(preferences.updatedAt))}</p>}
     </div>
   }
 
-  return (
-    <div className="stack">
-      <Notice>These are requests, not rules. Meet them where you can while following the academic and scheduling rules.</Notice>
-
-      <section className="panel">
-        <div className="panel-header">
-          <div>
-            <h3>Submitted preferences</h3>
-            <p>{preferences.updatedAt ? `Last updated ${dateFormat.format(new Date(preferences.updatedAt))}` : 'Update time not recorded'}{savedOrder.length > 0 ? '. Listed in the student’s order of priority.' : '. The student did not rank them.'}</p>
-          </div>
-        </div>
-        <div className="panel-body">
-          <dl className="detail-grid">
-            {order.map((key, index) => {
-              const values = valuesFor(key, preferences)
-              return (
-                <div key={key}>
-                  <dt>{savedOrder.length > 0 && `${index + 1}. `}{PRIORITY_LABELS[key]}</dt>
-                  <dd>
-                    {values.length === 0 ? <span className="muted">None</span> : (
-                      <ul className="tag-list" style={{ marginTop: 6 }}>{values.map((value, i) => <li key={i}><Badge plain>{value}</Badge></li>)}</ul>
-                    )}
-                  </dd>
-                </div>
-              )
-            })}
-          </dl>
-        </div>
-      </section>
-
-      <section className="panel">
-        <div className="panel-header"><h3>Note from the student</h3></div>
-        <div className="panel-body">
-          {preferences.note ? <p style={{ margin: 0, whiteSpace: 'pre-wrap', maxWidth: '70ch' }}>{preferences.note}</p> : <p className="muted" style={{ margin: 0 }}>No note.</p>}
-        </div>
-      </section>
-    </div>
-  )
+  return <section className="panel preferences-sheet" aria-label="Submitted scheduling preferences">
+    <header className="preferences-toolbar"><div><h3>Submitted preferences</h3><p>{savedOrder.length ? "In the student's order of priority" : 'No priority order submitted'}</p></div>
+      {preferences.updatedAt && <time dateTime={preferences.updatedAt}>Updated {dateFormat.format(new Date(preferences.updatedAt))}</time>}
+    </header>
+    <dl className="preferences-grid">{order.map(key => <div key={key}>
+      <dt>{savedOrder.includes(key) && <span className="preference-priority" aria-label={`Priority ${savedOrder.indexOf(key) + 1}`}>{savedOrder.indexOf(key) + 1}</span>}{PRIORITY_LABELS[key]}</dt>
+      <dd>{valuesFor(key, preferences).length ? <ul className="preference-values">{valuesFor(key, preferences).map((value, index) => <li key={index}>{value}</li>)}</ul> : <span className="muted">Not specified</span>}</dd>
+    </div>)}</dl>
+    <div className="preferences-note"><span>Student note</span><p>{preferences.note || 'No note submitted.'}</p></div>
+    <footer className="preferences-footnote">Preferences are optional. Academic rules and required courses take priority.</footer>
+  </section>
 }

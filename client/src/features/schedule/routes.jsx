@@ -9,7 +9,6 @@ import MySwapRequestsPage from './pages/MySwapRequestsPage'
 import GroupsPage from './pages/GroupsPage'
 import LectureGroupEditorPage from './pages/LectureGroupEditorPage'
 import TutorialEditorPage from './pages/TutorialEditorPage'
-import AssignGroupPage from './pages/AssignGroupPage'
 import SlotChangeRequests from '../../pages/SlotChangeRequests'
 import { useAuth } from '../../context/AuthContext'
 
@@ -51,6 +50,6 @@ export const coordinatorScheduleRoutes = (
     <Route path="/coordinator/groups/:groupId/tutorials/new" element={<TutorialEditorPage />} />
     <Route path="/coordinator/tutorials/:templateId/edit" element={<TutorialEditorPage />} />
     <Route path="/coordinator/templates" element={<Navigate to="/coordinator/groups" replace />} />
-    <Route path="/coordinator/assign" element={<AssignGroupPage />} />
+    <Route path="/coordinator/assign" element={<Navigate to="/students" replace />} />
   </Route>
 );

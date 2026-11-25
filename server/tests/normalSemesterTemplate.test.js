@@ -16,7 +16,7 @@ test('Deferring the project assigns semester-10 coursework to semester 8 without
     _id: id(10 + index), type: 'lecture', assignedCount: 0,
     courseOffering: {
       _id: id(20 + index), term, isPublished: true, eligibleGroups: [{ major: 'CS', semester: 10 }],
-      course: { _id: id(30 + index), courseCode: `C${index}`, creditHours: 4, prerequisites: [id(9)] },
+      course: { _id: id(30 + index), courseCode: `C${index}`, creditHours: 4, recommendedSemester: 10, prerequisites: [id(9)] },
     },
   }))
   let completed = [{ course: id(9) }]
@@ -58,6 +58,12 @@ test('Deferring the project assigns semester-10 coursework to semester 8 without
     assert.equal(saved.status, 'Processed')
     assert.equal(student.currentSemester, 8)
     assert.ok(slots.every(slot => slot.assignedCount === 1))
+    for (const semester of [7, 9]) {
+      slots[0].courseOffering.course.recommendedSemester = semester
+      assert.equal((await request()).code, 409)
+      assert.ok(slots.every(slot => slot.assignedCount === 1))
+    }
+    slots[0].courseOffering.course.recommendedSemester = 10
     completed = []
     assert.equal((await request()).code, 409)
     assert.ok(slots.every(slot => slot.assignedCount === 1))

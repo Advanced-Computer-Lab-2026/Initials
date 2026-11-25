@@ -116,7 +116,7 @@ function SessionBlock({ session, style, conflict, onClick }) {
   );
 }
 
-export function WeeklyGrid({ sessions, conflictIds, onSessionClick, offDays }) {
+export function WeeklyGrid({ sessions, conflictIds, onSessionClick, offDays, compactEmptyDays = false }) {
   const days = visibleDays(sessions);
   const { start, end } = computeRange(sessions);
   const span = end - start;
@@ -146,7 +146,7 @@ export function WeeklyGrid({ sessions, conflictIds, onSessionClick, offDays }) {
           const daySessions = sessions.filter((session) => session.day === day);
           const isOff = offDays ? offDays.includes(day) : daySessions.length === 0;
           const { lanes, count } = assignLanes(daySessions);
-          const height = count * LANE_HEIGHT + 8;
+          const height = compactEmptyDays && daySessions.length === 0 ? 48 : count * LANE_HEIGHT + 8;
 
           return (
             <div key={day} data-day-row className="grid grid-cols-[7.5rem_1fr] border-b border-line last:border-b-0">
@@ -241,12 +241,12 @@ export function ScheduleAgenda({ sessions, conflictIds, offDays }) {
   );
 }
 
-export default function WeeklySchedule({ sessions, conflictIds, onSessionClick, offDays, showLegend = true }) {
+export default function WeeklySchedule({ sessions, conflictIds, onSessionClick, offDays, showLegend = true, compactEmptyDays = false }) {
   return (
     <div className="space-y-3">
       {showLegend && <ScheduleLegend />}
       <div className="hidden md:block print:block">
-        <WeeklyGrid sessions={sessions} conflictIds={conflictIds} onSessionClick={onSessionClick} offDays={offDays} />
+        <WeeklyGrid sessions={sessions} conflictIds={conflictIds} onSessionClick={onSessionClick} offDays={offDays} compactEmptyDays={compactEmptyDays} />
       </div>
       <div className="md:hidden print:hidden">
         <ScheduleAgenda sessions={sessions} conflictIds={conflictIds} offDays={offDays} />

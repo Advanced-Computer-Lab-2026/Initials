@@ -2,6 +2,8 @@
 @import "./styles/theme.css";
 @import "./styles/app.css" layer(components);
 @import "./styles/shell.css" layer(components);
+@import "./styles/Dropdowns.css";
+@import "./styles/Oversight.css";
 @theme inline {
   --color-page: var(--bg-page);
   --color-surface: var(--bg-surface);

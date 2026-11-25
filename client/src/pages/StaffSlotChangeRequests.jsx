@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   getStaffSlotChangeFilterOptions,
   getStaffSlotChangeRequest,
@@ -7,6 +7,9 @@ import {
 import { Badge, EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../components/ui'
 import DataTable from '../components/DataTable'
 import FilterBar from '../components/FilterBar'
+import PaginatedList from '../components/PaginatedList'
+import Icon from '../components/Icon'
+import './StaffSlotChangeRequests.css'
 
 const EMPTY_OPTIONS = { statuses: [], advisors: [], courses: [] }
 const EMPTY_FILTERS = { status: '', advisorId: '', courseId: '', submittedFrom: '', submittedTo: '' }
@@ -20,7 +23,7 @@ function formatDate(value) {
 
 function formatSlot(slot) {
   if (!slot) return 'Slot details unavailable'
-  return `${slot.type} ${slot.groupNumber} - ${slot.day}, ${slot.startTime}-${slot.endTime}${slot.room ? ` - ${slot.room}` : ''}`
+  return `${slot.day}, ${slot.startTime}–${slot.endTime} · Group ${slot.groupNumber}${slot.room ? ` · Room ${slot.room}` : ''}`
 }
 
 function statusTone(status) {
@@ -60,13 +63,12 @@ function RequestDetails({ requestId, onClose }) {
   const course = request?.course
 
   return (
-    <section className="panel mt-6" aria-labelledby="request-detail-heading">
+    <section className="panel slot-request-details" aria-labelledby="request-detail-heading">
       <div className="panel-header">
         <div>
-          <h2 id="request-detail-heading">Request details</h2>
+          <h2 id="request-detail-heading">Session-change request</h2>
           {course && <p>{course.courseCode} - {course.name}</p>}
         </div>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Close</button>
       </div>
 
       <div className="panel-body">
@@ -82,27 +84,27 @@ function RequestDetails({ requestId, onClose }) {
                 <Badge tone={statusTone(request.status)}>{request.status}</Badge>
               </div>
 
-              <dl className="detail-grid">
+              <section className="request-summary-section"><h3>Request information</h3><dl className="detail-grid">
                 <div><dt>Advisor</dt><dd>{request.student?.advisor?.fullName || 'Not assigned'}{request.student?.advisor?.email && <small>{request.student.advisor.email}</small>}</dd></div>
                 <div><dt>Term</dt><dd>{[request.term?.season, request.term?.academicYear].filter(Boolean).join(' ') || 'Term unavailable'}</dd></div>
-                <div><dt>Component</dt><dd>{request.componentType}</dd></div>
+                <div><dt>Session type</dt><dd className="capitalize">{request.componentType}</dd></div>
                 <div><dt>Submitted</dt><dd>{formatDate(request.submittedAt)}</dd></div>
-                <div><dt>Current slot</dt><dd>{formatSlot(request.currentSlot)}</dd></div>
+                <div className="request-current-session"><dt>Assigned session</dt><dd>{formatSlot(request.currentSlot)}</dd></div>
                 {request.preferenceNote && <div><dt>Student preference</dt><dd>{request.preferenceNote}</dd></div>}
                 {request.responseNote && <div><dt>Staff response</dt><dd>{request.responseNote}</dd></div>}
-              </dl>
+              </dl></section>
 
               <div>
-                <h3 className="mb-3 text-base font-semibold">Available slot comparison</h3>
+                <h3 className="mb-3 text-base font-semibold">Alternative sessions</h3>
                 {!comparison?.scheduleAvailable && (
                   <div className="mb-3"><Notice title="Timetable comparison unavailable">The student's saved schedule could not be loaded, so clashes cannot be confirmed.</Notice></div>
                 )}
                 {!comparison?.alternatives?.length ? (
                   <EmptyState title="No alternative slots found">There are no other slots of this component in the course offering.</EmptyState>
                 ) : (
-                  <DataTable>
+                  <DataTable paginate defaultPageSize={5} pageSizes={[5, 10, 20]} noun="sessions">
                     <thead>
-                      <tr><th scope="col">Alternative slot</th><th scope="col">Remaining seats</th><th scope="col">Timetable clashes</th><th scope="col">Availability</th></tr>
+                      <tr><th scope="col">Session</th><th scope="col">Seats left</th><th scope="col">Schedule conflicts</th><th scope="col">Availability</th></tr>
                     </thead>
                     <tbody>
                       {comparison.alternatives.map((alternative) => (
@@ -112,7 +114,7 @@ function RequestDetails({ requestId, onClose }) {
                           <td>
                             {alternative.conflicts.length
                               ? <ul className="m-0 list-disc pl-5">{alternative.conflicts.map((conflict, index) => <li key={`${conflict.courseCode}-${index}`}>{conflictLabel(conflict)}</li>)}</ul>
-                              : comparison.scheduleAvailable ? 'None' : 'Unknown'}
+                              : comparison.scheduleAvailable ? 'No conflicts' : 'Not checked'}
                           </td>
                           <td>
                             <Badge tone={alternative.isAvailable ? 'success' : alternative.hasTimetableClash ? 'warning' : 'danger'}>
@@ -197,6 +199,10 @@ export default function StaffSlotChangeRequests() {
 
   return (
     <div className="page">
+      {selectedId ? <>
+        <button type="button" className="back-link" onClick={() => setSelectedId('')}><Icon name="arrow-left" />Back to slot-change requests</button>
+        <RequestDetails key={selectedId} requestId={selectedId} onClose={() => setSelectedId('')} />
+      </> : <>
       <PageHeader title="Slot-change requests" description="Select a request to compare available slots." />
 
       {optionsError && <div className="mb-4"><ErrorNotice error={optionsError} title="Filters could not be loaded" onRetry={() => { setOptionsError(null); setOptionsReload((value) => value + 1) }} /></div>}
@@ -218,38 +224,26 @@ export default function StaffSlotChangeRequests() {
             {filtered ? 'Try changing the search or clearing a filter.' : 'Requests from your advising students will appear here.'}
           </EmptyState>
         ) : (
-          <DataTable>
-            <thead><tr><th scope="col">Student</th><th scope="col">Course and component</th><th scope="col">Current slot</th><th scope="col">Advisor</th><th scope="col">Status</th><th scope="col">Submitted</th></tr></thead>
-            <tbody>
+          <PaginatedList defaultPageSize={5} showPageSize={false} className="slot-request-list" noun="requests">
               {requests.map((request) => (
-                <tr
+                <button type="button"
                   key={request.id}
-                  className={`is-clickable${selectedId === request.id ? ' is-selected' : ''}`}
-                  tabIndex={0}
-                  aria-expanded={selectedId === request.id}
+                  className="slot-request-list-item"
                   aria-label={`Open request for ${request.student?.fullName || 'student'}`}
-                  onClick={() => setSelectedId((current) => current === request.id ? '' : request.id)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault()
-                      setSelectedId((current) => current === request.id ? '' : request.id)
-                    }
-                  }}
+                  onClick={() => { setSelectedId(request.id); window.scrollTo({ top: 0, behavior: 'instant' }) }}
                 >
-                  <td><span className="cell-title">{request.student?.fullName || 'Student'}</span><span className="cell-sub">{request.student?.studentId} - {request.student?.email}</span></td>
-                  <td><span className="cell-title">{request.course?.courseCode || 'Course unavailable'}</span><span className="cell-sub">{request.componentType}</span></td>
-                  <td>{formatSlot(request.currentSlot)}</td>
-                  <td>{request.student?.advisor?.fullName || 'Not assigned'}</td>
-                  <td><Badge tone={statusTone(request.status)}>{request.status}</Badge></td>
-                  <td className="nowrap">{formatDate(request.submittedAt)}</td>
-                </tr>
+                  <span className="slot-request-person"><strong>{request.student?.fullName || 'Student'}</strong><span>{request.student?.email}</span></span>
+                  <span className="slot-request-field"><small>Student ID</small><strong>{request.student?.studentId}</strong></span>
+                  <span className="slot-request-field"><small>Course</small><strong>{request.course?.courseCode || 'Course unavailable'}</strong><span>{request.componentType}</span></span>
+                  <span className="slot-request-status"><Badge tone={statusTone(request.status)}>{request.status}</Badge><Icon name="chevron-right" /></span>
+                  <span className="slot-request-meta"><span><small>Current slot</small>{formatSlot(request.currentSlot)}</span><span><small>Advisor</small>{request.student?.advisor?.fullName || 'Not assigned'}</span><span><small>Submitted</small>{formatDate(request.submittedAt)}</span></span>
+                </button>
               ))}
-            </tbody>
-          </DataTable>
+          </PaginatedList>
         )}
 
       {!loading && !error && <p className="count-note" role="status">{total} {total === 1 ? 'request' : 'requests'}</p>}
-      {selectedId && <RequestDetails requestId={selectedId} onClose={() => setSelectedId('')} />}
+      </>}
     </div>
   )
 }

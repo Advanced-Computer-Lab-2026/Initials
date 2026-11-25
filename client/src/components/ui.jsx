@@ -2,10 +2,10 @@ import { Link } from 'react-router-dom'
 import Icon from './Icon'
 
 
-export function PageHeader({ title, description, actions, backTo, backLabel }) {
+export function PageHeader({ title, description, actions, backTo, backLabel, backState }) {
   return (
     <>
-      {backTo && <Link to={backTo} className="back-link print:hidden"><Icon name="arrow-left" />{backLabel}</Link>}
+      {backTo && <Link to={backTo} state={backState} className="back-link print:hidden"><Icon name="arrow-left" />{backLabel}</Link>}
       <header className="page-header">
         <div>
           <h1>{title}</h1>

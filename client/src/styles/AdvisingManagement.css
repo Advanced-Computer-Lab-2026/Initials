@@ -1,0 +1,33 @@
+.advisor-management .advisor-search { margin-bottom: 14px; }
+.advisor-directory { display: grid; gap: 10px; margin-bottom: 18px; }
+.advisor-directory-row { display: flex; align-items: center; gap: 14px; padding: 12px 16px; text-align: left; width: 100%; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 10px; color: var(--text); font: inherit; cursor: pointer; }
+.advisor-directory-row:hover, .advisor-directory-row.is-selected { border-color: var(--accent); background: var(--accent-soft); }
+.advisor-avatar { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--tutorial-soft); color: var(--tutorial); }
+.advisor-directory-row svg { width: 18px; height: 18px; flex-shrink: 0; }
+.advisor-directory-row strong { font-size: .95rem; font-weight: 600; }
+.advisor-directory-row small { display: block; margin-top: 2px; color: var(--text-muted); font-size: .8rem; overflow-wrap: anywhere; }
+.advisor-active { margin-left: auto; padding: 4px 9px; background: var(--success-soft); color: var(--success); border-radius: 16px; font-size: .75rem; white-space: nowrap; }
+.advisor-management .advisor-tasks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; margin-top: 20px; }
+.advisor-management .advisor-tasks > .notice { grid-column: 1 / -1; }
+.advisor-management .panel-header { padding: 12px 16px; background: var(--accent-soft); border-radius: 10px 10px 0 0; }
+.advisor-management .panel:nth-of-type(2) .panel-header { background: var(--tutorial-soft); }
+.advisor-management .panel-header h2, .graduation-plan-detail .panel-header h2 { font-size: .95rem; font-weight: 600; }
+.advisor-management .panel-header p { font-size: .78rem; margin-top: 4px; color: var(--text-muted); }
+.advisor-management .panel-body, .graduation-plan-detail .panel-body { padding: 14px 16px; }
+.advisor-management .form-actions { gap: 8px; margin-top: 12px; padding-top: 12px; flex-wrap: wrap; }
+.advisor-management .form-actions .btn { font-size: .8rem; padding: 8px 11px; }
+.graduation-management .record-list { border: 0; background: transparent; box-shadow: none; }
+.graduation-management .record-list tbody { gap: 10px; }
+.graduation-management .record-list tbody tr { grid-template-columns: minmax(180px, 1.3fr) minmax(180px, 1fr) 70px auto; padding: 12px 18px; gap: 10px 20px; border: 1px solid var(--border-subtle); border-radius: 10px; }
+.graduation-management .record-list tbody tr:hover { border-color: var(--accent); background: var(--accent-soft); }
+.graduation-management .record-list td::before { margin-bottom: 3px; font-size: .73rem; }
+.graduation-management .record-list td { font-size: .85rem; }
+.graduation-management .record-list td:nth-child(5) { grid-column: 1 / 2; border-top: 1px solid var(--border-subtle); padding-top: 8px; }
+.graduation-management .record-list .cell-title { font-size: .95rem; }
+.graduation-management .record-list .cell-sub { font-size: .78rem; }
+.graduation-plan-detail .panel-header { background: var(--accent-soft); padding: 12px 16px; }
+.graduation-plan-detail .stack { gap: 14px; }
+@media (max-width: 950px) { .advisor-management .advisor-tasks { grid-template-columns: minmax(0, 1fr); } .graduation-management .record-list tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .advisor-directory-row { flex-wrap: wrap; gap: 8px 12px; } .advisor-active { margin-left: 50px; } .graduation-management .record-list tbody tr { grid-template-columns: minmax(0, 1fr); } }
+.graduation-management .record-list td:nth-child(6) { grid-column: 2 / -1; padding-top: 8px; border-top: 1px solid var(--border-subtle); }
+@media (max-width: 600px) { .graduation-management .record-list td:nth-child(5), .graduation-management .record-list td:nth-child(6) { grid-column: 1 / -1; } }

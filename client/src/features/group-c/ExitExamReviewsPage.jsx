@@ -77,7 +77,7 @@ export default function ExitExamReviewsPage() {
         : !requests ? <Loading label="Loading requests…" />
         : requests.length === 0 ? <EmptyState title={status === 'Pending' ? 'Nothing waiting for review' : 'No requests'} />
         : (
-          <DataTable>
+          <DataTable layout="list">
             <thead><tr><th scope="col">Student</th><th scope="col">Course</th><th scope="col">Reason</th><th scope="col">Advisor</th><th scope="col">Sent</th><th scope="col">Decision</th></tr></thead>
             <tbody>{requests.map((request) => <ReviewRow key={request._id} request={request} onReviewed={() => setReload((value) => value + 1)} />)}</tbody>
           </DataTable>

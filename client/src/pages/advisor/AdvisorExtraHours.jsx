@@ -1,3 +1,5 @@
+import DataTable from '../../components/DataTable'
+import Pagination from '../../components/Pagination'
 import { useCallback, useEffect, useState } from 'react'
 import api from '../../api/axios'
 import { useAuth } from '../../context/AuthContext'
@@ -6,15 +8,15 @@ import NewRequestForm from '../../components/extraHours/NewRequestForm'
 import { DecisionBadge, SettlementBadge, StateMessage } from '../../components/extraHours/ExtraHoursUi'
 import { apiErrorMessage, formatDate, formatEGP } from '../../components/extraHours/extraHoursFormat'
 
-const PAGE_SIZE = 20
 
 export default function AdvisorExtraHours() {
   const { user } = useAuth()
   const isAdvisor = user?.role === 'ta' && user?.inAdvisingSystem === true
   const [page, setPage] = useState(1)
   const [reloadKey, setReloadKey] = useState(0)
+  const [pageSize, setPageSize] = useState(10)
   const [result, setResult] = useState(null)
-  const requestKey = `${page}#${reloadKey}`
+  const requestKey = `${page}#${pageSize}#${reloadKey}`
   const [loaded, setLoaded] = useState({ key: null, error: '' })
   const status = loaded.key !== requestKey ? 'loading' : loaded.error ? 'error' : 'ready'
   const [selectedId, setSelectedId] = useState(null)
@@ -23,9 +25,9 @@ export default function AdvisorExtraHours() {
   useEffect(() => {
     if (!isAdvisor) return undefined
     let cancelled = false
-    const key = `${page}#${reloadKey}`
+    const key = `${page}#${pageSize}#${reloadKey}`
     api
-      .get('/extra-hours/submitted', { params: { page, limit: PAGE_SIZE } })
+      .get('/extra-hours/submitted', { params: { page, limit: pageSize } })
       .then(({ data }) => {
         if (cancelled) return
         setResult(data)
@@ -37,7 +39,7 @@ export default function AdvisorExtraHours() {
     return () => {
       cancelled = true
     }
-  }, [isAdvisor, page, reloadKey])
+  }, [isAdvisor, page, pageSize, reloadKey])
 
   const handleCreated = useCallback((data) => {
     setNotice(data.message)
@@ -65,7 +67,6 @@ export default function AdvisorExtraHours() {
 
   const requests = result?.requests ?? []
   const selected = requests.find((r) => String(r.id) === String(selectedId)) ?? null
-  const totalPages = result?.totalPages ?? 0
 
   return (
     <div className="page">
@@ -103,8 +104,7 @@ export default function AdvisorExtraHours() {
 
       {status === 'ready' && requests.length > 0 && (
         <>
-          <div className="table-wrap">
-            <table className="data-table">
+          <DataTable layout="list" paginate={false}>
               <caption>Your extra-hours requests</caption>
               <thead>
                 <tr>
@@ -137,22 +137,9 @@ export default function AdvisorExtraHours() {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </DataTable>
 
-          {totalPages > 1 && (
-            <nav aria-label="Request pages" className="pagination">
-              <p className="count-note">Page {page} of {totalPages}</p>
-              <div className="pagination-controls">
-                <button type="button" className="btn btn-secondary btn-sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-                  Previous
-                </button>
-                <button type="button" className="btn btn-secondary btn-sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-                  Next
-                </button>
-              </div>
-            </nav>
-          )}
+          <Pagination page={page} pageSize={pageSize} totalItems={result?.total ?? requests.length} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1) }} noun="requests" />
         </>
       )}
 

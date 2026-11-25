@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import api from '../api/axios'
 import AdvisorHistoryTable from '../components/AdvisorHistoryTable'
-import { ErrorNotice, Loading, Notice, PageHeader } from '../components/ui'
+import { EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../components/ui'
+import PaginatedList from '../components/PaginatedList'
+import Icon from '../components/Icon'
+import '../styles/AdvisingManagement.css'
 
 export default function AdvisorsPage() {
   const [advisors, setAdvisors] = useState([])
@@ -17,6 +20,7 @@ export default function AdvisorsPage() {
   const [assignNotice, setAssignNotice] = useState(null)
   const [memberEmail, setMemberEmail] = useState('')
   const [memberNotice, setMemberNotice] = useState(null)
+  const [search, setSearch] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -78,8 +82,13 @@ export default function AdvisorsPage() {
   if (loading) return <div className="page"><PageHeader title="Advisors" /><Loading label="Loading…" /></div>
 
   return (
-    <div className="page">
+    <div className="page advisor-management">
       <PageHeader title="Advisors" description="Manage advising access or assign a student." />
+      <label className="search-field advisor-search"><Icon name="search" /><input type="search" aria-label="Search advisors" placeholder="Search advisors by name or email" value={search} onChange={event => setSearch(event.target.value)} /></label>
+      <PaginatedList defaultPageSize={5} showPageSize={false} className="advisor-directory" noun="advisors">
+        {currentAdvisors.filter(advisor => `${advisor.fullName} ${advisor.email}`.toLowerCase().includes(search.toLowerCase())).map(advisor => <button key={advisor.email} type="button" className={`advisor-directory-row${memberEmail === advisor.email ? ' is-selected' : ''}`} onClick={() => { setMemberEmail(advisor.email); setMemberNotice(null); document.getElementById('member-heading')?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }}><span className="advisor-avatar"><Icon name="advisor" /></span><span><strong>{advisor.fullName || advisor.email}</strong><small>{advisor.email}</small></span><span className="advisor-active">Active advisor</span><Icon name="chevron-right" /></button>)}
+      </PaginatedList>
+      {!currentAdvisors.some(advisor => `${advisor.fullName} ${advisor.email}`.toLowerCase().includes(search.toLowerCase())) && <EmptyState title={search ? 'No matching advisors' : 'No active advisors'}>{search ? 'Try another name or email.' : 'Add an advisor using their GUC email below.'}</EmptyState>}
 
       <div className="advisor-tasks">
         {loadError && <ErrorNotice error={loadError} title="Teaching assistants could not be loaded" onRetry={() => { setLoading(true); setReload((value) => value + 1) }} />}

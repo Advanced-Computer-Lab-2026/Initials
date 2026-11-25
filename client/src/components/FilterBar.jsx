@@ -1,12 +1,14 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Icon from './Icon'
 import DraftInput from './DraftInput'
 import { readDateBox } from './dateInput.js'
+import './FilterDrawer.css'
 
 // A date box reports a half-typed date as an empty value; readDateBox tells that apart from a cleared box.
 const readDateInput = (input) => readDateBox({ value: input.value, badInput: input.validity.badInput })
 
-// Search box, a "Filters" button that opens the filters in place, and a removable chip per active filter.
+// Search, a side drawer for filters, and removable chips for active selections.
 // Each field is { key, label, all, value, options: [{ value, text }] }; `emptyValue` is what "no filter" looks like.
 // A field with `type: 'date'` is a date picker instead (its value is 2026-11-05, and it may carry `min` and `max`).
 // Leave out `onSearch` to hide the search box; `clearLabel` renames the button that removes everything.
@@ -17,9 +19,11 @@ const readDateInput = (input) => readDateBox({ value: input.value, badInput: inp
 //   searchMaxLength  the most characters the box accepts.
 export default function FilterBar({
   search = '', onSearch, placeholder, fields, emptyValue = '', onChange, onClear, clearLabel = 'Clear all',
-  searchDelay = 0, searchChip = false, searchLabel = 'Search', searchMaxLength,
+  searchDelay = 0, searchChip = false, searchLabel = 'Search', searchMaxLength, toolbarContent,
 }) {
   const [open, setOpen] = useState(false)
+  const panel = useRef(null)
+  const trigger = useRef(null)
   // Each press of the clear button starts the search box afresh, so text typed but not yet searched is dropped too.
   const [clearCount, setClearCount] = useState(0)
   const panelId = useId()
@@ -27,8 +31,31 @@ export default function FilterBar({
   const anythingSet = search !== '' || active.length > 0
   const searchText = searchChip && onSearch ? search.trim() : ''
 
+  useEffect(() => {
+    if (!open) return
+    panel.current?.querySelector('select, input')?.focus()
+    function handleEscape(event) {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        setOpen(false)
+        trigger.current?.focus()
+      }
+    }
+    document.addEventListener('keydown', handleEscape)
+    return () => document.removeEventListener('keydown', handleEscape)
+  }, [open])
+
+  function clearAll() {
+    setClearCount(count => count + 1)
+    onClear()
+  }
+
+  function closePanel() {
+    setOpen(false)
+    trigger.current?.focus()
+  }
+
   return (
-    <>
+    <div className={`filter-bar${open ? ' is-open' : ''}`}>
       <div className="toolbar">
         {onSearch && (
           <label className="search-field">
@@ -36,14 +63,21 @@ export default function FilterBar({
             <DraftInput key={clearCount} type="search" aria-label={searchLabel} placeholder={placeholder} maxLength={searchMaxLength} value={search} delay={searchDelay} onCommit={onSearch} />
           </label>
         )}
-        <button type="button" className="btn btn-secondary" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
+        {toolbarContent}
+        <button type="button" className="btn btn-secondary" ref={trigger} aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(previous => !previous)}>
           <Icon name="filter" />Filters{active.length > 0 && <span className="filter-count">{active.length}</span>}
         </button>
-        {anythingSet && <button type="button" className="btn btn-ghost" onClick={() => { setClearCount((count) => count + 1); onClear() }}>{clearLabel}</button>}
+        {anythingSet && <button type="button" className="btn btn-ghost" onClick={clearAll}>{clearLabel}</button>}
       </div>
 
-      <div className="filter-panel" id={panelId} hidden={!open}>
-        <div className="form-grid">
+      {open && createPortal(<aside ref={panel} className="filter-drawer" id={panelId} aria-labelledby={`${panelId}-title`}>
+        <header className="filter-drawer__header">
+          <div className="filter-drawer__heading"><Icon name="sliders" /><div>
+            <h2 id={`${panelId}-title`}>Filters</h2>
+          </div></div>
+          <button type="button" className="icon-button" aria-label="Close filters" onClick={closePanel}><Icon name="close" /></button>
+        </header>
+        <div className="filter-drawer__body">
           {fields.map((field) => (
             <label className="field" key={field.key}>
               <span className="field-label">{field.label}</span>
@@ -58,7 +92,10 @@ export default function FilterBar({
             </label>
           ))}
         </div>
-      </div>
+        <footer className="filter-drawer__footer">
+          <button type="button" className="btn btn-secondary" disabled={!anythingSet} onClick={clearAll}>{clearLabel}</button>
+        </footer>
+      </aside>, document.body)}
 
       {(active.length > 0 || searchText) && (
         <ul className="chip-row" aria-label="Active filters">
@@ -80,6 +117,6 @@ export default function FilterBar({
           ))}
         </ul>
       )}
-    </>
+    </div>
   )
 }

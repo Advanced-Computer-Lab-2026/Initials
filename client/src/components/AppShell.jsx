@@ -7,6 +7,8 @@ import NotificationCenter from './NotificationCenter'
 import ThemeToggle from './ThemeToggle'
 import PageFinder from './PageFinder'
 import { ROLE_LABELS, initialsOf } from './ui'
+import { buildBreadcrumbs } from './breadcrumbs'
+import './Breadcrumbs.css'
 
 const matches = (pathname, link, home) => pathname === link.path || (link !== home && pathname.startsWith(link.path + '/'))
 
@@ -15,6 +17,7 @@ export default function AppShell() {
   const navigate = useNavigate()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [detailTrail, setDetailTrail] = useState(null)
   const menuTrigger = useRef(null)
   const closeButton = useRef(null)
   const { home, groups, account } = navigationFor(user)
@@ -22,7 +25,9 @@ export default function AppShell() {
 
   const allLinks = [home, ...groups.flatMap((group) => group.items), ...account]
   const current = allLinks.filter((link) => matches(location.pathname, link, home)).at(-1)
-  const atHome = location.pathname === home.path
+  const breadcrumbs = detailTrail?.pathname === location.pathname
+    ? [{ label: 'Home', to: home.path }, ...detailTrail.items]
+    : buildBreadcrumbs(location.pathname, user)
   const pageTitle = current?.name
   const currentSection = groups.find((group) => group.items.some((link) => matches(location.pathname, link, home)))?.label
   const [openGroup, setOpenGroup] = useState(currentSection || groups[0]?.label)
@@ -98,11 +103,12 @@ export default function AppShell() {
         <header className="app-topbar">
           <div className="app-topbar-start">
             <button type="button" ref={menuTrigger} className="icon-button app-menu-button" aria-label="Open navigation" aria-expanded={menuOpen} aria-controls="workspace-navigation" onClick={() => setMenuOpen(true)}><Icon name="menu" /></button>
-            <nav className="app-trail" aria-label="You are here">
-              <Link to={home.path} aria-label="Dashboard">Dashboard</Link>
-              {!atHome && pageTitle && (current.path === location.pathname
-                ? <span aria-current="page">{pageTitle}</span>
-                : <Link to={current.path} aria-label={`Back to ${pageTitle}`}>{pageTitle}</Link>)}
+            <nav className="app-trail" aria-label="Breadcrumb">
+              <ol>{breadcrumbs.map((item, index) => <li key={item.to || item.label}>
+                {index === breadcrumbs.length - 1
+                  ? <span aria-current="page">{item.label}</span>
+                  : <Link to={item.to} state={item.state}>{item.label}</Link>}
+              </li>)}</ol>
             </nav>
           </div>
           <div className="app-topbar-actions">
@@ -115,7 +121,7 @@ export default function AppShell() {
             </Link>
           </div>
         </header>
-        <main className="app-content" id="portal-content" tabIndex={-1}><Outlet /></main>
+        <main className="app-content" id="portal-content" tabIndex={-1}><Outlet context={{ setBreadcrumbs: setDetailTrail }} /></main>
       </div>
     </div>
   )

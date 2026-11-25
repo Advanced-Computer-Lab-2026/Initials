@@ -141,7 +141,7 @@ export default function AdvisorRequestsPage() {
                 {!exitRequests ? <Loading label="Loading requests…" />
                   : exitRequests.length === 0 ? <EmptyState boxed={false} title="No exit exam requests yet" />
                   : (
-                    <DataTable flush>
+                    <DataTable layout="list" flush>
                       <thead><tr><th scope="col">Course</th><th scope="col">Reason</th><th scope="col">Status</th><th scope="col">Coordinator response</th><th scope="col">Sent</th></tr></thead>
                       <tbody>{exitRequests.map((request) => (
                         <tr key={request._id}>

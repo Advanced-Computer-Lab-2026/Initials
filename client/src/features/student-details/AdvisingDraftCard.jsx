@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { API_BASE_URL, authHeader } from '../../api/axios'
 import { Badge, ErrorNotice, Loading, Notice } from '../../components/ui'
+import Icon from '../../components/Icon'
 import MandatoryCourseSelection from './MandatoryCourseSelection'
 import EligibleCourseList from './EligibleCourseList'
 import CourseSlotSelection from './CourseSlotSelection'
 import AdvisingWorkflowActions from './AdvisingWorkflowActions'
 import StaffSlotRequests from './StaffSlotRequests'
 import './AdvisingDraftCard.css'
+import './ScheduleBuilder.css'
 import { creditHoursSummary, focusError, readableError, readScheduleResponse } from './selectionFeedback'
 
-export default function AdvisingDraftCard({ studentId }) {
+export default function AdvisingDraftCard({ studentId, initialTermId = '', preferences, projectUrl }) {
   const [data, setData] = useState(null)
-  const [termId, setTermId] = useState('')
+  const [termId, setTermId] = useState(initialTermId)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
@@ -20,6 +22,46 @@ export default function AdvisingDraftCard({ studentId }) {
   const [optionalVersion, setOptionalVersion] = useState(0)
   const [preview, setPreview] = useState(null)
   const errorRef = useRef(null)
+  const tabsId = useId()
+  const [activeTab, setActiveTab] = useState('courses')
+  const [visitedTabs, setVisitedTabs] = useState(['courses'])
+  const [timesCourse, setTimesCourse] = useState(null)
+  const tabs = [
+    { id: 'courses', label: 'Courses', icon: 'book' },
+    { id: 'times', label: 'Course times', icon: 'calendar' },
+    ...(data?.studentType === 'Normal' ? [] : [{ id: 'review', label: 'Review & requests', icon: 'check' }]),
+  ]
+
+  function activateTab(id) {
+    setActiveTab(id)
+    setVisitedTabs(previous => previous.includes(id) ? previous : [...previous, id])
+  }
+
+  function changeTerm(id) {
+    setTermId(id)
+    setMessage('')
+    setActiveTab('courses')
+    setVisitedTabs(['courses'])
+  }
+
+  function navigateToIssue(tab, offeringId) {
+    if (tab === 'times' && offeringId) setTimesCourse({ offeringId, termId: data.termId })
+    activateTab(tab)
+  }
+
+  function moveTab(event, id) {
+    const enabled = tabs.filter(tab => tab.id === 'courses' || data?.schedule)
+    const index = enabled.findIndex(tab => tab.id === id)
+    let next
+    if (event.key === 'ArrowRight') next = (index + 1) % enabled.length
+    else if (event.key === 'ArrowLeft') next = (index + enabled.length - 1) % enabled.length
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = enabled.length - 1
+    else return
+    event.preventDefault()
+    activateTab(enabled[next].id)
+    event.currentTarget.parentElement.querySelectorAll('[role="tab"]:not(:disabled)')[next].focus()
+  }
 
   function announce(term, saved = false) {
     window.dispatchEvent(new CustomEvent('bachelor-schedule-changed', {
@@ -71,7 +113,7 @@ export default function AdvisingDraftCard({ studentId }) {
       const body = await readScheduleResponse(response)
       if (!response.ok) throw new Error(body.message || 'Could not create the draft.')
       setMessage({ termId: String(data.termId), text: body.message })
-      setData(current => ({ ...current, schedule: body.schedule, canEdit: body.schedule.status === 'Draft' }))
+      setData(current => ({ ...current, schedule: body.schedule, scheduleStatus: body.schedule.status, canEdit: body.schedule.status === 'Draft' }))
       const term = data.terms.find(term => String(term._id) === String(data.termId))
       announce(term, true)
     } catch (err) { setError(readableError(err)); focusError(errorRef) }
@@ -90,7 +132,7 @@ export default function AdvisingDraftCard({ studentId }) {
       setPreview(null)
       setOptionalVersion(value => value + 1)
       setMandatoryVersion(value => value + 1)
-      setMessage({ termId: String(data.termId), text: 'Draft saved. Return to this student and term to continue editing later.' })
+      setMessage({ termId: String(data.termId), text: 'Draft saved.' })
       announce(data.terms.find(term => String(term._id) === String(data.termId)), true)
     } catch (err) { setError(readableError(err)); focusError(errorRef) }
     finally { setSaving(false) }
@@ -99,58 +141,86 @@ export default function AdvisingDraftCard({ studentId }) {
   const currentPreview = preview?.termId === data?.termId ? preview : null
   const selectedHours = currentPreview?.hours ?? (data?.schedule?.courses || []).reduce((hours, course) => hours + course.creditHours, 0)
   const hours = creditHoursSummary(selectedHours, data?.creditHourAllowance?.allowedHours, Boolean(data?.schedule?.bachelorProject?.season))
+  const readOnly = Boolean(data?.schedule && data.canEdit === false)
+  const selectedTerm = data?.terms.find(term => String(term._id) === String(data.termId))
+  const alternativeTerm = data?.normalPlan?.courseworkNow && selectedTerm?.season === 'Winter'
+    ? data.terms.find(term => term.season === 'Spring' && term.academicYear === selectedTerm.academicYear) : null
 
-  return <section className="advising-workflow-section" aria-label="Schedule builder">
-    <div className="panel-body advising-draft-layout">
-      <form className="draft-setup" onSubmit={create}>
-        {error && <div ref={errorRef} tabIndex={-1}><ErrorNotice error={error} onRetry={() => setReload(value => value + 1)} /></div>}
-        {message && message.termId === String(data?.termId) && <Notice tone="success">{message.text}</Notice>}
-        {!data && !error && <Loading label="Loading draft details..." />}
-        {data && <>
-          <label className="field"><span className="field-label">Draft term</span><select disabled={saving} value={data.termId || ''} onChange={event => { setTermId(event.target.value); setMessage('') }}>
-            {!data.terms.length && <option value="">No academic terms available</option>}
-            {data.terms.map(term => <option key={term._id} value={term._id}>{term.season} {term.academicYear}{term.isCurrent ? ' (current term)' : ''}</option>)}
-          </select></label>
-          <p className="field-hint draft-summary">{data.schedule ? <><Badge plain>{data.schedule.status}</Badge> {data.schedule.status === 'Draft' ? `${data.schedule.courses.length} courses saved` : 'Selections are read-only.'}</> : 'Create a draft to start selecting courses.'}</p>
-          {data.studentType === 'Normal' && data.schedule?.status === 'Processed' && !data.schedule.bachelorProject?.season && <p className="field-hint">Starting a draft keeps the assigned courses and seats. The schedule is hidden from the student while it is a draft.</p>}
-          <div className="draft-actions">{(!data.schedule || (data.studentType === 'Normal' && data.schedule.status === 'Processed' && !data.schedule.bachelorProject?.season)) && <button className="btn btn-primary" type="submit" disabled={!data.termId || saving}>{saving ? 'Creating draft...' : data.schedule ? 'Edit assigned schedule as a draft' : 'Create draft'}</button>}
+  const requiredCourses = data?.studentType !== 'Normal' && data?.schedule ? <MandatoryCourseSelection key={`${studentId}-${data.termId}-${reload}-${optionalVersion}`} studentId={studentId} termId={data.termId} readOnly={data.canEdit === false} disabled={saving || data.canEdit === false} onSelectionChange={setPreview} onSaved={schedule => {
+      setData(current => ({ ...current, schedule }))
+      setPreview(null)
+      setMandatoryVersion(value => value + 1)
+      announce(data.terms.find(term => String(term._id) === String(data.termId)), true)
+    }} /> : null
+
+  return <section className="advising-workflow-section schedule-builder" aria-label="Schedule builder">
+    {(error || message) && <div className="builder-notices">
+      {error && <div ref={errorRef} tabIndex={-1}><ErrorNotice error={error} onRetry={() => setReload(value => value + 1)} /></div>}
+      {message && message.termId === String(data?.termId) && <Notice tone="success">{message.text}</Notice>}
+    </div>}
+    {!data && !error && <Loading label="Loading draft details..." />}
+    {data && <>
+      <form className="builder-toolbar" onSubmit={create}>
+        <label className="field builder-term-control"><Icon name="calendar" /><span className="sr-only">Academic term</span><select disabled={saving} value={data.termId || ''} onChange={event => changeTerm(event.target.value)}>
+          {!data.terms.length && <option value="">No academic terms available</option>}
+          {data.terms.map(term => <option key={term._id} value={term._id}>{term.season} {term.academicYear}{term.isCurrent ? ' (current)' : ''}</option>)}
+        </select></label>
+        <div className="builder-save-state">
+          <div>{data.schedule ? <Badge plain>{data.scheduleStatus || data.schedule.status}</Badge> : <Badge plain>No draft</Badge>}
+          {currentPreview?.dirty && <Badge tone="warning">Unsaved changes</Badge>}</div>
+        </div>
+        <div className="builder-primary-action">
+          {(!data.schedule || (data.studentType === 'Normal' && data.schedule.status === 'Processed' && !data.schedule.bachelorProject?.season)) && <button className="btn btn-primary" type="submit" disabled={!data.termId || saving}>{saving ? 'Creating draft...' : data.schedule ? 'Edit as draft' : 'Create draft'}</button>}
           {data.canEdit && <button type="button" className="btn btn-primary" onClick={saveDraft} disabled={saving}>{saving ? 'Saving...' : 'Save draft'}</button>}
-          {data.schedule && <a className="draft-schedule-link" href="#student-weekly-schedule">View weekly schedule <span aria-hidden="true">↗</span></a>}</div>
-        </>}
+        </div>
       </form>
-      {data && <div className="draft-hours-summary" aria-label="Schedule credit hours" aria-live="polite">
-        <dl>{[['Selected', hours.selected], ['Allowed', hours.allowed], ['Extra', hours.extra], ['Remaining', hours.remaining]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? '—'} <small>hours</small></dd></div>)}</dl>
-        <p className="field-hint">{currentPreview?.dirty ? 'Includes unsaved required-course selections. Save the draft before adding or removing other courses. ' : ''}{data.schedule?.bachelorProject?.season ? 'All courses accompanying the bachelor project count as extra hours. ' : ''}Allowed and remaining refer to the standard allowance; extra hours need approval.</p>
-        {data.schedule?.updatedAt && <p className="field-hint">Last saved {new Date(data.schedule.updatedAt).toLocaleString()}</p>}
+      {readOnly && data.studentType === 'Advising' && <div className="builder-edit-lock" role="status">
+        <Icon name="info" /><div><strong>Courses and times are locked</strong><p>{data.schedule.status === 'Processed' ? 'Reopen this schedule to edit it.' : 'Return this schedule to Draft to make changes.'}</p></div>
+        {activeTab !== 'review' && <button type="button" className="btn btn-secondary btn-sm" onClick={() => activateTab('review')}>Review &amp; requests<Icon name="chevron-right" /></button>}
       </div>}
+      {data.studentType === 'Normal' && data.schedule?.status === 'Processed' && !data.schedule.bachelorProject?.season && <p className="builder-state-note">Editing as a draft keeps assigned courses and seats, and hides the schedule from the student.</p>}
+      <div className="builder-hours" aria-label="Schedule credit hours" aria-live="polite">
+        <dl>{[['Selected', hours.selected], ['Allowed', hours.allowed], ['Extra', hours.extra], ['Remaining', hours.remaining]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? '—'} <small>hours</small></dd></div>)}</dl>
+        {data.schedule?.bachelorProject?.season && <p>Bachelor project: all accompanying courses count as extra hours.</p>}
+      </div>
+      {preferences && <section className="builder-preferences" aria-label="Student preferences"><div className="builder-preferences-heading"><Icon name="sliders" /><h3>Student preferences</h3></div><div>{preferences}</div></section>}
+      <div className="builder-tabs" role="tablist" aria-label="Schedule builder">
+        {tabs.map(tab => <button key={tab.id} type="button" role="tab" id={`${tabsId}-${tab.id}`} aria-controls={`${tabsId}-${tab.id}-panel`} aria-selected={activeTab === tab.id} tabIndex={activeTab === tab.id ? 0 : -1} disabled={tab.id !== 'courses' && !data.schedule} onClick={() => activateTab(tab.id)} onKeyDown={event => moveTab(event, tab.id)}><Icon name={tab.icon} />{tab.label}</button>)}
+      </div>
+    </>}
+    <div className="builder-content">
+    <div className="builder-tab-panel" role="tabpanel" id={`${tabsId}-courses-panel`} aria-labelledby={`${tabsId}-courses`} hidden={activeTab !== 'courses'}>
+      {data && !data.schedule && <div className="builder-empty">No draft for this term</div>}
+    <div className="builder-course-columns">
+    {data?.termId && data?.schedule && <div className="builder-course-workspace"><EligibleCourseList requiredCourses={requiredCourses} alternativeTerm={alternativeTerm} onChooseTerm={changeTerm} key={`eligible-${studentId}-${data.termId}-${reload}-${mandatoryVersion}`} studentId={studentId} termId={data.termId} disabled={saving || currentPreview?.dirty} onChanged={schedule => {
+      setData(current => ({ ...current, schedule }))
+      setPreview(null)
+      setOptionalVersion(value => value + 1)
+      announce(data.terms.find(term => String(term._id) === String(data.termId)), true)
+    }} /></div>}
     </div>
-    {data?.studentType !== 'Normal' && data?.schedule?.status === 'Draft' && <div className="panel-body"><MandatoryCourseSelection key={`${studentId}-${data.termId}-${reload}-${optionalVersion}`} studentId={studentId} termId={data.termId} disabled={saving || data.canEdit === false} onSelectionChange={setPreview} onSaved={schedule => {
-      setData(current => ({ ...current, schedule }))
-      setPreview(null)
-      setMandatoryVersion(value => value + 1)
-      announce(data.terms.find(term => String(term._id) === String(data.termId)), true)
-    }} /></div>}
-    {data?.termId && <div className="panel-body"><EligibleCourseList key={`eligible-${studentId}-${data.termId}-${reload}-${mandatoryVersion}`} studentId={studentId} termId={data.termId} disabled={saving || currentPreview?.dirty} onChanged={schedule => {
-      setData(current => ({ ...current, schedule }))
-      setPreview(null)
-      setOptionalVersion(value => value + 1)
-      announce(data.terms.find(term => String(term._id) === String(data.termId)), true)
-    }} /></div>}
-    {data?.schedule && <div className="panel-body"><CourseSlotSelection key={`slots-${studentId}-${data.termId}`} studentId={studentId} termId={data.termId} version={`${reload}-${mandatoryVersion}-${optionalVersion}`} disabled={saving || currentPreview?.dirty} onSaved={schedule => {
+    </div>
+    <div className="builder-tab-panel builder-times-panel" role="tabpanel" id={`${tabsId}-times-panel`} aria-labelledby={`${tabsId}-times`} hidden={activeTab !== 'times'}>
+    {visitedTabs.includes('times') && data?.schedule && <div className="builder-section"><CourseSlotSelection key={`slots-${studentId}-${data.termId}`} studentId={studentId} termId={data.termId} selectionRequest={timesCourse?.termId === data.termId ? timesCourse : null} version={`${reload}-${mandatoryVersion}-${optionalVersion}`} disabled={saving || currentPreview?.dirty} onSaved={schedule => {
       setData(current => ({ ...current, schedule }))
       announce(data.terms.find(term => String(term._id) === String(data.termId)), true)
     }} /></div>}
-    {data?.studentType === 'Advising' && data.schedule && <div className="panel-body"><StaffSlotRequests studentId={studentId} termId={data.termId} version={`${reload}-${mandatoryVersion}-${optionalVersion}-${data.schedule.updatedAt}`} status={data.schedule.status} onChanged={schedule => {
-      setData(current => ({ ...current, schedule }))
-      setOptionalVersion(value => value + 1)
-      announce(data.terms.find(term => String(term._id) === String(data.termId)), true)
-    }} /></div>}
-    {data?.studentType === 'Advising' && data.schedule && <div className="panel-body"><AdvisingWorkflowActions studentId={studentId} termId={data.termId} version={`${reload}-${mandatoryVersion}-${optionalVersion}-${data.schedule.updatedAt}`} editable={data.canEdit} dirty={Boolean(currentPreview?.dirty)} onChanged={schedule => {
-      setData(current => ({ ...current, schedule, canEdit: schedule.status === 'Draft' }))
+    </div>
+    {data?.studentType === 'Advising' && <div className="builder-tab-panel builder-tab-panel--review" role="tabpanel" id={`${tabsId}-review-panel`} aria-labelledby={`${tabsId}-review`} hidden={activeTab !== 'review'}>
+    {visitedTabs.includes('review') && data?.schedule && <div className="builder-section builder-review"><AdvisingWorkflowActions onNavigate={navigateToIssue} projectUrl={projectUrl} studentId={studentId} termId={data.termId} version={`${reload}-${mandatoryVersion}-${optionalVersion}-${data.schedule.updatedAt}`} editable={data.canEdit} dirty={Boolean(currentPreview?.dirty)} onChanged={schedule => {
+      setData(current => ({ ...current, schedule, scheduleStatus: schedule.status, canEdit: schedule.status === 'Draft' }))
       setPreview(null)
       setMandatoryVersion(value => value + 1)
       setOptionalVersion(value => value + 1)
       announce(data.terms.find(term => String(term._id) === String(data.termId)), true)
     }} /></div>}
+    {visitedTabs.includes('review') && data.schedule && <div className="builder-request-section"><StaffSlotRequests studentId={studentId} termId={data.termId} version={`${reload}-${mandatoryVersion}-${optionalVersion}-${data.schedule.updatedAt}`} status={data.schedule.status} onChanged={schedule => {
+      setData(current => ({ ...current, schedule }))
+      setOptionalVersion(value => value + 1)
+      announce(data.terms.find(term => String(term._id) === String(data.termId)), true)
+    }} /></div>}
+    </div>}
+    </div>
+    {data?.schedule && <footer className="builder-save-footer"><span>{data.schedule.courses.length} courses in this schedule</span>{data.schedule.updatedAt && <span>Last saved <time dateTime={data.schedule.updatedAt}>{new Date(data.schedule.updatedAt).toLocaleString()}</time></span>}</footer>}
   </section>
 }

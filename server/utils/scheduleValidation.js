@@ -44,7 +44,7 @@ async function loadSlots(ids) {
   const slots = await Slot.find({ _id: { $in: clean } }).populate({
     path: "courseOffering",
     populate: [
-      { path: "course", select: "courseCode name creditHours lectureHours tutorialHours labHours" },
+      { path: "course", select: "courseCode name creditHours lectureHours tutorialHours labHours recommendedSemester" },
       { path: "slots", select: "type groupNumber" },
     ],
   });
@@ -68,6 +68,9 @@ function checkOffering(slot, { term, major, semester }) {
   }
   if (!offering.isPublished) {
     return fail(400, `${slotLabel(slot)} belongs to an unpublished course offering`);
+  }
+  if (offering.course?.recommendedSemester !== semester) {
+    return fail(400, `${slotLabel(slot)} is not a semester ${semester} curriculum course. Group schedules only include courses from their own semester.`);
   }
 
   const eligible = offering.eligibleGroups.some(
@@ -162,6 +165,8 @@ function validateGroupLectures(group, lectureSlots) {
 //   lectureSlots: the group's populated lecture slots
 // ------------------------------------------------------------
 function validateTutorialSessions(group, lectureSlots, tutorialNumber, extraSlots) {
+  const groupCheck = validateGroupLectures(group, lectureSlots);
+  if (groupCheck.error) return groupCheck;
   for (const slot of extraSlots) {
     const type = String(slot.type).toLowerCase();
 

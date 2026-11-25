@@ -1,3 +1,4 @@
+import PaginatedList from '../../../components/PaginatedList'
 import { useScheduleSession } from '../ScheduleSessionContext'
 import { useApiQuery } from '../hooks/useApiQuery'
 import WeeklySchedule, { DaysOffSummary } from '../components/WeeklySchedule'
@@ -60,7 +61,7 @@ export default function OpenSwapRequestsPage() {
           <p className="text-sm text-muted">
             {data.requests.length} open {data.requests.length === 1 ? 'request' : 'requests'}
           </p>
-          {data.requests.map((request, index) => (
+          <PaginatedList>{data.requests.map((request, index) => (
             <article key={request.id} className="space-y-3 rounded-lg border border-line bg-surface p-4" aria-label={`Swap request ${index + 1}`}>
               <h2 className="text-lg font-bold">Request {index + 1}</h2>
               <dl className="grid grid-cols-[10rem_minmax(0,1fr)] gap-y-1 text-sm">
@@ -81,7 +82,7 @@ export default function OpenSwapRequestsPage() {
                 </div>
               </details>
             </article>
-          ))}
+          ))}</PaginatedList>
         </div>
       )}
     </>

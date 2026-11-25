@@ -117,6 +117,7 @@ export default function RemovalRequestsPage() {
   const [advisors, setAdvisors] = useState(new Map())
   const [selectedId, setSelectedId] = useState('')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const invalidRange = Boolean(filters.from && filters.to && filters.from > filters.to)
 
   useEffect(() => {
@@ -147,7 +148,6 @@ export default function RemovalRequestsPage() {
     { key: 'from', type: 'date', label: 'Sent from', max: filters.to || undefined },
     { key: 'to', type: 'date', label: 'Sent to', min: filters.from || undefined },
   ].map((field) => ({ ...field, value: filters[field.key] }))
-  const pageSize = 10
   const pageRequests = requests?.slice((page - 1) * pageSize, page * pageSize)
 
   return (
@@ -168,7 +168,7 @@ export default function RemovalRequestsPage() {
         : !requests ? <Loading label="Loading requests…" />
         : requests.length === 0 ? <EmptyState title="No removal requests match">Try a different search, or remove a filter.</EmptyState>
         : (
-          <DataTable>
+          <DataTable layout="list" paginate={false}>
             <thead><tr><th scope="col">Student</th><th scope="col">Course</th><th scope="col">Case</th><th scope="col">Advisor</th><th scope="col">Status</th><th scope="col">Sent</th></tr></thead>
             <tbody>{pageRequests.map((request) => (
               <tr key={request._id} className="is-clickable" tabIndex={0} aria-label={`Open the request for ${request.student?.studentId}`}
@@ -184,7 +184,7 @@ export default function RemovalRequestsPage() {
             ))}</tbody>
           </DataTable>
         )}
-      {requests && !error && !invalidRange && <Pagination page={page} pageSize={pageSize} totalItems={requests.length} onPageChange={setPage} noun="removal requests" />}
+      {requests && !error && !invalidRange && <Pagination page={page} pageSize={pageSize} totalItems={requests.length} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1) }} noun="removal requests" />}
     </div>
   )
 }

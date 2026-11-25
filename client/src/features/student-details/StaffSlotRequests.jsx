@@ -1,9 +1,19 @@
 import { useEffect, useState } from 'react'
 import { API_BASE_URL, authHeader } from '../../api/axios'
 import { Badge, ErrorNotice, Loading, Notice } from '../../components/ui'
+import PaginatedList from '../../components/PaginatedList'
 import { readScheduleResponse, readableError } from './selectionFeedback'
+import './ScheduleReview.css'
 
 const sessionLabel = slot => slot ? `${slot.type} · ${slot.day} ${slot.startTime}–${slot.endTime} · group ${slot.groupNumber}` : 'Session unavailable'
+
+function SessionDetails({ slot }) {
+  if (!slot) return <span>Session unavailable</span>
+  return <div className="request-session">
+    <span className="request-session-kind">{slot.type} · group {slot.groupNumber}</span>
+    <span>{slot.day}, {slot.startTime}–{slot.endTime}{slot.room && <> · {slot.room}</>}</span>
+  </div>
+}
 
 export default function StaffSlotRequests({ studentId, termId, version, status, onChanged }) {
   const [requests, setRequests] = useState(null)
@@ -70,24 +80,37 @@ export default function StaffSlotRequests({ studentId, termId, version, status, 
     finally { setBusy(false) }
   }
   const chosen = alternatives.find(slot => slot.id === replacement)
-  const pending = requests?.filter(request => request.status === 'Pending').length || 0
-  return <section className="draft-section" aria-label="Student session-change requests">
-    <div className="workflow-checks-heading"><h3>Student session-change requests {pending > 0 && <Badge tone="warning">{pending} Pending</Badge>}</h3><button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setReload(value => value + 1)}>Refresh requests</button></div>
-    {error && <ErrorNotice title="Request could not be completed" error={error} />}
-    {message && <Notice tone="success">{message}</Notice>}
-    {!requests && !error && <Loading label="Loading session-change requests..." />}
-    {requests?.length === 0 && <p className="field-hint">No requests in this term. Once the schedule is ready, the student can request a different session from My schedule.</p>}
-    <div className="stack">{requests?.map(request => <article className="slot-request-card" key={request._id}>
-      <div className="workflow-checks-heading"><strong>{request.courseOffering?.course?.courseCode || 'Course session'}</strong><Badge plain>{request.status}</Badge></div>
-      <dl className="detail-grid"><div><dt>Assigned when requested</dt><dd>{sessionLabel(request.originalSlot)}</dd></div><div><dt>Student requested</dt><dd>{request.replacementSlot ? sessionLabel(request.replacementSlot) : 'Advisor to choose'}</dd></div>{request.preferenceNote && <div><dt>Student preference</dt><dd>{request.preferenceNote}</dd></div>}{request.approvedSlot && <div><dt>Approved replacement</dt><dd>{sessionLabel(request.approvedSlot)}</dd></div>}</dl>
-      {request.responseNote && <p className="field-hint">Response: {request.responseNote}</p>}
-      {request.status === 'Pending' && status === 'Ready for Student Review' && selectedId !== request._id && <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => { setSelectedId(request._id); setNote(''); setMessage('') }}>Review request</button>}
-      {selectedId === request._id && status === 'Ready for Student Review' && <div className="stack">
+  const pendingRequests = (requests || []).filter(request => request.status === 'Pending')
+  const pastRequests = (requests || []).filter(request => request.status !== 'Pending')
+  const pending = pendingRequests.length
+  function requestCard(request) {
+      const requestedId = request.replacementSlot?._id || request.replacementSlot?.id
+      const approvedId = request.approvedSlot?._id || request.approvedSlot?.id
+      const sameReplacement = requestedId && approvedId && String(requestedId) === String(approvedId)
+      return <article className="slot-request-card" key={request._id}>
+      <div className="request-card-heading"><h4 className="request-course-title">{request.courseOffering?.course?.courseCode || 'Course session'}</h4><Badge tone={request.status === 'Approved' ? 'success' : request.status === 'Pending' ? 'warning' : request.status === 'Rejected' ? 'danger' : 'neutral'}>{request.status}</Badge></div>
+      <dl className="request-session-grid" style={{ '--request-columns': request.approvedSlot && !sameReplacement ? 3 : 2 }}><div><dt>Original session</dt><dd><SessionDetails slot={request.originalSlot} /></dd></div><div><dt>{sameReplacement ? 'Requested & approved' : 'Requested session'}</dt><dd>{request.replacementSlot ? <SessionDetails slot={request.replacementSlot} /> : 'Advisor to choose'}</dd></div>{request.approvedSlot && !sameReplacement && <div><dt>Approved session</dt><dd><SessionDetails slot={request.approvedSlot} /></dd></div>}</dl>
+      {(request.preferenceNote || request.responseNote) && <div className="request-notes">
+        {request.preferenceNote && <p className="request-note"><span>Student preference</span>{request.preferenceNote}</p>}
+        {request.responseNote && <p className="request-note"><span>Response</span>{request.responseNote}</p>}
+      </div>}
+      {request.status === 'Pending' && status === 'Ready for Student Review' && selectedId !== request._id && <button type="button" className="btn btn-secondary btn-sm request-open-action" disabled={busy} onClick={() => { setSelectedId(request._id); setNote(''); setMessage('') }}>Review request</button>}
+      {selectedId === request._id && status === 'Ready for Student Review' && <div className="stack request-decision">
         {loadingOptions && <Loading label="Checking current capacities and clashes..." />}
         <label className="field"><span className="field-label">Exact replacement to approve</span><select value={replacement} disabled={busy || loadingOptions} onChange={event => setReplacement(event.target.value)}><option value="">Choose a replacement session</option>{alternatives.map(slot => <option key={slot.id} value={slot.id} disabled={slot.conflict || slot.remainingCapacity < 1}>{sessionLabel(slot)} · {slot.conflict ? 'Timetable clash' : `${slot.remainingCapacity} seats left`}{slot.requested ? ' · Requested by student' : ''}</option>)}</select></label>
         <label className="field"><span className="field-label">Response note <small>(optional)</small></span><textarea rows={2} maxLength={2000} value={note} onChange={event => setNote(event.target.value)} disabled={busy} placeholder="Add a short response for the student." /></label>
         <div className="slot-row-actions"><button type="button" className="btn btn-primary" disabled={busy || loadingOptions || !chosen || chosen.conflict || chosen.remainingCapacity < 1} onClick={() => decide('approve')}>{busy ? 'Saving...' : 'Approve selected session'}</button><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => decide('reject')}>Reject request</button><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setSelectedId('')}>Close</button></div>
       </div>}
-    </article>)}</div>
+    </article>
+  }
+  return <section className="draft-section" id={`session-requests-${studentId}`} aria-label="Student session-change requests">
+    <div className="workflow-checks-heading"><div className="request-section-heading"><h3>Student session-change requests {pending > 0 && <Badge tone="warning">{pending} Pending</Badge>}</h3>{requests && pending === 0 && <span>No pending requests</span>}</div><button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setReload(value => value + 1)}>Refresh</button></div>
+    {error && <ErrorNotice title="Request could not be completed" error={error} />}
+    {message && <Notice tone="success">{message}</Notice>}
+    {!requests && !error && <Loading label="Loading session-change requests..." />}
+    {requests && <>
+      {pendingRequests.length > 0 && <PaginatedList noun="pending requests" defaultPageSize={3} pageSizes={[3, 5, 10]} className="request-list">{pendingRequests.map(requestCard)}</PaginatedList>}
+      {pastRequests.length > 0 && <details className="request-history" open={pending === 0}><summary>Request history ({pastRequests.length})</summary><PaginatedList noun="past requests" defaultPageSize={3} pageSizes={[3, 5, 10]} className="request-list">{pastRequests.map(requestCard)}</PaginatedList></details>}
+    </>}
   </section>
 }

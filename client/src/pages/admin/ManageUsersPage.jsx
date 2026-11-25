@@ -71,7 +71,7 @@ export default function ManageUsersPage() {
             {users.length === 0 ? 'Accounts appear here once they are added to the database.' : 'Try a different search, role or status.'}
           </EmptyState>
         ) : (
-          <DataTable>
+          <DataTable layout="list">
             <thead><tr><th scope="col">User</th><th scope="col">Role</th><th scope="col">Account</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>{visible.map((user) => {
               const name = user.fullName || user.email
@@ -90,7 +90,6 @@ export default function ManageUsersPage() {
             })}</tbody>
           </DataTable>
         )}
-      {!loading && !error && <p className="count-note">Showing {visible.length} of {users.length} accounts</p>}
     </div>
   )
 }

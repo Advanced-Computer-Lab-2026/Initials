@@ -26,10 +26,10 @@ function rowProps(label, open) {
   }
 }
 
-export function PendingStudentsTable({ students }) {
+export function PendingStudentsTable({ students, header }) {
   const openStudent = useOpenStudent()
   return (
-    <DataTable>
+    <DataTable headerContent={header} layout="list" defaultPageSize={5} pageSizes={[5, 10, 20]}>
       <thead>
         <tr>
           <th scope="col">Student</th>
@@ -47,7 +47,7 @@ export function PendingStudentsTable({ students }) {
             <td><span className="cell-title">{student.fullName}</span><span className="cell-sub">{student.studentId}</span></td>
             <td className="nowrap">{student.studentType}</td>
             <td className="nowrap">{student.advisor?.name ?? '—'}</td>
-            <td><Badge plain>{student.workflowStatus ?? 'No schedule yet'}</Badge></td>
+            <td><Badge tone={student.blockingStep ? 'warning' : 'success'}>{student.workflowStatus ?? 'No schedule yet'}</Badge></td>
             <td>{student.blockingStep ?? '—'}</td>
             <td className="nowrap">{student.pendingRequestCount > 0 ? student.pendingRequestCount : '—'}</td>
             <td className="nowrap">{formatDate(student.lastUpdatedAt)}</td>
@@ -58,10 +58,10 @@ export function PendingStudentsTable({ students }) {
   )
 }
 
-export function PendingRequestsTable({ requests }) {
+export function PendingRequestsTable({ requests, header }) {
   const openStudent = useOpenStudent()
   return (
-    <DataTable>
+    <DataTable headerContent={header} layout="list" defaultPageSize={5} pageSizes={[5, 10, 20]}>
       <thead>
         <tr>
           <th scope="col">Student</th>

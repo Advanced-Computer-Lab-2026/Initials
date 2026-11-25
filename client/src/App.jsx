@@ -121,7 +121,7 @@ function App() {
         <Route element={<AppShell />}>
           <Route path="/students" element={<StudentWorkflowList />} />
           <Route path="/student-search" element={<StudentSearch />} />
-          <Route path="/students/:id" element={<StudentDetails />} />
+          <Route path="/students/:id/:section?" element={<StudentDetails />} />
           <Route path="/extra-hours-financial-records" element={<ExtraHoursFinancialRecordsPage />} />
         </Route>
         <Route path="/student-workflow.html" element={<LegacyStudentRedirect page="workflow" />} />
@@ -138,7 +138,7 @@ function App() {
           <Route path="users" element={<ManageUsersPage />} />
           <Route path="students" element={<StudentWorkflowList />} />
           <Route path="student-search" element={<StudentSearch />} />
-          <Route path="students/:id" element={<StudentDetails />} />
+          <Route path="students/:id/:section?" element={<StudentDetails />} />
           <Route path="extra-hours-financial-records" element={<ExtraHoursFinancialRecordsPage />} />
           <Route path="schedule-history" element={<ScheduleHistoryPage />} />
           <Route path="profile" element={<Profile />} />

@@ -1,6 +1,6 @@
 import DataTable from '../../components/DataTable'
 import { Badge } from '../../components/ui'
-import { formatDate } from '../student-workflow/studentFormat.js'
+import { formatDate, formatWorkflowAction } from '../student-workflow/studentFormat.js'
 
 const TONES = { PROCESSED: 'success', REOPENED: 'warning' }
 
@@ -8,7 +8,7 @@ const TONES = { PROCESSED: 'success', REOPENED: 'warning' }
 // The history is only ever read here: entries cannot be edited or deleted.
 function ScheduleHistoryTable({ entries, onOpenStudent }) {
   return (
-    <DataTable>
+    <DataTable layout="list" paginate={false}>
       <thead>
         <tr>
           <th scope="col">Student ID</th>
@@ -40,7 +40,7 @@ function ScheduleHistoryTable({ entries, onOpenStudent }) {
               })}
             >
               <td className="nowrap"><span className="cell-title">{entry.student.studentId ?? '—'}</span>{entry.student.fullName && <span className="cell-sub">{entry.student.fullName}</span>}</td>
-              <td><Badge tone={TONES[entry.action]}>{entry.actionLabel}</Badge></td>
+              <td><Badge tone={TONES[entry.action]}>{formatWorkflowAction(entry.action || entry.actionLabel)}</Badge></td>
               <td className="nowrap">{entry.scheduleVersion ? `Version ${entry.scheduleVersion}` : '—'}</td>
               <td>{entry.staff ? <><span className="cell-title">{entry.staff.fullName}</span><span className="cell-sub">{entry.staff.email ?? '—'}</span></> : '—'}</td>
               <td className="nowrap">{entry.staff?.role ?? '—'}</td>

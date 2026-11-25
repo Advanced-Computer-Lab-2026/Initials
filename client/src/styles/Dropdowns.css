@@ -1,0 +1,43 @@
+/* Shared single-choice controls; multi-select lists retain their list layout. */
+:root {
+  --dropdown-text: var(--accent);
+  --dropdown-background: var(--accent-soft);
+  --dropdown-hover: var(--bg-raised);
+}
+:root select:not([multiple], [size]) {
+  appearance: none;
+  border-color: var(--dropdown-text);
+  border-radius: 10px;
+  background-color: var(--dropdown-background);
+  color: var(--dropdown-text);
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235a7266' stroke-width='1.7' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+:root select:not([multiple], [size]):hover:not(:disabled) { background-color: var(--dropdown-hover); }
+:root select:not([multiple], [size]):is([aria-invalid="true"], :user-invalid) { border-color: var(--danger); }
+:root select:not([multiple], [size])::picker-icon { display: none; }
+:root select:not([multiple], [size]) option { background: var(--chrome-bg); color: var(--chrome-text); }
+
+@supports (appearance: base-select) {
+  :root select:not([multiple], [size]),
+  :root select:not([multiple], [size])::picker(select) { appearance: base-select; }
+  :root select:not([multiple], [size]) { display: inline-flex; align-items: center; }
+  :root select:not([multiple], [size])::picker(select) {
+    background: var(--chrome-bg);
+    color: var(--chrome-text);
+    border: 1px solid var(--chrome-line);
+    border-radius: 12px;
+    padding: 5px;
+    box-shadow: var(--shadow-pop);
+    max-height: min(320px, 60dvh);
+    overflow-y: auto;
+    scrollbar-color: var(--chrome-muted) var(--chrome-bg);
+  }
+  :root select:not([multiple], [size]) option { border-radius: 8px; padding: 8px 12px; }
+  :root select:not([multiple], [size]) option:is(:hover, :focus-visible):not(:disabled) { background: var(--chrome-hover); color: var(--chrome-text); }
+  :root select:not([multiple], [size]) option:checked { background: var(--chrome-mark-bg); color: var(--chrome-mark-text); }
+  :root select:not([multiple], [size]) option:disabled { color: var(--chrome-muted); opacity: .6; }
+  :root select:not([multiple], [size]) optgroup { color: var(--chrome-text); }
+}

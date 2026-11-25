@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
+import '../GroupsWorkspace.css'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { useApiQuery } from '../hooks/useApiQuery'
 import WeeklySchedule from '../components/WeeklySchedule'
 import SlotOption from '../components/SlotOption'
+import GroupSaveFeedback from '../components/GroupSaveFeedback'
 import {
   EmptyState,
   ErrorNotice,
@@ -29,6 +31,8 @@ export default function TutorialEditorPage() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
   const [unpublishing, setUnpublishing] = useState(false);
+  const [activeTab, setActiveTab] = useState('sessions');
+  const [activeCourse, setActiveCourse] = useState('');
 
   const existing = useApiQuery(isEdit ? `/schedule-templates/${params.templateId}` : null);
   const template = existing.data?.template;
@@ -117,7 +121,10 @@ export default function TutorialEditorPage() {
         const required = offering.requiredSessions[type];
         const count = chosen.filter((slot) => slot.type === type).length;
         if (count !== required) {
-          list.push(`${offering.courseCode}: choose ${required} ${type}(s) (${count} selected).`);
+          const options = offering.own.filter(slot => slot.type === type);
+          list.push(options.length === 0
+            ? `${offering.courseCode}: no ${type} sessions are available for tutorial ${tutorialNumber}. Ask an administrator to add them in Course offerings.`
+            : `${offering.courseCode}: select ${required} ${type} ${required === 1 ? 'session' : 'sessions'}. ${count} selected.`);
         }
       }
       for (const slot of chosen) {
@@ -131,7 +138,7 @@ export default function TutorialEditorPage() {
       list.push(
         `${first.courseCode} ${TYPE_LABEL[first.type].toLowerCase()} and ${second.courseCode} ${TYPE_LABEL[
           second.type
-        ].toLowerCase()} overlap on ${first.day}.`,
+        ].toLowerCase()} overlap on ${first.day}. Choose a different session.`,
       );
     }
     return list;
@@ -215,12 +222,13 @@ export default function TutorialEditorPage() {
   if (!group) return <LoadingBlock label="Loading tutorial" />;
 
   const workweekOff = daysOff.filter((day) => day !== 'Friday');
+  const shownCourse = offerings.find(offering => offering.id === activeCourse) ?? offerings[0];
 
   return (
-    <form onSubmit={handleSave} noValidate>
+    <form className="groups-workspace group-editor tutorial-editor" onSubmit={handleSave} noValidate>
       <PageHeader
         title={isEdit ? `Tutorial ${tutorialNumber}` : `New tutorial in group ${group.groupNumber}`}
-        description={`${group.major} semester ${group.semester}, ${group.term.name}. Group ${group.groupNumber} owns tutorials ${group.tutorialRange.from}–${group.tutorialRange.to}.`}
+        description={`${group.major} · Semester ${group.semester} · ${group.term.name}`}
         actions={
           <Link to="/coordinator/groups" className={buttonSecondary}>
             Back to groups
@@ -244,13 +252,13 @@ export default function TutorialEditorPage() {
         </div>
       )}
 
-      <fieldset disabled={readOnly} className="space-y-8">
-        <section aria-labelledby="tutorial-details" className="grid gap-4 rounded-lg border border-line bg-surface p-4 sm:grid-cols-[14rem_1fr]">
+      <div className="group-editor-sections">
+        <section aria-labelledby="tutorial-details" className="group-tutorial-details">
           <h2 id="tutorial-details" className="sr-only">
             Details
           </h2>
-          <Field label="Tutorial number" htmlFor="tutorialNumber" hint={`Free numbers in group ${group.groupNumber}.`}>
-            <select id="tutorialNumber" className={inputClass} value={tutorialNumber} onChange={changeNumber}>
+          <Field label="Tutorial number" htmlFor="tutorialNumber">
+            <select id="tutorialNumber" className={inputClass} value={tutorialNumber} onChange={changeNumber} disabled={readOnly}>
               <option value="">Choose a tutorial</option>
               {numberOptions.map((number) => (
                 <option key={number} value={number}>
@@ -262,7 +270,7 @@ export default function TutorialEditorPage() {
           <div className="text-sm">
             <p className="mb-1 font-medium">From group {group.groupNumber}</p>
             <p className="text-muted">
-              {lectureSessions.length} shared lecture(s). Days off:{' '}
+              {lectureSessions.length} shared {lectureSessions.length === 1 ? 'lecture' : 'lectures'}. Days off:{' '}
               {workweekOff.length ? `${workweekOff.join(', ')} and Friday` : 'Friday only'}.{' '}
               <Link to={`/coordinator/groups/${group.id}/edit`} className="font-medium text-brand underline">
                 Change in the group
@@ -270,21 +278,29 @@ export default function TutorialEditorPage() {
             </p>
           </div>
         </section>
-
-        <section aria-labelledby="own-sessions">
+      </div>
+      <div className="group-editor-tabs" role="tablist" aria-label="Tutorial editor">
+        {['sessions', 'timetable'].map((tab, index) => <button key={tab} type="button" role="tab" id={`tutorial-tab-${tab}`} aria-selected={activeTab === tab} aria-controls={`tutorial-panel-${tab}`} tabIndex={activeTab === tab ? 0 : -1} onClick={() => setActiveTab(tab)} onKeyDown={event => {
+          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+          event.preventDefault();
+          const next = event.key === 'Home' ? 'sessions' : event.key === 'End' ? 'timetable' : index === 0 ? 'timetable' : 'sessions';
+          setActiveTab(next); document.getElementById(`tutorial-tab-${next}`)?.focus();
+        }}>{tab === 'sessions' ? 'Tutorial & lab sessions' : 'Timetable'}</button>)}
+      </div>
+      <div role="tabpanel" id="tutorial-panel-sessions" aria-labelledby="tutorial-tab-sessions" hidden={activeTab !== 'sessions'}>
+        <section aria-labelledby="own-sessions" className="group-session-section">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 id="own-sessions" className="text-lg font-bold">
-                Tutorial and lab sessions
+                Sessions for tutorial {tutorialNumber || '…'}
               </h2>
-              <p className="text-sm text-muted">Only sessions numbered for tutorial {tutorialNumber || '…'} are listed.</p>
             </div>
             {tutorialNumber && offerings.length > 0 && (
               <div className="flex flex-wrap gap-2">
-                <button type="button" className={buttonSecondary} onClick={fillTutorial}>
-                  Use tutorial {tutorialNumber} sessions
+                <button type="button" className={buttonSecondary} onClick={fillTutorial} disabled={readOnly}>
+                  Select required sessions
                 </button>
-                <button type="button" className={buttonSecondary} onClick={() => setSelected([])} disabled={selected.length === 0}>
+                <button type="button" className={buttonSecondary} onClick={() => setSelected([])} disabled={readOnly || selected.length === 0}>
                   Clear all
                 </button>
               </div>
@@ -292,16 +308,22 @@ export default function TutorialEditorPage() {
           </div>
 
           {!tutorialNumber ? (
-            <EmptyState title="Choose a tutorial number first">
-              Each tutorial has its own tutorial and lab sessions, so pick the number to see them.
-            </EmptyState>
+            <div className="group-session-empty"><EmptyState boxed={false} title="Choose a tutorial number">Available sessions will appear here.</EmptyState></div>
           ) : offeringsQuery.loading && !offeringsQuery.data ? (
             <LoadingBlock label="Loading sessions" />
           ) : offeringsQuery.error ? (
             <ErrorNotice error={offeringsQuery.error} onRetry={offeringsQuery.reload} />
+          ) : offerings.length === 0 ? (
+            <div className="group-session-empty"><EmptyState boxed={false} title="No sessions available">Check the group's lectures and published course offerings.</EmptyState></div>
           ) : (
-            <div className="grid gap-4 lg:grid-cols-2">
-              {offerings.map((offering) => {
+            <>
+            <label className="group-course-picker" htmlFor="tutorial-course"><span className="field-label">Course</span>
+              <select id="tutorial-course" value={shownCourse?.id ?? ''} onChange={event => setActiveCourse(event.target.value)}>
+                {offerings.map(offering => <option key={offering.id} value={offering.id}>{offering.courseCode} — {offering.courseName}{offering.required ? '' : ' (optional)'}</option>)}
+              </select>
+            </label>
+            <div className="group-course-options">
+              {offerings.filter(offering => offering.id === shownCourse?.id).map((offering) => {
                 const chosen = offering.own.filter((slot) => selectedIds.has(slot.id));
                 const complete = OWN_TYPES.every(
                   (type) => chosen.filter((slot) => slot.type === type).length === offering.requiredSessions[type],
@@ -311,7 +333,7 @@ export default function TutorialEditorPage() {
                     ? { text: 'Optional', className: 'text-muted' }
                     : complete
                       ? { text: 'Complete', className: 'text-success' }
-                      : { text: 'Incomplete', className: 'text-danger' };
+                      : { text: 'Sessions needed', className: 'text-brand' };
 
                 return (
                   <article key={offering.id} className="rounded-lg border border-line bg-surface">
@@ -340,12 +362,10 @@ export default function TutorialEditorPage() {
                         return (
                           <fieldset key={type}>
                             <legend className="mb-2 text-xs font-semibold text-muted">
-                              {TYPE_LABEL[type]}, choose {offering.requiredSessions[type]}
+                              {TYPE_LABEL[type]} sessions · {chosen.filter(slot => slot.type === type).length} of {offering.requiredSessions[type]} selected
                             </legend>
                             {options.length === 0 ? (
-                              <p className="text-sm text-danger">
-                                No {type} sessions exist for tutorial {tutorialNumber} yet.
-                              </p>
+                              <div className="group-session-empty"><strong>No {type} sessions available</strong><span>Tutorial {tutorialNumber} · {offering.courseCode}</span></div>
                             ) : (
                               <div className="grid gap-2 sm:grid-cols-2">
                                 {options.map((slot) => (
@@ -363,37 +383,25 @@ export default function TutorialEditorPage() {
                           </fieldset>
                         );
                       })}
+                      {OWN_TYPES.every(type => offering.requiredSessions[type] === 0) && <div className="group-session-empty"><strong>No tutorial or lab sessions required</strong><span>This course uses the group's shared lectures.</span></div>}
                     </div>
                   </article>
                 );
               })}
             </div>
+            </>
           )}
         </section>
-      </fieldset>
-
-      <section aria-labelledby="tutorial-preview" className="mt-8">
-        <h2 id="tutorial-preview" className="mb-3 text-lg font-bold">
-          Weekly preview
-        </h2>
-        <WeeklySchedule sessions={sessions} conflictIds={conflicts.ids} offDays={[...daysOff, 'Friday']} />
-      </section>
+      </div>
+      <div role="tabpanel" id="tutorial-panel-timetable" aria-labelledby="tutorial-tab-timetable" hidden={activeTab !== 'timetable'} className="group-timetable-panel">
+        <WeeklySchedule compactEmptyDays sessions={sessions} conflictIds={conflicts.ids} offDays={[...daysOff, 'Friday']} />
+      </div>
 
       {!readOnly && (
-        <div className="sticky bottom-0 z-10 mt-8 border-t border-line bg-page">
+        <div className="group-save-bar">
           <div className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="min-w-0 flex-1 text-sm" aria-live="polite">
-              {saveError ? (
-                <p className="font-medium text-danger">{saveError.message}</p>
-              ) : issues.length > 0 ? (
-                <p className="text-danger">
-                  <span className="font-semibold">To fix: </span>
-                  {issues.slice(0, 2).join(' ')}
-                  {issues.length > 2 && ` And ${issues.length - 2} more.`}
-                </p>
-              ) : (
-                <p className="text-success">{sessions.length} sessions in total, no conflicts. Ready to save.</p>
-              )}
+              <GroupSaveFeedback issues={issues} error={saveError}>Ready to save · {sessions.length} sessions, no clashes.</GroupSaveFeedback>
             </div>
             <button type="submit" className={buttonPrimary} disabled={saving || issues.length > 0}>
               {saving ? 'Saving…' : isEdit ? 'Save tutorial' : 'Create tutorial'}

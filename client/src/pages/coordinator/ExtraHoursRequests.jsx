@@ -1,3 +1,5 @@
+import DataTable from '../../components/DataTable'
+import Pagination from '../../components/Pagination'
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import api from '../../api/axios'
@@ -10,7 +12,6 @@ import { apiErrorMessage, formatDate, formatEGP } from '../../components/extraHo
 const FILTER_KEYS = ['advisor', 'decision', 'settlementOption', 'settlementStatus']
 const URL_KEYS = ['studentId', ...FILTER_KEYS, 'page']
 const STUDENT_ID_PATTERN = /^\d{2}-\d{4,5}$/
-const PAGE_SIZE = 20
 
 export default function ExtraHoursRequests() {
   const { user } = useAuth()
@@ -18,9 +19,10 @@ export default function ExtraHoursRequests() {
   const [searchParams, setSearchParams] = useSearchParams()
   const queryString = searchParams.toString()
 
+  const [pageSize, setPageSize] = useState(10)
   const [result, setResult] = useState(null)
   const [reloadKey, setReloadKey] = useState(0)
-  const requestKey = `${queryString}#${reloadKey}`
+  const requestKey = `${queryString}#${pageSize}#${reloadKey}`
   const [loaded, setLoaded] = useState({ key: null, error: '' })
   const status = loaded.key !== requestKey ? 'loading' : loaded.error ? 'error' : 'ready'
   const error = loaded.error
@@ -62,10 +64,10 @@ export default function ExtraHoursRequests() {
   useEffect(() => {
     if (!isCoordinator) return undefined
     let cancelled = false
-    const key = `${queryString}#${reloadKey}`
+    const key = `${queryString}#${pageSize}#${reloadKey}`
 
     const current = new URLSearchParams(queryString)
-    const params = { limit: PAGE_SIZE }
+    const params = { limit: pageSize }
     for (const key of URL_KEYS) {
       const value = current.get(key)
       if (value) params[key] = value
@@ -85,7 +87,7 @@ export default function ExtraHoursRequests() {
     return () => {
       cancelled = true
     }
-  }, [queryString, reloadKey, isCoordinator])
+  }, [queryString, pageSize, reloadKey, isCoordinator])
 
   function updateParams(changes) {
     const next = new URLSearchParams(searchParams)
@@ -139,7 +141,6 @@ export default function ExtraHoursRequests() {
   const selected = result?.requests.find((r) => String(r.id) === String(selectedId)) ?? null
   const total = result?.total ?? 0
   const page = result?.page ?? 1
-  const totalPages = result?.totalPages ?? 0
 
   return (
     <div className="page">
@@ -234,8 +235,7 @@ export default function ExtraHoursRequests() {
             {anyFilter ? ' these filters' : ''}
           </p>
 
-          <div className="table-wrap">
-            <table className="data-table">
+          <DataTable layout="list" paginate={false}>
               <caption>Extra-hours requests</caption>
               <thead>
                 <tr>
@@ -270,22 +270,9 @@ export default function ExtraHoursRequests() {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </DataTable>
 
-          {totalPages > 1 && (
-            <nav aria-label="Request pages" className="pagination">
-              <p className="count-note">Page {page} of {totalPages}</p>
-              <div className="pagination-controls">
-                <button type="button" className="btn btn-secondary btn-sm" disabled={page <= 1} onClick={() => updateParams({ page: String(page - 1) })}>
-                  Previous
-                </button>
-                <button type="button" className="btn btn-secondary btn-sm" disabled={page >= totalPages} onClick={() => updateParams({ page: String(page + 1) })}>
-                  Next
-                </button>
-              </div>
-            </nav>
-          )}
+          <Pagination page={page} pageSize={pageSize} totalItems={total} onPageChange={value => updateParams({ page: String(value) })} onPageSizeChange={size => { setPageSize(size); updateParams({ page: "1" }) }} noun="requests" />
         </>
       )}
 

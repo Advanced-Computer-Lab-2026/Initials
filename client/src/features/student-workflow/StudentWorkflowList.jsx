@@ -31,6 +31,7 @@ function StudentWorkflowList() {
   const [reload, setReload] = useState(0)
   const [availableFilters, setAvailableFilters] = useState({})
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(5)
   const [params, setParams] = useSearchParams()
   const search = params.get('q') ?? ''
   const filters = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.key, params.get(f.key) ?? ALL])), [params])
@@ -59,7 +60,6 @@ function StudentWorkflowList() {
   }, [students, search, filters, availableFilters])
 
   useEffect(() => { setPage(1) }, [search, params.toString()])
-  const pageSize = 10
   const pageStudents = visible.slice((page - 1) * pageSize, page * pageSize)
 
   function setSearch(value) {
@@ -90,9 +90,8 @@ function StudentWorkflowList() {
           <EmptyState title={students.length === 0 ? 'No students yet' : 'No students match'}>
             {students.length === 0 ? 'Students appear here once their accounts exist.' : 'Try a different search, or remove a filter.'}
           </EmptyState>
-        ) : <><StudentTable students={pageStudents} /><Pagination page={page} pageSize={pageSize} totalItems={visible.length} onPageChange={setPage} noun="students" /></>}
+        ) : <><StudentTable students={pageStudents} paginate={false} /><Pagination page={page} pageSize={pageSize} pageSizes={[5, 10, 20]} totalItems={visible.length} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1) }} noun="students" /></>}
 
-      {!loading && !error && visible.length <= pageSize && <p className="count-note" role="status">Showing {visible.length} of {students.length} students</p>}
     </div>
   )
 }

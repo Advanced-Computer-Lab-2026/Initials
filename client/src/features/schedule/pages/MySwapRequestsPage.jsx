@@ -1,3 +1,4 @@
+import PaginatedList from '../../../components/PaginatedList'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
@@ -136,9 +137,9 @@ export default function MySwapRequestsPage() {
         </EmptyState>
       ) : (
         <div className="space-y-4">
-          {requests.map((request) => (
+          <PaginatedList>{requests.map((request) => (
             <RequestCard key={request.id} request={request} onWithdrawn={query.reload} />
-          ))}
+          ))}</PaginatedList>
         </div>
       )}
     </>

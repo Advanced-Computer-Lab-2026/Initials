@@ -112,6 +112,7 @@ function AdvisingStudents() {
   const [filterOptions, setFilterOptions] = useState(() => demoMode ? getDemoFilterOptions() : emptyOptions)
   const [selectedId, setSelectedId] = useState('')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -165,7 +166,6 @@ function AdvisingStudents() {
     { key: 'pendingRequestType', label: 'Pending request', all: 'Any request', options: plain(filterOptions.pendingRequestTypes) },
   ].map((field) => ({ ...field, value: filters[field.key] }))
   const filtered = search !== '' || fields.some((field) => field.value !== '')
-  const pageSize = 10
   const pageStudents = students.slice((page - 1) * pageSize, page * pageSize)
 
   return (
@@ -190,7 +190,7 @@ function AdvisingStudents() {
             {filtered ? 'Try a different search, or remove a filter.' : 'Students appear here once they are marked as advising students.'}
           </EmptyState>
         ) : (
-          <DataTable>
+          <DataTable layout="list" paginate={false}>
             <thead><tr><th scope="col">Student</th><th scope="col">Major</th><th scope="col">Advisor</th><th scope="col">Schedule status</th><th scope="col">Waiting on</th><th scope="col">Updated</th></tr></thead>
             <tbody>{pageStudents.map((student) => (
               <tr
@@ -219,7 +219,7 @@ function AdvisingStudents() {
           </DataTable>
         )}
 
-      {!loading && !error && students.length > 0 && <Pagination page={page} pageSize={pageSize} totalItems={students.length} onPageChange={setPage} noun="students" />}
+      {!loading && !error && students.length > 0 && <Pagination page={page} pageSize={pageSize} totalItems={students.length} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1) }} noun="students" />}
     </div>
   )
 }

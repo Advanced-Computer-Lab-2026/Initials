@@ -75,11 +75,10 @@ function PendingWorkDashboard() {
   }
 
   const clearAll = () => setParams(grouping === GROUPINGS[0] ? {} : { group: grouping.key }, { replace: true })
-  const shown = sections.reduce((total, section) => total + (section.students ?? section.requests).length, 0)
   const noRequestsAnywhere = data?.summary.requestCount === 0
 
   return (
-    <div className="page">
+    <div className="page oversight-page pending-work-page">
       <PageHeader title="Pending work" description="Where every student stands, what is holding them up, and which requests are waiting for a decision." />
 
       {loading ? <Loading label="Loading pending work…" />
@@ -98,17 +97,8 @@ function PendingWorkDashboard() {
               </Notice>
             )}
 
-            <div>
-              <div className="segmented" role="group" aria-label="Group by">
-                {GROUPINGS.map((g) => (
-                  <button key={g.key} type="button" aria-pressed={g.key === grouping.key} onClick={() => setParam('group', g.key, GROUPINGS[0].key)}>
-                    {g.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             <FilterBar
+              toolbarContent={<div className="segmented" role="group" aria-label="Group by">{GROUPINGS.map(g => <button key={g.key} type="button" aria-pressed={g.key === grouping.key} onClick={() => setParam('group', g.key, GROUPINGS[0].key)}>{g.label}</button>)}</div>}
               search={search}
               onSearch={(value) => setParam('q', value, '')}
               placeholder="Search by name or student ID"
@@ -125,21 +115,20 @@ function PendingWorkDashboard() {
                 const heading = grouping.rows === 'students'
                   ? `${plural(rows.length, 'student')} · ${section.blockedCount} held up`
                   : plural(rows.length, 'request')
+                const groupHeader = <><h2 className="section-title" id={`group-${section.key}`}>{section.key}</h2><p className="section-note">{heading}</p></>
                 const nothingWaiting = grouping.rows === 'requests' && noRequestsAnywhere
                 return (
                   <section key={section.key} aria-labelledby={`group-${section.key}`}>
-                    <h2 className="section-title" id={`group-${section.key}`}>{section.key}</h2>
-                    <p className="section-note">{heading}</p>
+                    {rows.length === 0 && <header className="pending-group-heading">{groupHeader}</header>}
                     {rows.length === 0 ? (
                       <EmptyState title={nothingWaiting ? 'Nothing waiting' : 'No matches'}>
                         {nothingWaiting ? 'No requests of this type are waiting for action.' : 'Try a different search, or remove a filter.'}
                       </EmptyState>
-                    ) : grouping.rows === 'students' ? <PendingStudentsTable students={section.students} /> : <PendingRequestsTable requests={section.requests} />}
+                    ) : grouping.rows === 'students' ? <PendingStudentsTable header={groupHeader} students={section.students} /> : <PendingRequestsTable header={groupHeader} requests={section.requests} />}
                   </section>
                 )
               })}
 
-            <p className="count-note" role="status">Showing {plural(shown, grouping.rows === 'students' ? 'student' : 'request')}</p>
           </div>
         )}
     </div>

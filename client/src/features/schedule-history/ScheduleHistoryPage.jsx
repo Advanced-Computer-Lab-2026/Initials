@@ -103,8 +103,6 @@ function ScheduleHistoryPage() {
 
   // The details page offers a link back to this page, with the same filters and page number.
   const openStudent = (id) => navigate(detailsUrl(id, base), { state: { returnTo: location.pathname + location.search } })
-  const firstShown = data ? (data.page - 1) * data.pageSize + 1 : 0
-  const lastShown = data ? firstShown + data.entries.length - 1 : 0
 
   let content
   if (rangeError) {
@@ -133,7 +131,7 @@ function ScheduleHistoryPage() {
         <ScheduleHistoryTable entries={data.entries} onOpenStudent={openStudent} />
         <div className="toolbar">
           <button type="button" className="btn btn-secondary" disabled={data.page <= 1} onClick={() => goToPage(data.page - 1)}>Previous</button>
-          <span className="count-note" role="status">Showing {firstShown}–{lastShown} of {data.total} {filtered ? 'matching ' : ''}entries · Page {data.page} of {data.totalPages}</span>
+          <span className="count-note" role="status">Page {data.page} of {data.totalPages}</span>
           <button type="button" className="btn btn-secondary" disabled={data.page >= data.totalPages} onClick={() => goToPage(data.page + 1)}>Next</button>
         </div>
       </>
@@ -141,10 +139,10 @@ function ScheduleHistoryPage() {
   }
 
   return (
-    <div className="page">
+    <div className="page oversight-page schedule-audit-page">
       <PageHeader
         title="Schedule history"
-        description="Every time an advising student's schedule was processed or reopened, newest first. Select a row to open the student."
+        description="Processed and reopened schedules, newest first."
         actions={(
           <button
             type="button"

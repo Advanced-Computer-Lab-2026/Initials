@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getMyWallet } from '../api/wallet'
 import DataTable from '../components/DataTable'
+import FilterBar from '../components/FilterBar'
 import { EmptyState, ErrorNotice, Loading, PageHeader } from '../components/ui'
 
 const TYPE_LABELS = { credit: 'Refund', debit: 'Payment' }
@@ -12,6 +13,8 @@ export default function Wallet() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [reload, setReload] = useState(0)
+  const [search, setSearch] = useState('')
+  const [type, setType] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -23,6 +26,11 @@ export default function Wallet() {
   }, [reload])
 
   const transactions = wallet?.transactions || []
+  const visible = transactions.filter(transaction =>
+    (!type || transaction.type === type) &&
+    (!search.trim() || [transaction.relatedRef, TYPE_LABELS[transaction.type], transaction.amount]
+      .some(value => String(value ?? '').toLowerCase().includes(search.trim().toLowerCase())))
+  )
 
   return (
     <div className="page wallet-page">
@@ -43,10 +51,18 @@ export default function Wallet() {
 
           <section aria-labelledby="wallet-history">
             <h2 className="section-title" id="wallet-history" style={{ marginBottom: 12 }}>Transactions</h2>
+            {transactions.length > 0 && <FilterBar search={search} onSearch={setSearch}
+              searchLabel="Search wallet transactions" placeholder="Search by reference, type or amount"
+              fields={[{ key: 'type', label: 'Transaction type', value: type, all: 'All transactions', options: [
+                { value: 'credit', text: 'Refunds' }, { value: 'debit', text: 'Payments' },
+              ] }]}
+              onChange={(_, value) => setType(value)} onClear={() => { setSearch(''); setType('') }} />}
             {transactions.length === 0 ? (
               <EmptyState title="No transactions yet">Refunds and payments will be listed here as they happen.</EmptyState>
+            ) : visible.length === 0 ? (
+              <EmptyState title="No transactions match">Try a different search or clear the transaction filter.</EmptyState>
             ) : (
-              <DataTable>
+              <DataTable layout="list">
                 <thead>
                   <tr>
                     <th scope="col">Date</th>
@@ -57,7 +73,7 @@ export default function Wallet() {
                   </tr>
                 </thead>
                 <tbody>
-                  {transactions.map((transaction, index) => {
+                  {visible.map((transaction, index) => {
                     const isCredit = transaction.type === 'credit'
                     return (
                       <tr key={transaction._id || index}>

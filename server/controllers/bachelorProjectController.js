@@ -202,8 +202,13 @@ async function saveNormalBachelorPlan(req, res, next) {
       await lockNormalPlan(student, session)
       if (student.bachelorSemester === projectSemester) return
       const schedules = await StudentSchedule.find({ student: student._id }).session(session).lean()
-      if (schedules.some(schedule => schedule.bachelorProject?.season || (schedule.status === 'Draft' && schedule.courses?.length))) {
-        throw Object.assign(new Error('Choose the project semester before adding the project or selecting draft courses. Existing schedules were preserved.'), { status: 409 })
+      const savedSemester = normalBachelorPlan(student).projectSemester
+      if (schedules.some(schedule => schedule.bachelorProject?.season)) {
+        throw Object.assign(new Error(`The bachelor project is already recorded in a schedule. Its semester cannot be changed here. The saved choice is semester ${savedSemester}.`), { status: 409 })
+      }
+      const draftsWithCourses = schedules.filter(schedule => schedule.status === 'Draft' && schedule.courses?.length)
+      if (draftsWithCourses.length) {
+        throw Object.assign(new Error(`Cannot switch to semester ${projectSemester}: this student has courses saved in ${draftsWithCourses.length === 1 ? 'a draft schedule' : `${draftsWithCourses.length} draft schedules`}. Remove those courses from the drafts first, then choose the new project semester. The saved choice is still semester ${savedSemester}.`), { status: 409 })
       }
       await Student.updateOne({ _id: student._id }, { $set: { bachelorSemester: projectSemester } }, { session, runValidators: true })
     })

@@ -1,5 +1,8 @@
 import { TermPicker } from '../components/ScheduleLayout';
-import DataTable from '../../../components/DataTable'
+import PaginatedList from '../../../components/PaginatedList'
+import Icon from '../../../components/Icon'
+import { Badge } from '../../../components/ui'
+import '../GroupsWorkspace.css'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { api } from '../api'
@@ -11,7 +14,6 @@ import {
   LoadingBlock,
   Notice,
   PageHeader,
-  StatusPill,
   buttonPrimary,
   buttonQuiet,
   buttonSecondary,
@@ -20,10 +22,12 @@ import {
 import { TUTORIALS_PER_GROUP } from '../utils/groups'
 
 export default function GroupsPage() {
-  const { termId, term } = useScheduleSession();
+  const { termId } = useScheduleSession();
   const location = useLocation();
 
   const [major, setMajor] = useState('');
+  const [search, setSearch] = useState('');
+  const [selectedTutorials, setSelectedTutorials] = useState({});
   const [busyId, setBusyId] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [notice, setNotice] = useState(location.state?.notice ?? null);
@@ -34,6 +38,10 @@ export default function GroupsPage() {
 
   const { data, error, loading, reload } = useApiQuery(termId ? `/lecture-groups?${params}` : null);
   const groups = data?.groups ?? [];
+  const visibleGroups = groups.filter(group =>
+    `${group.major} semester ${group.semester} group ${group.groupNumber} ${group.courseCodes.join(' ')}`
+      .toLowerCase().includes(search.trim().toLowerCase()),
+  );
 
   async function runAction(id, request, successMessage) {
     setBusyId(id);
@@ -69,18 +77,22 @@ export default function GroupsPage() {
   }
 
   return (
-    <>
+    <div className="groups-workspace">
       <PageHeader
         title="Groups and tutorials"
-        description="Open a group to manage its tutorials. Publish a tutorial when it is ready for student placement."
         actions={
           <Link to="/coordinator/groups/new" className={buttonPrimary}>
-            New group
+            <Icon name="plus" /> New group
           </Link>
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-end gap-4">
+      <div className="groups-toolbar">
+        <label className="groups-search">
+          <span className="sr-only">Search groups or courses</span>
+          <Icon name="search" />
+          <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search groups or courses" />
+        </label>
         <TermPicker />
         <label className="text-sm">
           <span className="mb-1 block font-medium">Major</span>
@@ -115,28 +127,30 @@ export default function GroupsPage() {
           Start with a group: choose its lectures and days off. Then add tutorials to it.
         </EmptyState>
       ) : (
-        <div className="space-y-2">
-          {groups.map((group) => {
+        <PaginatedList className="groups-list" defaultPageSize={6} showPageSize={false} noun="groups">
+          {visibleGroups.map((group) => {
             const full = group.tutorials.length >= TUTORIALS_PER_GROUP;
             const workweekOff = group.daysOff.filter((day) => day !== 'Friday');
+            const tutorial = group.tutorials.find(item => item.id === selectedTutorials[group.id]) ?? group.tutorials[0];
 
             return (
-              <details key={group.id} name="schedule-group" className="panel overflow-hidden" aria-labelledby={`group-${group.id}`}>
-                <summary className="group-summary"><strong id={`group-${group.id}`}>{group.major} / Semester {group.semester} / Group {group.groupNumber}</strong><span>{group.tutorials.length} / {TUTORIALS_PER_GROUP} tutorials</span></summary>
-                <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-paper/60 px-4 py-3">
-                  <div>
-                    <p className="text-sm text-muted">
-                      Tutorials {group.tutorialRange.from}–{group.tutorialRange.to}. Lectures:{' '}
-                      {group.courseCodes.join(', ') || 'none'}. Days off:{' '}
-                      {workweekOff.length ? `${workweekOff.join(', ')} and Friday` : 'Friday only'}.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
+              <section key={group.id} className="groups-item" aria-labelledby={`group-${group.id}`}>
+                <header className="groups-summary">
+                  <span className="groups-symbol"><Icon name="users" /></span>
+                  <span className="groups-identity"><strong id={`group-${group.id}`}>Group {group.groupNumber}</strong><span>{group.major} · Semester {group.semester}</span></span>
+                  <span className="groups-tutorial-count"><span>Tutorial range {group.tutorialRange.from}–{group.tutorialRange.to}</span><span>{group.tutorials.length} of {TUTORIALS_PER_GROUP} tutorials</span></span>
+                </header>
+                <div className="groups-detail-header">
+                  <dl className="groups-metadata">
+                    <div><dt>Lectures</dt><dd>{group.courseCodes.join(', ') || 'None selected'}</dd></div>
+                    <div><dt>Days off</dt><dd>{[...workweekOff, 'Friday'].join(', ')}</dd></div>
+                  </dl>
+                  <div className="groups-actions">
                     <Link to={`/coordinator/groups/${group.id}/edit`} className={buttonSecondary}>
                       Edit group
                     </Link>
                     {full ? (
-                      <span className={`${buttonPrimary} pointer-events-none opacity-50`} aria-disabled="true">
+                      <span className="groups-full">
                         All {TUTORIALS_PER_GROUP} tutorials exist
                       </span>
                     ) : (
@@ -145,35 +159,26 @@ export default function GroupsPage() {
                       </Link>
                     )}
                   </div>
-                </header>
+                </div>
 
                 {group.tutorials.length === 0 ? (
-                  <p className="px-4 py-6 text-sm text-muted">
-                    No tutorials yet. Add one to pick its tutorial and lab sessions.
+                  <p className="groups-empty">
+                    No tutorials yet. Add a tutorial to select its sessions.
                   </p>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <DataTable flush>
-                      <thead className="text-muted">
-                        <tr>
-                          <th scope="col" className="px-4 py-2 font-medium">Tutorial</th>
-                          <th scope="col" className="px-4 py-2 font-medium">Sessions</th>
-                          <th scope="col" className="px-4 py-2 font-medium">Status</th>
-                          <th scope="col" className="px-4 py-2 text-right font-medium">
-                            <span className="sr-only">Actions</span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-line">
-                        {group.tutorials.map((tutorial) => (
-                          <tr key={tutorial.id}>
-                            <td className="px-4 py-2 font-semibold">T{tutorial.studyGroup}</td>
-                            <td className="px-4 py-2 tabular-nums text-muted">{tutorial.slotCount}</td>
-                            <td className="px-4 py-2">
-                              <StatusPill published={tutorial.isPublished} />
-                            </td>
-                            <td className="px-4 py-2">
-                              <div className="flex justify-end gap-1">
+                  <ul className="groups-tutorials">
+                          <li key={tutorial.id}>
+                            <div className="groups-tutorial-identity">
+                              <label className="sr-only" htmlFor={`tutorial-${group.id}`}>Tutorial for {group.major} semester {group.semester}, group {group.groupNumber}</label>
+                              <select id={`tutorial-${group.id}`} value={tutorial.id} onChange={event => setSelectedTutorials(current => ({ ...current, [group.id]: event.target.value }))}>
+                                {group.tutorials.map(item => <option key={item.id} value={item.id}>Tutorial {item.studyGroup}</option>)}
+                              </select>
+                              <span>{tutorial.slotCount} sessions</span>
+                            </div>
+                            <div>
+                              <Badge tone={tutorial.isPublished ? 'success' : 'warning'}>{tutorial.isPublished ? 'Published' : 'Draft'}</Badge>
+                            </div>
+                              <div className="groups-actions">
                                 <Link to={`/coordinator/tutorials/${tutorial.id}/edit`} className={buttonQuiet}>
                                   {tutorial.isPublished ? 'View' : 'Edit'}
                                 </Link>
@@ -196,18 +201,15 @@ export default function GroupsPage() {
                                   </button>
                                 )}
                               </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </DataTable>
-                  </div>
+                          </li>
+                  </ul>
                 )}
-              </details>
+              </section>
             );
           })}
-        </div>
+        </PaginatedList>
       )}
-    </>
+      {groups.length > 0 && visibleGroups.length === 0 && <EmptyState title="No matching groups">Try another group number, semester or course code.</EmptyState>}
+    </div>
   );
 }

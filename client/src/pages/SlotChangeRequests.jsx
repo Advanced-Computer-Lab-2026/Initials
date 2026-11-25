@@ -1,3 +1,4 @@
+import PaginatedList from '../components/PaginatedList'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createSlotChangeRequest, getMySlotChangeRequests, withdrawSlotChangeRequest } from '../api/slotChangeRequests'
 import { Badge, EmptyState, ErrorNotice, Notice, PageHeader } from '../components/ui'
@@ -206,7 +207,7 @@ export default function SlotChangeRequests() {
         <EmptyState title="No slot-change requests yet">Requests you submit for a course slot will appear here with their status.</EmptyState>
       ) : (
         <div className="space-y-4">
-          {requests.map((request) => {
+          <PaginatedList>{requests.map((request) => {
             const course = request.courseOffering?.course
             return (
               <article key={request._id} className="panel">
@@ -246,7 +247,7 @@ export default function SlotChangeRequests() {
                 </div>
               </article>
             )
-          })}
+          })}</PaginatedList>
         </div>
       )}
     </>

@@ -7,7 +7,7 @@ import { slotAvailabilityMessage, slotsOverlap } from './slotSelectionFeedback'
 
 const types = [['lecture', 'Lectures'], ['tutorial', 'Tutorials'], ['lab', 'Labs']]
 
-export default function CourseSlotSelection({ studentId, termId, version, disabled, onSaved }) {
+export default function CourseSlotSelection({ studentId, termId, version, disabled, onSaved, selectionRequest }) {
   const [courses, setCourses] = useState(null)
   const [offeringId, setOfferingId] = useState('')
   const [data, setData] = useState(null)
@@ -18,6 +18,24 @@ export default function CourseSlotSelection({ studentId, termId, version, disabl
   const [reload, setReload] = useState(0)
   const [replacing, setReplacing] = useState(null)
   const errorRef = useRef(null)
+  const appliedRequest = useRef(null)
+
+  useEffect(() => {
+    let cancelled = false
+    async function selectRequestedCourse() {
+      await Promise.resolve()
+      if (cancelled || !courses || !selectionRequest || appliedRequest.current === selectionRequest) return
+      appliedRequest.current = selectionRequest
+      if (!courses.some(course => course.id === selectionRequest.offeringId)) return
+      setOfferingId(selectionRequest.offeringId)
+      setReplacing(null)
+      setSelected([])
+      setMessage('')
+      setError('')
+    }
+    selectRequestedCourse()
+    return () => { cancelled = true }
+  }, [courses, selectionRequest])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -71,20 +89,20 @@ export default function CourseSlotSelection({ studentId, termId, version, disabl
 
   const chosen = data?.slots.filter(slot => selected.includes(slot.id)) || []
   return <section className="draft-section course-times" aria-labelledby="course-times-title">
-    <h3 id="course-times-title">Course times</h3>
-    <p className="field-hint">Choose a saved course, then assign its weekly sessions. Partial assignments can be saved and completed later.</p>
+    <h3 id="course-times-title">Assign course times</h3>
     {error && <div ref={errorRef} tabIndex={-1}><ErrorNotice error={error} onRetry={() => { setError(''); setReload(value => value + 1) }} /></div>}
     {message && <Notice tone="success">{message}</Notice>}
     {!courses && !error && <Loading label="Loading saved courses..." />}
-    {courses?.length === 0 && <p className="field-hint">Add and save courses above to choose their times.</p>}
+    {courses?.length === 0 && <p className="field-hint">No courses in this draft.</p>}
     {courses?.length > 0 && <div className="stack">
       <label className="field course-times-picker"><span className="field-label">Course</span><select value={offeringId} disabled={saving || disabled} onChange={event => { setOfferingId(event.target.value); setReplacing(null); setData(null); setSelected([]); setMessage(''); setError('') }}>{courses.map(course => <option key={course.id} value={course.id}>{course.code} — {course.name}</option>)}</select></label>
       {!data && !error && <Loading label="Checking times and remaining seats..." />}
       {data && <>
-        {replacing && <p className="selection-help" role="status">Changing {replacing.type}: {replacing.day}, {replacing.startTime}–{replacing.endTime}. Choose one replacement below. Your original seat stays reserved until the change succeeds.</p>}
+        {replacing && <p className="selection-help" role="status">Replacing {replacing.type}: {replacing.day}, {replacing.startTime}–{replacing.endTime}.</p>}
         {data.blocked && <p className="selection-help">{data.blocked}</p>}
-        {disabled && <p className="selection-help">Finish saving your course selections before assigning times.</p>}
+        {disabled && <p className="selection-help">Unsaved course selections.</p>}
         {types.map(([type, label]) => {
+          if (data.required[type] === 0) return null
           const slots = data.slots.filter(slot => slot.type === type)
           const assignedCount = slots.filter(slot => slot.selected).length
           const selectedCount = chosen.filter(slot => slot.type === type).length

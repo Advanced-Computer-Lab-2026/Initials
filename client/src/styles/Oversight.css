@@ -1,0 +1,35 @@
+.oversight-page .record-list { border: 0; box-shadow: none; background: transparent; }
+.oversight-page .record-list tbody { gap: 10px; }
+.oversight-page .record-list tbody tr { grid-template-columns: minmax(200px, 1.4fr) repeat(3, minmax(110px, 1fr)); gap: 10px 20px; padding: 14px 18px; border: 1px solid var(--border-subtle); border-radius: var(--radius); background: var(--bg-surface); }
+.oversight-page .record-list tbody tr:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 12%, var(--bg-surface)); }
+.oversight-page .record-list td::before { margin-bottom: 3px; font-size: .73rem; }
+.oversight-page .record-list .cell-title { font-size: .9rem; font-weight: 600; }
+.oversight-page .record-list .cell-sub { font-size: .78rem; }
+.oversight-page .record-list td { font-size: .85rem; }
+.oversight-page .record-list td:nth-child(n+5) { padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+.oversight-page .record-list td .badge { white-space: normal; }
+.pending-work-page .stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0; border: 0; background: transparent; }
+.pending-work-page .stat-row > div { padding: 12px 16px; border: 0; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+.pending-work-page .stat-row > div:nth-child(2) { background: var(--warning-soft); color: var(--warning); }
+.pending-work-page .stat-row > div:nth-child(3) { background: var(--tutorial-soft); color: var(--tutorial); }
+.pending-work-page .stat-row dt { font-size: .8rem; color: inherit; }
+.pending-work-page .stat-row dd { font-size: 1.5rem; margin-top: 3px; }
+.pending-work-page .segmented { border: 1px solid var(--border-subtle); background: var(--bg-surface); padding: 4px; border-radius: 10px; gap: 4px; flex-wrap: wrap; }
+.pending-work-page .segmented button { border-radius: 7px; font-size: .85rem; padding: 8px 12px; }
+.pending-work-page .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.pending-work-page .section-title { display: inline-block; margin-right: 12px; font-size: 1rem; font-weight: 600; color: var(--accent); }
+.pending-work-page .section-note { display: inline-block; margin-bottom: 10px; font-size: .8rem; }
+.schedule-audit-page .record-list td:nth-child(7) { grid-column: span 2; }
+.schedule-audit-page .toolbar:last-child { justify-content: flex-end; margin-top: 12px; }
+@media (max-width: 1050px) { .oversight-page .record-list tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); } .oversight-page .record-list td:first-child { grid-column: 1 / -1; } }
+@media (max-width: 600px) { .oversight-page .record-list tbody tr { grid-template-columns: minmax(0, 1fr); padding: 12px 14px; } .schedule-audit-page .record-list td:nth-child(7) { grid-column: auto; } .pending-work-page .stat-row { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+.pending-work-page .filter-bar > .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.pending-work-page .filter-bar .search-field { flex: 1 1 260px; min-width: 180px; width: auto; }
+.pending-work-page .filter-bar .segmented { flex: 0 0 auto; margin: 0; }
+@media (max-width: 700px) { .pending-work-page .filter-bar .search-field { flex-basis: 100%; } .pending-work-page .filter-bar .segmented { flex: 1 1 auto; } }
+.pending-work-page .pending-group-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 10px; padding: 12px 16px; background: var(--accent-soft); border-radius: 10px; }
+.pending-work-page .pending-group-heading .section-title { margin: 0; font-size: 1.15rem; font-weight: 700; line-height: 1.4; color: var(--accent); }
+.pending-work-page .pending-group-heading .section-note { margin: 0; font-size: .8rem; color: var(--text-muted); }
+.pending-group-heading .pagination { margin: 0 0 0 auto; padding: 0; gap: 10px; border: 0; }
+.pending-group-heading .pagination .record-page-size { margin-left: 0; }
+.pending-group-heading .pagination button { min-height: 32px; padding: 5px 9px; }

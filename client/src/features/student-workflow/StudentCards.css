@@ -1,0 +1,56 @@
+.student-records { display: grid; gap: 10px; }
+.student-record {
+  position: relative;
+  container-type: inline-size;
+  padding: 12px 18px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  transition: border-color 150ms ease;
+}
+.student-record:hover { border-color: var(--accent); }
+.student-record:focus-within { outline: 2px solid var(--focus); outline-offset: 3px; }
+.student-record__header {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.1fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: 24px;
+}
+.student-record__identity { min-width: 0; }
+.student-record__name { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; font-size: 1.1rem; font-weight: 700; }
+.student-record__link { color: var(--text); text-decoration: none; }
+.student-record__link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.student-record__link:focus-visible { outline: none; }
+.student-record__email { margin: 2px 0 0; color: var(--text-muted); font-size: .875rem; overflow-wrap: anywhere; }
+.student-record__status { display: grid; justify-items: end; gap: 3px; flex-shrink: 0; }
+.student-record__status > span:first-child, .student-record dt { color: var(--text-muted); font-size: .75rem; font-weight: 400; }
+.student-record__academic { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 0; }
+.student-record dl > div { min-width: 0; }
+.student-record dt { margin-bottom: 2px; }
+.student-record dd { margin: 0; color: var(--text); font-size: .875rem; overflow-wrap: anywhere; }
+.student-record__academic dd { font-weight: 600; }
+.student-record__workflow {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr;
+  gap: 8px 20px;
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+@container (max-width: 950px) {
+  .student-record__header { grid-template-columns: minmax(0, 1fr) auto; gap: 14px 24px; }
+  .student-record__academic { grid-column: 1 / -1; grid-row: 2; }
+  .student-record__status { grid-column: 2; grid-row: 1; }
+}
+@media (max-width: 1100px) {
+  .student-record__header { grid-template-columns: minmax(0, 1fr) auto; gap: 14px 24px; }
+  .student-record__academic { grid-column: 1 / -1; grid-row: 2; }
+  .student-record__status { grid-column: 2; grid-row: 1; }
+}
+@media (max-width: 680px) {
+  .student-record { padding: 12px 14px; }
+  .student-record__header { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .student-record__status { grid-column: auto; grid-row: auto; justify-items: start; }
+  .student-record__academic { grid-column: auto; grid-row: auto; gap: 10px 20px; }
+  .student-record__workflow { grid-template-columns: 1fr; gap: 8px; }
+}

@@ -11,13 +11,13 @@ export default function MandatoryCourseCandidates({ studentId, request }) {
   return (
     <section className="panel" aria-labelledby="mandatory-candidates-heading">
       <div className="panel-header">
-        <div><h2 id="mandatory-candidates-heading">Mandatory courses</h2><p>Required courses this student failed or has not attended yet. Approved removals are left out.</p></div>
+        <h2 id="mandatory-candidates-heading">Required courses</h2>
       </div>
       <ResourceStatus resource={resource} label="mandatory courses" />
       {resource.data && (resource.data.candidates.length === 0
         ? <EmptyState boxed={false} title="No mandatory courses">This student has no failed or unattended required courses.</EmptyState>
         : (
-          <DataTable flush>
+          <DataTable flush paginate defaultPageSize={5} pageSizes={[5, 10, 20]} noun="courses">
             <caption>{resource.data.student.fullName}: mandatory courses</caption>
             <thead><tr><th scope="col">Course</th><th scope="col">Credit hours</th><th scope="col">Reason</th></tr></thead>
             <tbody>{resource.data.candidates.map((course) => (

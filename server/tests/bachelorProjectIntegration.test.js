@@ -227,7 +227,12 @@ test('Req 60 saves and reloads a project draft, enforces roles, and rejects inva
     assert.equal(normalView.studentType, 'Normal')
     assert.equal(normalView.canEdit, true)
     assert.equal((await normalDraft('/courses', 'POST', { termId: terms[0]._id, offeringId: offering._id })).status, 201)
-    assert.equal((await chooseProjectSemester(10)).status, 409) // Never reclassify an already selected schedule.
+    const blockedPlanChange = await chooseProjectSemester(10)
+    assert.equal(blockedPlanChange.status, 409)
+    const blockedPlanMessage = (await blockedPlanChange.json()).message
+    assert.match(blockedPlanMessage, /Cannot switch to semester 10/)
+    assert.match(blockedPlanMessage, /Remove those courses from the drafts first/)
+    assert.match(blockedPlanMessage, /still semester 8/)
     assert.equal((await request(accounts[1], body)).status, 200)
     assert.equal(saved.bachelorProject.season, 'Winter')
     assert.equal(saved.extraHours.total, 6)

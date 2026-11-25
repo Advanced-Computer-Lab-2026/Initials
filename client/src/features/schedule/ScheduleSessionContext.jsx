@@ -5,7 +5,7 @@ import { useStoredState } from './hooks/useStoredState'
 
 const ScheduleSessionContext = createContext(null);
 
-export function ScheduleSessionProvider({ children }) {
+export function ScheduleSessionProvider({ children, loadStudents = true }) {
   const { user } = useAuth();
   const isCoordinator = user.role === 'coordinator';
   const studentId = user.role === 'student' ? (user.id || user._id) : '';
@@ -37,7 +37,7 @@ export function ScheduleSessionProvider({ children }) {
   }, [setTermId]);
 
   useEffect(() => {
-    if (!isCoordinator) return undefined;
+    if (!isCoordinator || !loadStudents) return undefined;
     const controller = new AbortController();
     const query = termId ? `?termId=${termId}` : '';
     api(`/schedule-lookups/students${query}`, { signal: controller.signal })
@@ -46,7 +46,7 @@ export function ScheduleSessionProvider({ children }) {
         if (error.name !== 'AbortError') setLookupError(error);
       });
     return () => controller.abort();
-  }, [isCoordinator, termId, studentsNonce]);
+  }, [isCoordinator, termId, studentsNonce, loadStudents]);
 
   const reloadStudents = useCallback(() => setStudentsNonce((value) => value + 1), []);
 

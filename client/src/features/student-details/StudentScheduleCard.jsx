@@ -3,9 +3,10 @@ import { useApiQuery } from '../schedule/hooks/useApiQuery'
 import WeeklySchedule, { DaysOffSummary } from '../schedule/components/WeeklySchedule'
 import { placementLabel } from '../schedule/utils/groups'
 import { Badge, EmptyState, ErrorNotice, Loading, Notice } from '../../components/ui'
+import Icon from '../../components/Icon'
 
-function StudentScheduleCard({ studentId }) {
-  const [selectedTerm, setSelectedTerm] = useState(null)
+function StudentScheduleCard({ studentId, initialTerm = null }) {
+  const [selectedTerm, setSelectedTerm] = useState(initialTerm)
   const [version, setVersion] = useState(0)
   useEffect(() => {
     function refresh(event) {
@@ -25,8 +26,8 @@ function StudentScheduleCard({ studentId }) {
     <section className="panel" id="student-weekly-schedule">
       <div className="panel-header">
         <div>
-          <h2>Weekly schedule</h2>
-          {term && <p>{term.name} · semester {current.data?.semester}{!loading && schedule?.studyGroup && ` · ${placementLabel(schedule.studyGroup)}`}</p>}
+          <h2>{term?.name || 'Weekly schedule'}</h2>
+          {term && <p>Semester {current.data?.semester}{!loading && schedule?.studyGroup && ` · ${placementLabel(schedule.studyGroup)}`}</p>}
         </div>
         {!loading && schedule && <Badge tone={schedule.status === 'Processed' ? 'success' : schedule.status === 'Draft' ? 'neutral' : 'warning'}>{schedule.status === 'Draft' ? (schedule.complete === false ? 'Incomplete draft' : 'Completed draft') : schedule.status}</Badge>}
       </div>
@@ -53,10 +54,10 @@ function StudentScheduleCard({ studentId }) {
               <Notice title="This draft is complete but not shared yet">The student will see it once it is marked Ready for Student Review.</Notice>
             )}
             {schedule.status === 'Ready for Student Review' && <Notice>The student can see this schedule and review it. It is not final until it is processed.</Notice>}
-            {schedule.bachelorProject?.season && <Notice title="Bachelor project">{schedule.bachelorProject.season} - {schedule.courses?.length || 0} accompanying courses, {schedule.extraHours?.total || 0} extra hours.</Notice>}
-            {schedule.courses?.length > 0 && <ul>{schedule.courses.map(course => <li key={course.courseOfferingId}>{course.courseCode} - {course.courseName} ({course.creditHours} hours)</li>)}</ul>}
+            {schedule.bachelorProject?.season && <div className="weekly-project-summary"><Badge plain>Bachelor project</Badge><span>{schedule.bachelorProject.season}</span><span>{schedule.courses?.length || 0} accompanying courses</span><span>{schedule.extraHours?.total || 0} extra hours</span></div>}
+            {schedule.courses?.length > 0 && <details className="weekly-course-summary"><summary><span className="weekly-course-heading"><Icon name="book" />Courses in this schedule ({schedule.courses.length})</span><span className="weekly-course-toggle"><span className="course-summary-show">View courses</span><span className="course-summary-hide">Hide courses</span><Icon name="chevron-right" /></span></summary><ul>{schedule.courses.map(course => <li key={course.courseOfferingId}><strong>{course.courseCode}</strong><span>{course.courseName}</span><small>{course.creditHours} hours</small></li>)}</ul></details>}
             {schedule.complete !== false && <DaysOffSummary daysOff={schedule.daysOff} />}
-            <WeeklySchedule sessions={schedule.sessions} />
+            <WeeklySchedule sessions={schedule.sessions} compactEmptyDays />
           </>
         )}
       </div>

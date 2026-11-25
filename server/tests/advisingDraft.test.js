@@ -142,10 +142,14 @@ test('Req 62 creates an open draft with optional preferences and preserves exist
       assert.equal(reloaded.data.creditHourAllowance.allowedHours, 28)
       assert.deepEqual(reloaded.data.schedule.courses, coursesBefore)
       latestAction = 'SENT_FOR_REVIEW'
-      assert.equal((await request(accounts[0])).data.canEdit, false)
+      const locked = await request(accounts[0])
+      assert.equal(locked.data.canEdit, false)
+      assert.equal(locked.data.schedule.status, 'Draft')
+      assert.equal(locked.data.scheduleStatus, 'Ready for Student Review')
       assert.equal((await request(accounts[0], 'PUT', { termId: term._id })).status, 409)
       latestAction = 'REOPENED'
       assert.equal((await request(accounts[0], 'PUT', { termId: term._id })).status, 200)
+      assert.equal((await request(accounts[0])).data.canEdit, true)
       schedule.status = 'Processed'
       assert.equal((await request(accounts[0], 'PUT', { termId: term._id })).status, 409)
       latestAction = null

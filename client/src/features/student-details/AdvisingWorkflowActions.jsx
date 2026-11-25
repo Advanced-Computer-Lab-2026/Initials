@@ -1,9 +1,39 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { API_BASE_URL, authHeader } from '../../api/axios'
-import { Badge, ErrorNotice, Loading, Notice } from '../../components/ui'
+import { ErrorNotice, Loading, Notice } from '../../components/ui'
 import { focusError, readScheduleResponse, readableError } from './selectionFeedback'
+import Icon from '../../components/Icon'
+import { useAuth } from '../../context/AuthContext'
+import './ScheduleReview.css'
 
-export default function AdvisingWorkflowActions({ studentId, termId, version, dirty, editable, onChanged }) {
+function issueText(issue) {
+  const slots = issue.code === 'REQUIRED_SLOTS' && issue.message.match(/^(.*?): assign (\d+) (lecture|tutorial|lab) session(?:\(s\)|s)?; (\d+) selected\.$/)
+  if (!slots) return { title: issue.message }
+  const [, course, required, type, assigned] = slots
+  return { title: `${course}: choose ${required} ${type}${Number(required) === 1 ? '' : 's'}`, detail: `${assigned} of ${required} assigned` }
+}
+
+function IssueGroup({ title, issues, stage, onNavigate, projectUrl, extraHoursUrl, requestsUrl }) {
+  return <section className={`workflow-issue-group workflow-issue-group--${stage}`} aria-label={`${title} issues`}>
+    <div className="workflow-issue-heading"><h4>{title}</h4><span>{issues.length} {issues.length === 1 ? 'item' : 'items'}</span></div>
+    <ul>{issues.map((issue, index) => {
+      const times = issue.code !== 'PENDING_SLOT_REQUESTS' && /SLOT|CLASH|CAPACITY/.test(issue.code)
+      const courses = ['MISSING_MANDATORY', 'NO_COURSES', 'MISSING_OFFERING', 'MANDATORY_COURSE', 'BACHELOR_COURSES', 'CREDIT_ALLOWANCE', 'EMPTY_SCHEDULE', 'COMPLETED_COURSE', 'PREREQUISITES', 'SEMESTER_ELIGIBILITY', 'WRONG_TERM', 'WRONG_SEASON', 'UNPUBLISHED_OFFERING', 'STALE_CREDITS', 'INVALID_CREDITS', 'DUPLICATE_COURSE'].includes(issue.code)
+      const text = issueText(issue)
+      return <li key={`${issue.code}-${index}`}><Icon name={stage === 'review' ? 'alert' : 'info'} /><span className="workflow-issue-text">{issue.code === 'PAYMENT_CHOICE' && <small className="workflow-issue-owner">Student action</small>}{text.title}{text.detail && <small>{text.detail}</small>}</span>
+        {onNavigate && (times || courses) && <button type="button" className="workflow-issue-action" onClick={() => onNavigate(times ? 'times' : 'courses', issue.courseOfferingId)}>{times ? 'View times' : 'View courses'}<Icon name="chevron-right" /></button>}
+        {projectUrl && ['BACHELOR_ELIGIBILITY', 'BACHELOR_SEASON'].includes(issue.code) && <Link className="workflow-issue-action" to={projectUrl}>View project<Icon name="chevron-right" /></Link>}
+        {extraHoursUrl && ['EXTRA_APPROVAL', 'EXTRA_HOURS_CHANGED'].includes(issue.code) && <Link className="workflow-issue-action" to={extraHoursUrl}>Extra-hours requests<Icon name="chevron-right" /></Link>}
+        {issue.code === 'PENDING_SLOT_REQUESTS' && <a className="workflow-issue-action" href={requestsUrl}>View requests<Icon name="chevron-right" /></a>}
+      </li>
+    })}</ul>
+  </section>
+}
+
+export default function AdvisingWorkflowActions({ studentId, termId, version, dirty, editable, onChanged, onNavigate, projectUrl }) {
+  const { user } = useAuth()
+  const extraHoursUrl = user?.role === 'coordinator' ? '/coordinator/extra-hours' : user?.role === 'ta' && user.inAdvisingSystem ? '/advisor/extra-hours' : null
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -40,7 +70,7 @@ export default function AdvisingWorkflowActions({ studentId, termId, version, di
         if (body.validation) setData(current => ({ ...current, validation: body.validation }))
         throw new Error(body.message || 'The schedule could not be updated.')
       }
-      setMessage(body.message); setReason('')
+      setMessage({ ready: 'Schedule shared for student review.', process: 'Schedule processed.', reopen: 'Schedule reopened as Draft.', 'return-to-draft': 'Schedule returned to Draft.' }[action] || body.message); setReason('')
       onChanged(body.schedule)
       setReload(value => value + 1)
     } catch (err) { setError(readableError(err)); focusError(errorRef) }
@@ -49,24 +79,28 @@ export default function AdvisingWorkflowActions({ studentId, termId, version, di
   const structural = data?.validation.issues.filter(issue => issue.blocksReady) || []
   const processing = data?.validation.issues.filter(issue => !issue.blocksReady) || []
   return <section className="draft-section workflow-checks" aria-label="Schedule validation and processing">
-    <div className="workflow-checks-heading"><h3>Validate and finalize</h3><button type="button" className="btn btn-secondary btn-sm" disabled={saving} onClick={() => setReload(value => value + 1)}>Refresh checks</button></div>
+    <div className="workflow-checks-heading"><h3>Schedule checks</h3><button type="button" className="btn btn-secondary btn-sm" disabled={saving} onClick={() => setReload(value => value + 1)}>Check again</button></div>
     {error && <div ref={errorRef} tabIndex={-1}><ErrorNotice title="The schedule needs attention" error={error} /></div>}
     {message && <Notice tone="success">{message}</Notice>}
     {!data && !error && <Loading label="Checking courses, slots, credit hours and pending requests..." />}
-    {dirty && <Notice>Save your course selections before marking the schedule ready or processing it.</Notice>}
-    {data && <div className="stack">
-      <div><Badge tone={structural.length ? 'warning' : 'success'}>{structural.length ? `${structural.length} schedule issue${structural.length === 1 ? '' : 's'}` : 'Schedule checks passed'}</Badge></div>
-      {structural.length > 0 && <div className="workflow-issue-group"><h4>Complete these before student review</h4><ul>{structural.map((issue, index) => <li key={`${issue.code}-${index}`}>{issue.message}</li>)}</ul></div>}
-      {processing.length > 0 && <div className="workflow-issue-group"><h4>Resolve these before processing</h4><ul>{processing.map((issue, index) => <li key={`${issue.code}-${index}`}>{issue.message}</li>)}</ul></div>}
-      {data.validation.deferredCourses?.length > 0 && <details className="workflow-deferred"><summary>{data.validation.deferredCourses.length} courses for a later term or after prerequisites</summary><p className="field-hint">These are not missing from this term's schedule. A course being taken now must be completed before it satisfies another course's prerequisite.</p><ul>{data.validation.deferredCourses.map(course => <li key={course.id}><strong>{course.code}</strong> — {course.reason}</li>)}</ul></details>}
-      {data.status === 'Draft' && editable && <div className="workflow-stage-action"><p className="field-hint">Fix the issues using the course and session controls above, then share the completed schedule as read-only.</p><button type="button" className="btn btn-primary" disabled={saving || dirty || !data.validation.valid} onClick={() => act('ready')}>{saving ? 'Saving...' : 'Mark Ready for Student Review'}</button></div>}
-      {data.status === 'Ready for Student Review' && <div className="workflow-stage-action"><p className="field-hint">Processing finalizes the schedule and enables downloading. All Pending slot-change requests, required approvals and payment choices must be resolved.</p><button type="button" className="btn btn-primary" disabled={saving || dirty || !data.validation.processable} onClick={() => act('process')}>{saving ? 'Processing...' : 'Process schedule'}</button></div>}
-      {(data.status === 'Processed' || data.status === 'Ready for Student Review' || (data.status === 'Draft' && editable === false)) && <form className="stack" onSubmit={event => { event.preventDefault(); act(data.status === 'Processed' ? 'reopen' : 'return-to-draft') }}>
-        <label className="field"><span className="field-label">Reason for returning to Draft <span aria-hidden="true">*</span></span><textarea required maxLength={2000} rows={3} value={reason} onChange={event => setReason(event.target.value)} placeholder="For example: correct missing courses or assigned sessions." disabled={saving} /></label>
-        <p className="field-hint">Reopening preserves selected courses and seats, returns the schedule to Draft, and hides it from the student until it is validated and marked ready again.</p>
-        {data.status !== 'Processed' && <p className="field-hint">Pending session-change requests will be cancelled with this reason. The request records are kept.</p>}
-        <div><button type="submit" className="btn btn-secondary" disabled={saving || !reason.trim()}>{saving ? 'Returning to Draft...' : data.status === 'Processed' ? 'Reopen as draft' : 'Return to Draft to fix issues'}</button></div>
-      </form>}
+    {data && <div className="workflow-review-layout"><div className="workflow-check-list">
+      {structural.length === 0 && <div className="workflow-validation-summary"><Icon name="check" /><span>Course and session checks passed</span></div>}
+      {structural.length > 0 && <IssueGroup title="Fix before student review" issues={structural} stage="review" onNavigate={onNavigate} projectUrl={projectUrl} extraHoursUrl={extraHoursUrl} requestsUrl={`#session-requests-${studentId}`} />}
+      {processing.length > 0 && <IssueGroup title="Complete before final processing" issues={processing} stage="processing" onNavigate={onNavigate} projectUrl={projectUrl} extraHoursUrl={extraHoursUrl} requestsUrl={`#session-requests-${studentId}`} />}
+      </div><aside className="workflow-next-actions" aria-label="Schedule actions">
+      {data.status === 'Draft' && editable && <section className="workflow-primary-action"><h4>Student review</h4><p>{dirty ? 'Save course selections first.' : data.validation.valid ? 'The student will be able to view this schedule.' : `${structural.length} ${structural.length === 1 ? 'check' : 'checks'} remaining`}</p><button type="button" className="btn btn-primary" disabled={saving || dirty || !data.validation.valid} onClick={() => act('ready')}>{saving ? 'Saving...' : 'Mark ready for review'}</button></section>}
+      {data.status === 'Ready for Student Review' && <section className="workflow-primary-action"><h4>Finalize schedule</h4><p>{dirty ? 'Course selections are not saved.' : data.validation.processable ? 'All required checks passed.' : 'Resolve the outstanding checks first.'}</p><button type="button" className="btn btn-primary" disabled={saving || dirty || !data.validation.processable} onClick={() => act('process')}>{saving ? 'Processing...' : 'Process schedule'}</button></section>}
+      {data.validation.deferredCourses?.length > 0 && <details className="workflow-deferred"><summary>Later courses ({data.validation.deferredCourses.length})</summary><ul>{data.validation.deferredCourses.map(course => <li key={course.id}><strong>{course.code}</strong> — {course.reason}</li>)}</ul></details>}
+      {(data.status === 'Processed' || data.status === 'Ready for Student Review' || (data.status === 'Draft' && editable === false)) && <details className="workflow-edit-controls" open={data.status === 'Draft' && editable === false}>
+        <summary>{data.status === 'Processed' ? 'Reopen schedule' : 'Edit schedule'}</summary>
+        <form onSubmit={event => { event.preventDefault(); act(data.status === 'Processed' ? 'reopen' : 'return-to-draft') }}>
+          <label className="field"><span className="field-label">Reason <span aria-hidden="true">*</span></span><textarea required maxLength={2000} rows={2} value={reason} onChange={event => setReason(event.target.value)} placeholder="Reason for returning to Draft" disabled={saving} /></label>
+          <p className="field-hint">The student cannot view the schedule while it is a draft. Courses and seats are kept.</p>
+          {data.status !== 'Processed' && <p className="field-hint">Pending session-change requests will be cancelled.</p>}
+          <button type="submit" className="btn btn-secondary" disabled={saving || !reason.trim()}>{saving ? 'Returning to Draft...' : data.status === 'Processed' ? 'Reopen as draft' : 'Return to Draft'}</button>
+        </form>
+      </details>}
+      </aside>
     </div>}
   </section>
 }

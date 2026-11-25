@@ -124,14 +124,20 @@ async function getStudentDetails(req, res) {
       return res.status(404).json({ message: 'Student not found' });
     }
 
-    const actions = await WorkflowAction.find({ student: student._id })
-      .sort({ completedAt: 1, _id: 1 })
-      .lean();
+    if (req.query?.view === 'summary') {
+      const latest = await WorkflowAction.findOne({ student: student._id })
+        .sort({ completedAt: -1, _id: -1 }).lean();
+      return res.json(toStudentRow(student, latest));
+    }
+
+    const [actions, { entries: scheduleHistory }] = await Promise.all([
+      WorkflowAction.find({ student: student._id }).sort({ completedAt: 1, _id: 1 }).lean(),
+      student.studentType === 'Advising'
+        ? listScheduleHistory({ studentId: student._id, pageSize: MAX_PAGE_SIZE })
+        : Promise.resolve({ entries: [] }),
+    ]);
     const latest = actions[actions.length - 1];
     // Processing and reopening history (req 123); only advising students have one.
-    const { entries: scheduleHistory } = student.studentType === 'Advising'
-      ? await listScheduleHistory({ studentId: student._id, pageSize: MAX_PAGE_SIZE })
-      : { entries: [] };
 
     res.json({
       ...toStudentRow(student, latest),
