@@ -167,15 +167,15 @@ function FinancialRecordDetail({ chargeId }) {
             <ul>{charge.approval?.courses?.map(course => <li key={course._id}><strong>{course.courseCode}</strong> · {course.name}</li>)}</ul>
           </div>
         </ReviewPanel>
-        {canReverse && !message && <details className="panel task-disclosure staff-wide staff-reversal">
-          <summary>{refundable ? 'Refund payment' : 'Cancel deferral'}</summary>
+        {canReverse && !message && <section className="panel staff-wide staff-reversal">
+          <header className="panel-header"><h2>{refundable ? 'Refund payment' : 'Cancel deferral'}</h2></header>
           <div className="panel-body stack">
             <p>{refundable ? 'The payment returns to the student wallet.' : 'The charge is removed from the next installment.'} This revokes the extra hours and registrations created by this request.</p>
             <label className="field">Cancellation reason<textarea rows={3} maxLength={500} disabled={reversing} value={reversalReason} onChange={event => setReversalReason(event.target.value)} /></label>
             {reversalError && <ErrorNotice title="Cancellation could not be completed" error={reversalError} />}
             <div><button type="button" className="btn btn-danger" disabled={reversing || reversalReason.trim().length < 3} onClick={reverseSelected}>{reversing ? 'Saving…' : refundable ? 'Refund and revoke extra hours' : 'Cancel deferral and revoke extra hours'}</button></div>
           </div>
-        </details>}
+        </section>}
       </div>}
   </>
 }

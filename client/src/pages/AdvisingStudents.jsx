@@ -1,5 +1,15 @@
 import AdvisingInfoCard from '../features/student-details/AdvisingInfoCard'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import '../features/student-details/StudentSections.css'
+import '../features/student-details/StudentSectorPages.css'
+import '../styles/AdvisorPortal.css'
+import '../features/student-details/AdvisingWorkspace.css'
+import StudentPreferencesView from '../components/StudentPreferencesView'
+const Draft = lazy(() => import('../features/student-details/AdvisingDraftCard'))
+const Project = lazy(() => import('../features/student-details/BachelorProjectCard'))
+const Progress = lazy(() => import('../features/academic/AcademicHistory'))
+const Transcript = lazy(() => import('../features/academic/AcademicTranscript'))
+const Schedule = lazy(() => import('../features/student-details/StudentScheduleSection'))
 import { API_BASE_URL, authHeader } from '../api/axios'
 import { demoStudents } from '../demoData'
 import DataTable from '../components/DataTable'
@@ -7,7 +17,6 @@ import FilterBar from '../components/FilterBar'
 import Pagination from '../components/Pagination'
 import Icon from '../components/Icon'
 import { Badge, EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../components/ui'
-import StudentScheduleCard from '../features/student-details/StudentScheduleCard'
 import AdvisingStudentRecords from '../features/student-details/AdvisingStudentRecords'
 
 const emptyFilters = { advisor: '', major: '', advisingReason: '', scheduleStatus: '', pendingRequestType: '' }
@@ -32,6 +41,8 @@ function formatUpdatedAt(value) {
 }
 
 function StudentView({ studentId, demoMode, onBack }) {
+  const [section, setSection] = useState('')
+  const sections = [{id:'schedule',title:'Build schedule',icon:'calendar'}, {id:'bachelor',title:'Bachelor project',icon:'book'}, {id:'progress',title:'Course progress',icon:'layers'}, {id:'transcript',title:'Transcript',icon:'records'}, {id:'overview',title:'Schedule',icon:'grid'}]
   const [student, setStudent] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -61,7 +72,7 @@ function StudentView({ studentId, demoMode, onBack }) {
   }, [studentId, demoMode, reload])
 
   return (
-    <div className="page">
+    <div className="page advisor-portal">
       <button type="button" className="back-link" style={{ border: 0, background: 'none', padding: 0 }} onClick={onBack}>
         <Icon name="arrow-left" />Back to advising students
       </button>
@@ -92,9 +103,18 @@ function StudentView({ studentId, demoMode, onBack }) {
                 </dl>
               </div>
             </section>
-            {!demoMode && student._id && <StudentScheduleCard key={student._id} studentId={student._id} />}
-            {!demoMode && student._id && <AdvisingInfoCard studentId={student._id} />}
-            {student._id && <AdvisingStudentRecords studentId={student._id} />}
+            {!demoMode && student._id && <AdvisingInfoCard studentId={student._id} overviewOnly />}
+            {!demoMode && student._id && <>
+              <nav className="student-section-tiles" aria-label="Student sections" style={{'--student-tile-columns':3}}>{sections.map(item => <button type="button" key={item.id} className="student-section-tile" onClick={() => setSection(item.id)} aria-pressed={section===item.id}><span className="student-section-tile__icon"><Icon name={item.icon}/></span><span className="student-section-tile__text"><strong>{item.title}</strong></span><Icon name="chevron-right" className="student-section-tile__arrow"/></button>)}</nav>
+              {section && <section className="advisor-selected-section advising-workspace"><h2 className="section-title">{sections.find(item=>item.id===section)?.title}</h2><Suspense fallback={<Loading label="Loading student section?"/>}>
+                {section==='schedule' && <Draft studentId={student._id} preferences={<StudentPreferencesView studentId={student._id} compact />} />}
+                {section==='bachelor' && <Project studentId={student._id} />}
+                {section==='progress' && <Progress studentId={student._id} embedded />}
+                {section==='transcript' && <Transcript studentId={student._id} embedded />}
+                {section==='overview' && <Schedule studentId={student._id} studentType="Advising" />}
+              </Suspense></section>}
+            </>}
+            {demoMode && student._id && <AdvisingStudentRecords studentId={student._id} />}
           </div>
         )}
     </div>
@@ -112,7 +132,7 @@ function AdvisingStudents() {
   const [filterOptions, setFilterOptions] = useState(() => demoMode ? getDemoFilterOptions() : emptyOptions)
   const [selectedId, setSelectedId] = useState('')
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = useState(5)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -169,7 +189,7 @@ function AdvisingStudents() {
   const pageStudents = students.slice((page - 1) * pageSize, page * pageSize)
 
   return (
-    <div className="page">
+    <div className="page advisor-portal">
       <PageHeader title="Advising students" description="View all advising students, including other advisors’ students." />
 
       {demoMode && <div style={{ marginBottom: 16 }}><Notice title="Sample data">You’re previewing this page with made-up students. Remove ?demo=1 from the address to see real ones.</Notice></div>}
@@ -219,7 +239,7 @@ function AdvisingStudents() {
           </DataTable>
         )}
 
-      {!loading && !error && students.length > 0 && <Pagination page={page} pageSize={pageSize} totalItems={students.length} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1) }} noun="students" />}
+      {!loading && !error && students.length > 0 && <Pagination page={page} pageSize={pageSize} pageSizes={[5, 10, 20]} totalItems={students.length} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1) }} noun="students" />}
     </div>
   )
 }

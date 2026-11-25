@@ -1,3 +1,4 @@
+import '../../styles/AdvisorPortal.css'
 import { useEffect, useState } from 'react'
 import api from '../../api/axios'
 import DataTable from '../../components/DataTable'
@@ -72,7 +73,7 @@ export default function AdvisorRequestsPage() {
   }
 
   return (
-    <div className="page">
+    <div className="page advisor-portal">
       <PageHeader title="Removals and exit exams" description="Request a mandatory course removal or an exit exam." />
 
       <div className="tabs" role="tablist" aria-label="Request type" style={{ marginBottom: 20 }}>
@@ -125,7 +126,7 @@ export default function AdvisorRequestsPage() {
                 </div>
                 <div className="field" style={{ marginTop: 16 }}>
                   <label className="field-label" htmlFor="req-reason">Reason</label>
-                  <textarea id="req-reason" required rows={3} value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} disabled={busy}
+                  <textarea id="req-reason" required rows={3} style={{ resize: 'none' }} value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} disabled={busy}
                     placeholder={tab === 'removal' ? 'Why this course should be removed from the student’s mandatory list' : 'Why the student cannot repeat this course'} />
                 </div>
                 <div className="form-actions">
@@ -141,7 +142,7 @@ export default function AdvisorRequestsPage() {
                 {!exitRequests ? <Loading label="Loading requests…" />
                   : exitRequests.length === 0 ? <EmptyState boxed={false} title="No exit exam requests yet" />
                   : (
-                    <DataTable layout="list" flush>
+                    <DataTable layout="list" flush defaultPageSize={5} pageSizes={[5, 10, 20]}>
                       <thead><tr><th scope="col">Course</th><th scope="col">Reason</th><th scope="col">Status</th><th scope="col">Coordinator response</th><th scope="col">Sent</th></tr></thead>
                       <tbody>{exitRequests.map((request) => (
                         <tr key={request._id}>

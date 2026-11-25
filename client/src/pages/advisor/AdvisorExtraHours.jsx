@@ -1,3 +1,6 @@
+import '../../styles/AdvisorPortal.css'
+import { StudentCell } from '../../components/staff-records/RecordControls'
+import { PageHeader } from '../../components/ui'
 import DataTable from '../../components/DataTable'
 import Pagination from '../../components/Pagination'
 import { useCallback, useEffect, useState } from 'react'
@@ -14,13 +17,14 @@ export default function AdvisorExtraHours() {
   const isAdvisor = user?.role === 'ta' && user?.inAdvisingSystem === true
   const [page, setPage] = useState(1)
   const [reloadKey, setReloadKey] = useState(0)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = useState(5)
   const [result, setResult] = useState(null)
   const requestKey = `${page}#${pageSize}#${reloadKey}`
   const [loaded, setLoaded] = useState({ key: null, error: '' })
   const status = loaded.key !== requestKey ? 'loading' : loaded.error ? 'error' : 'ready'
   const [selectedId, setSelectedId] = useState(null)
   const [notice, setNotice] = useState('')
+  const [creating, setCreating] = useState(false)
 
   useEffect(() => {
     if (!isAdvisor) return undefined
@@ -42,6 +46,7 @@ export default function AdvisorExtraHours() {
   }, [isAdvisor, page, pageSize, reloadKey])
 
   const handleCreated = useCallback((data) => {
+    setCreating(false)
     setNotice(data.message)
     setPage(1)
     setReloadKey((key) => key + 1)
@@ -59,7 +64,7 @@ export default function AdvisorExtraHours() {
 
   if (!isAdvisor) {
     return (
-      <div className="page">
+      <div className="page advisor-portal">
         <StateMessage tone="error" title="This page is only for advisors." />
       </div>
     )
@@ -68,8 +73,10 @@ export default function AdvisorExtraHours() {
   const requests = result?.requests ?? []
   const selected = requests.find((r) => String(r.id) === String(selectedId)) ?? null
 
+  if (selected) return <div className="page advisor-portal staff-records"><ExtraHoursDetails fullPage request={selected} viewerRole="ta" canWithdraw onClose={closeDetails} onDecided={handleWithdrawn} onConflict={reload} /></div>
+
   return (
-    <div className="page">
+    <div className="page advisor-portal staff-records">
       <header className="page-header">
         <div>
           <h1>Extra-hours requests</h1>
@@ -77,8 +84,8 @@ export default function AdvisorExtraHours() {
         </div>
       </header>
 
-      <h2 style={{ fontSize: 18, margin: '0 0 12px' }}>New request</h2>
-      <NewRequestForm onCreated={handleCreated} />
+      <div className="advisor-request-toolbar"><button type="button" className={creating ? 'btn btn-secondary' : 'btn btn-primary'} onClick={() => setCreating(value => !value)}>{creating ? 'Back to requests' : 'New extra-hours request'}</button></div>
+      {creating && <section className="panel"><header className="panel-header"><h2>New extra-hours request</h2></header><div className="panel-body"><NewRequestForm onCreated={handleCreated} /></div></section>}
 
       {notice && (
         <p role="status" className="eh-card" style={{ margin: '16px 0 0', borderColor: 'var(--accent)' }}>
@@ -119,11 +126,8 @@ export default function AdvisorExtraHours() {
               </thead>
               <tbody>
                 {requests.map((request) => (
-                  <tr key={request.id}>
-                    <td>
-                      <span className="cell-title">{request.student?.fullName || 'Unknown student'}</span>
-                      {request.student?.studentId && <span className="cell-sub">{request.student.studentId}</span>}
-                    </td>
+                  <tr key={request.id} className="is-clickable" onClick={() => setSelectedId(request.id)}>
+                    <StudentCell student={request.student} label={`Open request for ${request.student?.studentId}`} onOpen={() => setSelectedId(request.id)} />
                     <td className="num">{request.totalHours}</td>
                     <td className="num nowrap">{formatEGP(request.totalCost)}</td>
                     <td className="nowrap">{formatDate(request.createdAt)}</td>
@@ -139,7 +143,7 @@ export default function AdvisorExtraHours() {
               </tbody>
             </DataTable>
 
-          <Pagination page={page} pageSize={pageSize} totalItems={result?.total ?? requests.length} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1) }} noun="requests" />
+          <Pagination page={page} pageSize={pageSize} pageSizes={[5, 10, 20]} totalItems={result?.total ?? requests.length} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1) }} noun="requests" />
         </>
       )}
 

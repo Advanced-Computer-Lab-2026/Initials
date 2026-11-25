@@ -61,7 +61,7 @@ function RequestView({ id, onBack, onDecided }) {
         actions={request && <StatusBadge status={request.status} />} />
       {error ? <ErrorNotice error={error} title="This request could not be loaded" />
         : !request ? <Loading label="Loading request…" />
-        : <div className="staff-review-grid">
+        : <div className="staff-review-grid removal-review-grid">
           <ReviewPanel title="Reason for removal">
             <dl className="detail-grid">
               <div><dt>Removal policy</dt><dd>{CASE_LABELS[request.caseType] || request.caseType}</dd></div>
@@ -86,15 +86,15 @@ function RequestView({ id, onBack, onDecided }) {
             </dl>}
             {result && <Notice tone={result.ok ? 'success' : 'error'}>{result.text}</Notice>}
           </ReviewPanel>
-          <details className="panel task-disclosure staff-wide">
-            <summary>Student and course details</summary>
+          <section className="panel staff-wide">
+            <header className="panel-header"><h2>Student and course details</h2></header>
             <dl className="panel-body detail-grid">
               <div><dt>Student email</dt><dd>{student?.email || '—'}</dd></div>
               {studentFacts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? '—'}</dd></div>)}
               <div><dt>Course credit hours</dt><dd>{course?.creditHours ?? '—'}</dd></div>
               <div><dt>Recommended semester</dt><dd>{course?.recommendedSemester ?? '—'}</dd></div>
             </dl>
-          </details>
+          </section>
         </div>}
     </div>
   )

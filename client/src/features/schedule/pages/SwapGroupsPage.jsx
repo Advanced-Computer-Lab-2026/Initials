@@ -59,7 +59,7 @@ export default function SwapGroupsPage() {
         </EmptyState>
       ) : (
         <div className="space-y-5">
-          <div role="tablist" aria-label="Eligible tutorials" className="flex flex-wrap gap-2">
+          <div role="tablist" aria-label="Eligible tutorials">
             {groups.map((group) => {
               const active = group.studyGroup === selected.studyGroup;
               return (
@@ -69,14 +69,9 @@ export default function SwapGroupsPage() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setChosenGroup(group.studyGroup)}
-                  className={`rounded-lg border px-4 py-2 text-left ${
-                    active
-                      ? 'border-brand bg-brand text-on-brand'
-                      : 'border-line bg-surface text-ink hover:border-brand'
-                  }`}
                 >
-                  <span className="block text-sm font-bold">Tutorial {group.studyGroup}</span>
-                  <span className={`block text-xs ${active ? 'text-on-brand' : 'text-muted'}`}>
+                  Tutorial {group.studyGroup}
+                  <span className="tab-description">
                     Group {groupForTutorial(group.studyGroup)}
                     {groupForTutorial(group.studyGroup) === groupForTutorial(result.currentGroup) ? ' (same lectures)' : ' (different lectures)'}
                   </span>

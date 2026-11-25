@@ -4,6 +4,7 @@
 @import "./styles/shell.css" layer(components);
 @import "./styles/Dropdowns.css";
 @import "./styles/Oversight.css";
+@import "./styles/Tabs.css";
 @theme inline {
   --color-page: var(--bg-page);
   --color-surface: var(--bg-surface);

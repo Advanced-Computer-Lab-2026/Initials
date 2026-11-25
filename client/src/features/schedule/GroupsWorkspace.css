@@ -43,10 +43,6 @@
 .group-editor-sections { display: grid; gap: 18px; min-width: 0; border: 0; padding: 0; margin: 0; }
 .group-editor-sections > section { min-width: 0; }
 .group-editor-tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--border-subtle); margin-bottom: 16px; }
-.group-editor-tabs button { display: inline-flex; align-items: center; gap: 7px; padding: 10px 0; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--text-muted); font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
-.group-editor-tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
-.group-editor-tabs button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
-.group-editor-tabs button > span { background: var(--accent-soft); color: var(--accent); padding: 1px 6px; border-radius: 6px; font-size: .75rem; }
 .group-editor > [role="tabpanel"][hidden] { display: none; }
 .group-editor > [role="tabpanel"] { min-width: 0; }
 .group-course-picker { display: grid; gap: 5px; margin-bottom: 12px; }
@@ -108,7 +104,6 @@
   .groups-tutorial-identity { flex-wrap: wrap; gap: 2px 10px; }
   .group-editor { padding: 14px; }
   .group-editor-tabs { gap: 12px; }
-  .group-editor-tabs button { font-size: .75rem; }
   .group-tutorial-details { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .group-save-bar > div { align-items: stretch; }
   .group-save-bar .btn { width: 100%; }

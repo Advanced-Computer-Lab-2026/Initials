@@ -93,7 +93,7 @@ function CoordinatorDashboard({ groups }) {
 
 function TeachingPanel({ result, index, className }) {
   return (
-    <DashPanel index={index} className={className} title="Your teaching week" action={<Link className="btn btn-secondary btn-sm" to="/teaching">My courses</Link>}>
+    <DashPanel index={index} className={`${className} teaching-height-panel`} title="Your teaching week" action={<Link className="btn btn-secondary btn-sm" to="/teaching">My courses</Link>}>
       <Loadable result={result} rows={2}>
         {({ courses, sessions }) => courses.length === 0
           ? <Empty icon="book" title="No courses yet">When a coordinator adds you to a course, its sessions will appear here.</Empty>
@@ -105,7 +105,7 @@ function TeachingPanel({ result, index, className }) {
 
 function TodayTeachingPanel({ result, index, className }) {
   return (
-    <DashPanel index={index} className={className} title="Today">
+    <DashPanel index={index} className={`${className} teaching-height-panel`} title="Today">
       <Loadable result={result} rows={3}>
         {({ sessions }) => <Agenda sessions={sessions.filter((session) => session.day === todayName()).sort(byTime)} emptyText="You have no sessions to teach today." />}
       </Loadable>
@@ -119,7 +119,7 @@ function AdvisorPanels() {
   const result = useLoad(loadAdvisorOverview)
   return (
     <>
-      <DashPanel index={2} className="span-7" title="Your advising students" action={<Link className="btn btn-secondary btn-sm" to="/advisor/students">See all</Link>}>
+      <DashPanel index={2} className="span-7 advising-height-panel" title="Your advising students" action={<Link className="btn btn-secondary btn-sm" to="/advisor/students">See all</Link>}>
         <Loadable result={result} rows={4}>
           {({ students, studentsFailed }) => studentsFailed
             ? <Empty icon="alert" title="Students could not be loaded">Open Advising students to try again.</Empty>
@@ -127,7 +127,7 @@ function AdvisorPanels() {
               ? <Empty icon="users" title="No students assigned yet">A coordinator assigns advising students to you.</Empty>
               : (
                 <ul className="activity-list">
-                  {students.slice(0, 6).map((student, index) => (
+                  {students.slice(0, 3).map((student, index) => (
                     <li key={student._id} style={{ '--i': index }}>
                       <Link to="/advisor/students" className="activity-row">
                         <span className="activity-who">{student.fullName}<small>{student.studentId || student.email}</small></span>
@@ -141,7 +141,7 @@ function AdvisorPanels() {
         </Loadable>
       </DashPanel>
 
-      <DashPanel index={3} className="span-5" title="Your open work">
+      <DashPanel index={3} className="span-5 advising-height-panel" title="Your open work">
         <Loadable result={result} rows={2}>
           {({ drafts, draftsFailed, extraHours, extraHoursFailed }) => (
             <QueueList items={[

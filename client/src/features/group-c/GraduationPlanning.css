@@ -1,0 +1,59 @@
+.plan-start { display: flex; align-items: center; gap: 18px; padding: 14px 16px; }
+.advisor-portal .plan-start > .panel-header { border: 0; padding: 0; flex: 0 0 auto; }
+.advisor-portal .plan-start > .panel-body { flex: 1; padding: 0; }
+.plan-start .toolbar { justify-content: flex-end; }
+.graduation-plan-list > .stack { gap: 16px; }
+.graduation-plan-list .plan-start { padding: 16px 20px; }
+.graduation-plan-list .plan-start .toolbar { gap: 10px; }
+.graduation-plan-list .tabs { margin-bottom: 0; }
+.graduation-plan-list .record-list tbody tr { grid-template-columns: minmax(180px, 1.3fr) minmax(90px, .6fr) minmax(110px, .7fr) minmax(150px, 1fr) minmax(160px, 1fr) auto; align-items: center; gap: 12px 20px; padding: 14px 20px; }
+.graduation-plan-list .record-list td:nth-child(n+5) { border-top: 0; padding-top: 0; }
+.graduation-plan-list .row-actions { gap: 8px; }
+.graduation-plan-list .plan-delete { color: var(--danger); }
+.graduation-plan-list .plan-delete:hover { border-color: var(--danger); background: var(--danger-soft); }
+@media(max-width:1200px) { .graduation-plan-list .record-list tbody tr { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media(max-width:800px) { .graduation-plan-list .record-list tbody tr { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .graduation-plan-list .record-list tbody tr { grid-template-columns: minmax(0,1fr); } .graduation-plan-list .plan-start .toolbar { justify-content: flex-start; } }
+.graduation-plan-list .state { padding: 28px 16px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 10px; }
+.planning-overview { display: grid; gap: 10px; margin-bottom: 8px; }
+.planning-overview h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+.planning-progress { display: grid; gap: 6px; font-size: .8rem; color: var(--text-muted); }
+.planning-progress progress { appearance: none; width: 100%; height: 6px; border: 0; border-radius: 999px; background: var(--bg-raised); overflow: hidden; }
+.planning-progress progress::-webkit-progress-bar { background: var(--bg-raised); border-radius: 999px; }
+.planning-progress progress::-webkit-progress-value { background: var(--accent); border-radius: 999px; }
+.planning-progress progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
+.planning-workspace { display: grid; grid-template-columns: minmax(230px, 270px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.planning-sidebar { display: grid; gap: 16px; min-width: 0; }
+.planning-selected .panel-body { padding: 12px 16px; }
+.planning-checklist { display: grid; gap: 14px; }
+.planning-checklist fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.planning-checklist legend { padding: 0 0 8px; font-size: .85rem; font-weight: 600; }
+.planning-course-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 6px; }
+.planning-course-option { display: flex; align-items: flex-start; gap: 9px; padding: 9px 10px; border: 1px solid var(--border-subtle); border-radius: 8px; font-size: .8rem; cursor: pointer; }
+.planning-course-option:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); }
+.planning-course-option:has(input:disabled) { color: var(--text-muted); cursor: default; }
+.planning-course-option input { margin-top: 4px; flex-shrink: 0; }
+.planning-course-option small { display: block; color: var(--text-muted); margin-top: 3px; }
+.planning-course-picker { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 14px; min-width: 0; width: 100%; max-width: 640px; }
+.planning-course-picker > label { font-size: .85rem; font-weight: 600; }
+.planning-terms { display: grid; align-content: start; gap: 8px; }
+.planning-terms > button { text-align: left; display: grid; gap: 5px; padding: 12px; border: 1px solid var(--border-subtle); border-radius: 10px; color: var(--text); background: var(--bg-surface); cursor: pointer; font: inherit; }
+.planning-terms strong { font-size: .85rem; font-weight: 600; }
+.planning-terms span, .planning-terms small { color: var(--text-muted); font-size: .75rem; }
+.planning-terms > button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 3px 0 var(--accent); }
+.planning-terms > button:hover { border-color: var(--accent); }
+.planning-term-content { min-width: 0; }
+.planning-term-content > .panel { min-height: 0; }
+.planning-term-content .panel-header { flex-wrap: wrap; gap: 8px 16px; }
+.planning-term-content .panel-body { gap: 14px; }
+.planning-empty { margin: 0; padding: 6px 0; color: var(--text-muted); font-size: .85rem; }
+.planned-course-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.planned-course-list li { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px 6px 13px; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: .85rem; }
+.planned-course-list li > button { display: grid; place-items: center; padding: 2px; border: 0; border-radius: 50%; background: transparent; color: var(--text-muted); cursor: pointer; }
+.planned-course-list li > button svg { width: 14px; height: 14px; }
+.planned-course-list li > button:hover:not(:disabled) { background: var(--bg-surface); color: var(--accent); }
+.planned-course-list li > button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.planned-course-list li > button:disabled { opacity: .5; cursor: default; }
+@media(max-width:500px) { .planning-course-picker { grid-template-columns: minmax(0,1fr); gap: 6px; } }
+.plan-editor .plan-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+@media(max-width:800px) { .planning-workspace { grid-template-columns: minmax(0,1fr); gap: 16px; } .planning-terms { grid-template-columns: repeat(2,minmax(0,1fr)); } .planning-overview { grid-column: 1 / -1; } .plan-start { flex-direction:column; align-items:stretch; } .plan-start .toolbar { justify-content:flex-start; } }

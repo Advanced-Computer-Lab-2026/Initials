@@ -1,3 +1,5 @@
+import '../../styles/AdvisorPortal.css'
+import './GraduationPlanning.css'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../../api/axios'
@@ -43,22 +45,22 @@ export default function GraduationPlansPage() {
   }
 
   return (
-    <div className="page">
-      <PageHeader title="Graduation plans" description="Drafts stay private until submitted to the coordinator." />
+    <div className="page advisor-portal graduation-plan-list">
+      <PageHeader title="Graduation plans" description="Choose a student, plan their remaining courses, then submit for review." />
 
       <div className="stack">
-        <details className="panel task-disclosure">
-          <summary>Create a graduation plan</summary>
+        <section className="panel plan-start">
+          <header className="panel-header"><h2>Start a plan</h2></header>
           <form className="panel-body" onSubmit={(event) => { event.preventDefault(); navigate(`/advisor/graduation-plans/new?student=${encodeURIComponent(newStudent)}`) }}>
             <div className="toolbar" style={{ margin: 0 }}>
               <select aria-label="Student" required value={newStudent} onChange={(event) => setNewStudent(event.target.value)} style={{ maxWidth: 420 }}>
                 <option value="">{students.length ? 'Choose an advising student' : 'No advising students'}</option>
                 {students.map((student) => <option key={student._id} value={student.studentId}>{student.studentId} · {student.fullName}</option>)}
               </select>
-              <button type="submit" className="btn btn-primary" disabled={!newStudent}><Icon name="plus" />New plan</button>
+              <button type="submit" className="btn btn-primary" disabled={!newStudent}><Icon name="plus" />Start planning</button>
             </div>
           </form>
-        </details>
+        </section>
 
         <div className="tabs" role="tablist" aria-label="Plans">
           <button type="button" role="tab" className="tab" aria-selected={tab === 'drafts'} onClick={() => setTab('drafts')}>My drafts</button>
@@ -68,11 +70,11 @@ export default function GraduationPlansPage() {
         {error ? <ErrorNotice error={error} title="Plans could not be loaded" onRetry={() => setReload((value) => value + 1)} />
           : !plans ? <Loading label="Loading plans…" />
           : plans.length === 0 ? (
-            <EmptyState title={tab === 'drafts' ? 'No drafts' : 'Nothing sent yet'}>
-              {tab === 'drafts' ? 'Open the new plan form above. Plans the coordinator rejects also come back here.' : 'Plans you submit appear here with the coordinator’s decision.'}
+            <EmptyState boxed={false} title={tab === 'drafts' ? 'No drafts' : 'Nothing sent yet'}>
+              {tab === 'drafts' ? 'Choose a student above to start. Returned plans appear here for editing.' : 'Plans you submit appear here with the coordinator’s decision.'}
             </EmptyState>
           ) : (
-            <DataTable>
+            <DataTable layout="list" defaultPageSize={5} pageSizes={[5, 10, 20]}>
               <thead><tr>
                 <th scope="col">Student</th><th scope="col">Status</th><th scope="col">Courses</th>
                 <th scope="col">Coordinator note</th><th scope="col">{tab === 'drafts' ? 'Last saved' : 'Submitted'}</th>
@@ -88,13 +90,13 @@ export default function GraduationPlansPage() {
                   {tab === 'drafts' && (
                     <td>
                       <div className="row-actions">
-                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate(`/advisor/graduation-plans/${plan._id}`)}>Edit</button>
+                        <button type="button" className="btn btn-primary btn-sm" onClick={() => navigate(`/advisor/graduation-plans/${plan._id}`)}>Edit</button>
                         {confirmDelete === plan._id ? (
                           <>
                             <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => remove(plan._id)}>Confirm delete</button>
                             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmDelete('')}>Cancel</button>
                           </>
-                        ) : <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmDelete(plan._id)}>Delete</button>}
+                        ) : <button type="button" className="btn btn-secondary btn-sm plan-delete" onClick={() => setConfirmDelete(plan._id)}>Delete</button>}
                       </div>
                     </td>
                   )}

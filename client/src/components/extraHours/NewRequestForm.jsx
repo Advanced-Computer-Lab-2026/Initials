@@ -45,6 +45,7 @@ export default function NewRequestForm({ onCreated }) {
   const [preview, setPreview] = useState(null)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState(null)
+  const [step, setStep] = useState(1)
 
   const courseById = useMemo(() => new Map(courses.items.map((c) => [String(c.id), c])), [courses.items])
   const totalHours = selected.reduce((sum, id) => sum + (courseById.get(id)?.creditHours ?? 0), 0)
@@ -71,13 +72,14 @@ export default function NewRequestForm({ onCreated }) {
   })
 
   async function send(kind) {
-    if (!ready || busy) return
+    if (!ready || busy || (kind === 'submit' && !preview?.eligible)) return
     setBusy(kind)
     setError(null)
     try {
       if (kind === 'preview') {
         const { data } = await api.post('/extra-hours/preview', payload())
         setPreview(data)
+        setStep(3)
       } else {
         const { data } = await api.post('/extra-hours', payload())
         setStudentId('')
@@ -126,8 +128,9 @@ export default function NewRequestForm({ onCreated }) {
         event.preventDefault()
         send('submit')
       }}
-      className="eh-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+      className="extra-request-form extra-request-wizard" data-step={step}
     >
+      <ol className="request-steps" aria-label="Request progress">{['Student', 'Courses', 'Review & submit'].map((label, index) => <li key={label} aria-current={step === index + 1 ? 'step' : undefined}><span>{index + 1}</span>{label}</li>)}</ol>
       <label className="field">
         Advising student
         <select  value={studentId} onChange={(e) => changed(() => setStudentId(e.target.value))}>
@@ -140,7 +143,7 @@ export default function NewRequestForm({ onCreated }) {
         </select>
       </label>
 
-      <fieldset style={{ border: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <fieldset className="extra-request-courses" style={{ border: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <legend className="field" style={{ marginBottom: 8 }}>
           Courses ({selected.length}/{MAX_COURSES} chosen · {totalHours} credit hours)
         </legend>
@@ -187,7 +190,7 @@ export default function NewRequestForm({ onCreated }) {
         </div>
       </fieldset>
 
-      <fieldset style={{ border: 'none', margin: 0, padding: 0 }}>
+      <fieldset className="extra-request-graduation" style={{ border: 'none', margin: 0, padding: 0 }}>
         <legend className="field" style={{ marginBottom: 8 }}>Is the student graduating within one year?</legend>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
           {[
@@ -208,7 +211,7 @@ export default function NewRequestForm({ onCreated }) {
         </div>
       </fieldset>
 
-      <p style={{ margin: 0 }}>
+      <p className="extra-request-hours" style={{ margin: 0 }}>
         <span className="muted">Requested hours: </span>
         <strong>{totalHours}</strong>
       </p>
@@ -249,6 +252,9 @@ export default function NewRequestForm({ onCreated }) {
       )}
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        {step > 1 && <button type="button" className="btn btn-secondary" disabled={Boolean(busy)} onClick={() => setStep(value => value - 1)}>Back</button>}
+        {step === 1 && <button type="button" className="btn btn-primary" disabled={!studentId || graduating === ''} onClick={() => setStep(2)}>Choose courses</button>}
+        {step === 2 &&
         <button
           type="button"
           className="btn btn-secondary"
@@ -256,14 +262,15 @@ export default function NewRequestForm({ onCreated }) {
           onClick={() => send('preview')}
         >
           {busy === 'preview' ? 'Checking…' : 'Check eligibility and cost'}
-        </button>
+        </button>}
+        {step === 3 &&
         <button
           type="submit"
           className="btn btn-primary"
-          disabled={!ready || Boolean(busy)}
+          disabled={!ready || !preview?.eligible || Boolean(busy)}
         >
           {busy === 'submit' ? 'Submitting…' : 'Submit request'}
-        </button>
+        </button>}
       </div>
     </form>
   )

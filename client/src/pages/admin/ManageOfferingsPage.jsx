@@ -549,18 +549,18 @@ export default function ManageOfferingsPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-3 items-center justify-between mb-5">
-        <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-3 items-center mb-5">
+        <div className="flex flex-wrap sm:flex-nowrap gap-3 items-center flex-1 min-w-0">
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             type="search" aria-label="Search course offerings" placeholder="Search by course code or name"
-            className="w-full sm:w-72"
+            className="w-full sm:flex-1 sm:min-w-0"
           />
           <select
             aria-label="Filter offerings by term" value={termFilter}
             onChange={(e) => setTermFilter(e.target.value)}
-            className="px-4 py-2 rounded-full bg-surface border border-line text-ink"
+            className="px-4 py-2 rounded-full bg-surface border border-line text-ink sm:!w-64 sm:shrink-0"
           >
             <option value="all">All terms</option>
             {terms.map((t) => (
@@ -569,7 +569,7 @@ export default function ManageOfferingsPage() {
           </select>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex gap-2 shrink-0">
           {[
             ['all', 'All'],
             ['published', 'Published'],
@@ -703,9 +703,9 @@ export default function ManageOfferingsPage() {
                       <section>
                         <h3 className="font-semibold text-ink mb-2">Eligible groups</h3>
                         <div className="flex flex-wrap gap-2">
-                          {(offering.eligibleGroups || []).length ? offering.eligibleGroups.map((g, idx) => (
-                            <span key={`${g.major}-${g.semester}-${idx}`} className="px-3 py-1 rounded-full bg-surface border border-line text-sm text-ink">
-                              {g.major} · Semester {g.semester}
+                          {(offering.eligibleGroups || []).length ? [...new Set(offering.eligibleGroups.map(group => group.major))].map(major => (
+                            <span key={major} className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 rounded-xl bg-surface border border-line text-sm text-ink">
+                              <strong>{major}</strong><span className="text-muted">Semesters {[...new Set(offering.eligibleGroups.filter(group => group.major === major).map(group => group.semester))].sort((a, b) => a - b).join(', ')}</span>
                             </span>
                           )) : <span className="text-sm text-muted">None</span>}
                         </div>
@@ -809,15 +809,15 @@ export default function ManageOfferingsPage() {
 
       {offeringPanel && (
         <Overlay onClose={closeOfferingPanel} label={editingOfferingId ? 'Edit course offering' : 'New course offering'} side>
-          <form onSubmit={submitOffering} noValidate className="of-slide relative w-full max-w-xl h-full bg-page shadow-2xl flex flex-col">
-            <div className="border-b border-line bg-paper text-ink px-6 py-5 flex items-start justify-between">
+          <form onSubmit={submitOffering} noValidate className="of-slide relative w-full max-w-xl h-full bg-surface shadow-2xl flex flex-col">
+            <div className="border-b border-line bg-surface text-ink px-6 py-4 flex items-start justify-between">
               <div>
                 <h2 className="text-xl font-bold">{editingOfferingId ? 'Edit course offering' : 'New course offering'}</h2>
               </div>
               <button type="button" onClick={closeOfferingPanel} className="grid size-9 place-items-center rounded-md text-muted hover:bg-brand-soft hover:text-ink" aria-label="Close"><Icon name="close" className="size-4" /></button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-5">
               {offeringError && <div className="bg-danger-soft text-danger border border-danger p-3 rounded-lg text-sm">{offeringError}</div>}
 
               {!editingOfferingId && (
@@ -855,7 +855,6 @@ export default function ManageOfferingsPage() {
                 <Field
                   label="Add an instructor or teaching assistant"
                   error={offeringErrors.instructors}
-                  hint="Instructors give the lectures; teaching assistants give the tutorials and labs. Only people who teach the selected majors are listed."
                 >
                   <div className="flex gap-2">
                     <select value={instructorInput} onChange={(event) => setInstructorInput(event.target.value)} className={inputCls(offeringErrors.instructors)} aria-label="Add an instructor or teaching assistant">
@@ -890,7 +889,7 @@ export default function ManageOfferingsPage() {
               </section>
 
               <section>
-                <h3 className="font-semibold text-ink mb-2">Eligible major / semester groups</h3>
+                <h3 className="font-semibold text-ink mb-2">Eligible groups</h3>
                 <div className="grid grid-cols-[1fr_1fr_auto] gap-2 items-end">
                   <Field label="Major">
                     <select value={groupMajor} onChange={(e) => setGroupMajor(e.target.value)} className={inputCls()} aria-label="Eligible major"><option value="">Choose a major</option>{availableMajors.map((major) => <option key={major} value={major}>{major}</option>)}</select>
@@ -924,11 +923,6 @@ export default function ManageOfferingsPage() {
                 </div>
               </section>
 
-              {!editingOfferingId && (
-                <div className="rounded-xl border border-line bg-surface p-4 text-sm text-ink">
-                  <strong>Draft first:</strong> the offering will be created unpublished. Add its slots, review conflicts and capacities, then publish it from the offerings list.
-                </div>
-              )}
             </div>
 
             <div className="px-6 py-4 border-t border-line flex gap-3">
@@ -943,8 +937,8 @@ export default function ManageOfferingsPage() {
 
       {slotPanel && (
         <Overlay onClose={closeSlotPanel} label={editingSlotId ? 'Edit slot' : 'Add slot'} side>
-          <form onSubmit={submitSlot} noValidate className="of-slide relative w-full max-w-lg h-full bg-page shadow-2xl flex flex-col">
-            <div className="border-b border-line bg-paper text-ink px-6 py-5 flex items-start justify-between">
+          <form onSubmit={submitSlot} noValidate className="of-slide relative w-full max-w-lg h-full bg-surface shadow-2xl flex flex-col">
+            <div className="border-b border-line bg-surface text-ink px-6 py-4 flex items-start justify-between">
               <div>
                 <h2 className="text-xl font-bold">{editingSlotId ? 'Edit slot' : 'Add slot'}</h2>
               </div>
@@ -971,7 +965,7 @@ export default function ManageOfferingsPage() {
                   </select>
                 </Field>
 
-                <Field label="No." error={slotErrors.groupNumber}>
+                <Field label="Group number" error={slotErrors.groupNumber}>
                   <input
                     type="number"
                     min="1"
@@ -1006,11 +1000,7 @@ export default function ManageOfferingsPage() {
                 </>
               ) : (
                 <fieldset className="space-y-3">
-                  <legend className="text-sm font-medium text-ink">
-                    {hasWeeklyHours(panelPerWeek)
-                      ? `Weekly times: this course has ${plural(panelPerWeek[slotPanel.type], slotPanel.type)} per week, so choose ${plural(slotPanel.sessions.length, 'time')}`
-                      : 'Weekly time'}
-                  </legend>
+                  <legend className="text-sm font-semibold text-ink">Weekly sessions ({slotPanel.sessions.length})</legend>
                   {slotPanel.sessions.map((row, index) => {
                     const setRow = (changes) => setSlotPanel({ ...slotPanel, sessions: slotPanel.sessions.map((item, i) => (i === index ? { ...item, ...changes } : item)) });
                     return (
@@ -1038,25 +1028,21 @@ export default function ManageOfferingsPage() {
                 </fieldset>
               )}
 
-              <Field label="Maximum capacity" error={slotErrors.capacity} hint={slotPanel.type === 'lecture' ? 'For a lecture this is the number of students in the group.' : undefined}>
+              <Field label="Maximum capacity" error={slotErrors.capacity} >
                 <input type="number" min="1" value={slotPanel.capacity} onChange={(e) => setSlotPanel({ ...slotPanel, capacity: e.target.value })} className={inputCls(slotErrors.capacity)} />
               </Field>
 
               {!editingSlotId && slotPanel.type !== 'lecture' && (
                 <div className="rounded-xl border border-line bg-surface p-4 text-sm text-ink" role="status">
                   {panelSection
-                    ? <>Lecture group {panelGroup} has <strong>{plural(panelSection.students, 'student')}</strong>. Its {slotPanel.type} groups seat {panelSection.seats} so far, leaving {plural(panelSection.left, 'student')}: <strong>{plural(panelSection.toAdd, `more ${slotPanel.type} group`)}</strong> recommended ({panelSection.recommended} in total at {STUDENTS_PER_SECTION} students each).</>
+                    ? <>Lecture group {panelGroup}: {panelSection.seats} of {panelSection.students} seats covered. <strong>{plural(panelSection.toAdd, `more ${slotPanel.type} group`)}</strong> recommended.</>
                     : <>{slotPanel.type[0].toUpperCase() + slotPanel.type.slice(1)} {slotPanel.groupNumber || '…'} belongs to lecture group {panelGroup || '…'}, which has no lecture yet. Add that lecture first to see how many {slotPanel.type} groups it needs.</>}
                 </div>
               )}
 
               <Field
                 label={STAFF_LABEL[slotStaffType]}
-                hint={currentInstructors.length
-                  ? (slotStaffType === 'dr' ? 'Optional. Only instructors who teach this course are listed.' : 'Optional. Only teaching assistants who teach this course are listed.')
-                  : (slotStaffType === 'dr'
-                    ? 'No instructor teaches this course yet. Edit the offering and add one to its teaching team.'
-                    : 'No teaching assistant teaches this course yet. Edit the offering and add one to its teaching team.')}
+                hint={!currentInstructors.length ? 'Add a suitable instructor to the teaching team first.' : undefined}
               >
                 <select value={slotPanel.instructor} onChange={(e) => setSlotPanel({ ...slotPanel, instructor: e.target.value })} className={inputCls()}>
                   <option value="">{slotStaffType === 'dr' ? 'No instructor assigned' : 'No teaching assistant assigned'}</option>
@@ -1066,9 +1052,7 @@ export default function ManageOfferingsPage() {
                 </select>
               </Field>
 
-              <div className="rounded-xl border border-line bg-surface p-4 text-sm text-ink">
-                The server will reject room or instructor clashes. When editing, it also prevents reducing capacity below the current assigned-student count.
-              </div>
+
             </div>
 
             <div className="px-6 py-4 border-t border-line flex gap-3">
@@ -1103,7 +1087,7 @@ export default function ManageOfferingsPage() {
       {duplicateOpen && (
         <Overlay onClose={() => !duplicating && setDuplicateOpen(false)} label="Duplicate course offerings">
           <form onSubmit={runDuplicate} className="of-pop relative bg-page rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
-            <div className="border-b border-line bg-paper text-ink px-6 py-5 flex items-start justify-between">
+            <div className="border-b border-line bg-surface text-ink px-6 py-4 flex items-start justify-between">
               <div>
                 <h2 className="text-xl font-bold">Duplicate course offerings</h2>
                 <p className="text-sm text-muted">Copy published and draft offerings between terms</p>

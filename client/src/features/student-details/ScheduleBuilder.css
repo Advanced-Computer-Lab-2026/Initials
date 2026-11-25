@@ -10,12 +10,6 @@
 .builder-primary-action { padding: 0; }
 .builder-primary-action:empty { display: none; }
 .builder-tabs { display: flex; gap: 20px; padding: 0 16px; border-bottom: 1px solid var(--border-subtle); overflow-x: auto; }
-.builder-tabs [role="tab"] { display: flex; align-items: center; gap: 8px; flex-shrink: 0; border: 0; border-bottom: 3px solid transparent; padding: 10px 2px 8px; color: var(--text-muted); background: transparent; font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; }
-.builder-tabs [role="tab"] svg { width: 17px; height: 17px; }
-.builder-tabs [role="tab"][aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
-.builder-tabs [role="tab"]:hover:not(:disabled) { color: var(--text); }
-.builder-tabs [role="tab"]:disabled { opacity: .5; cursor: default; }
-.builder-tabs [role="tab"]:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; border-radius: 4px; }
 .builder-tab-panel[hidden] { display: none; }
 .builder-content { min-width: 0; }
 .builder-tab-panel > .builder-section:first-child { border-top: 0; }

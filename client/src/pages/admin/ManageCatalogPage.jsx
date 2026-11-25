@@ -426,9 +426,9 @@ export default function ManageCatalogPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <input
           type="search" aria-label="Search courses" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by code or name"
-          className="w-full sm:w-72"
+          className="w-full sm:flex-1 sm:min-w-0"
         />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 shrink-0">
           {[{ value: 'all', label: 'All' }, ...TYPES].map((t) => (
             <button key={t.value} aria-pressed={typeFilter === t.value} onClick={() => setTypeFilter(t.value)}
               className={`px-3.5 py-1.5 rounded-full text-sm font-medium border transition ${typeFilter === t.value ? 'bg-brand text-on-brand border-brand' : 'bg-surface text-ink border-line hover:bg-paper'}`}>
@@ -448,8 +448,8 @@ export default function ManageCatalogPage() {
           {!courses.length && <button onClick={() => openForm(null)} className="btn btn-primary">Add a course</button>}
         </div>
       ) : (
-        <div className="bg-surface rounded-xl border border-line shadow-sm overflow-x-auto">
-          <DataTable flush>
+        <div className="bg-surface rounded-xl border border-line shadow-sm overflow-x-auto pb-3">
+          <DataTable flush paginate defaultPageSize={10} pageSizes={[10, 20, 50]} noun="courses">
             <thead className="bg-paper text-muted">
               <tr>{['Code', 'Name', 'Type', 'Credits', 'Per week', 'Major', 'Sem.', 'Season', ''].map((h) => <th key={h} className="px-4 py-3 font-semibold whitespace-nowrap">{h}</th>)}</tr>
             </thead>
@@ -661,8 +661,6 @@ export default function ManageCatalogPage() {
               >
                 <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { onFile(e.target.files[0]); e.target.value = ''; }} />
                 <p className="font-semibold text-ink">{imp.fileName || 'Drop a CSV file here or click to browse'}</p>
-                <p className="text-sm text-muted mt-1">Columns: courseCode, name, creditHours, courseType, facultyMajor, recommendedSemester, offeringSeason, prerequisites</p>
-                <p className="text-xs text-muted mt-1">Use ; between multiple majors, seasons or prerequisites, for example CS;DMET and Winter;Spring. Seasons are Winter, Spring, Summer Round 1 and Summer Round 2; plain Summer means both rounds.</p>
               </label>
               <button onClick={downloadTemplate} className="text-sm font-semibold text-brand underline hover:text-ink">Download a template</button>
 

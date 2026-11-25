@@ -513,3 +513,11 @@ input:where(:not([type="checkbox"], [type="radio"], [type="file"])), select, tex
 .teaching-offering[open] summary::after { content: '\2212'; }
 .teaching-offering summary .badge { margin-left: auto; }
 .teaching-offering summary:hover, .task-disclosure summary:hover { background: var(--accent-soft); }
+@media (min-width: 1001px) {
+  .dash-grid .teaching-height-panel, .dash-grid .advising-height-panel { display: flex; flex-direction: column; height: 350px; min-height: 0; }
+  .dash-grid .teaching-height-panel { height: 380px; }
+  .dash-grid :is(.teaching-height-panel, .advising-height-panel) > .dash-panel-header { flex: 0 0 70px; box-sizing: border-box; }
+  .dash-grid :is(.teaching-height-panel, .advising-height-panel) > :not(.dash-panel-header) { min-height: 0; overflow-y: auto; flex: 1; }
+}
+.teaching-height-panel > .dash-empty { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; text-align: center; }
+.teaching-height-panel > .dash-empty > div { text-align: center; }

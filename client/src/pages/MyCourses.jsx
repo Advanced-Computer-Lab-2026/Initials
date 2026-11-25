@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import api from '../api/axios'
 import DataTable from '../components/DataTable'
+import PaginatedList from '../components/PaginatedList'
+import '../styles/AdvisorPortal.css'
 import { Badge, EmptyState, ErrorNotice, Loading, PageHeader } from '../components/ui'
 
 const TYPE_LABELS = { lecture: 'Lecture', tutorial: 'Tutorial', lab: 'Lab' }
@@ -21,17 +23,17 @@ export default function MyCourses() {
   }, [reload])
 
   return (
-    <div className="page">
-      <PageHeader title="My courses" description="Open a course to see the sessions you teach." />
+    <div className="page advisor-portal">
+      <PageHeader title="My courses" description="Your assigned courses and teaching sessions." />
 
       {error ? <ErrorNotice error={error} title="Your courses could not be loaded" onRetry={() => { setCourses(null); setReload((value) => value + 1) }} />
         : !courses ? <Loading label="Loading your courses…" />
         : courses.length === 0 ? (
           <EmptyState title="No courses yet">You’ll see a course here once an administrator adds you to its teaching team.</EmptyState>
         ) : (
-          <div className="stack">
+          <PaginatedList defaultPageSize={4} showPageSize={false} noun="courses" className="teaching-course-list">
             {courses.map((course) => (
-              <details className="panel teaching-offering" key={course.offeringId} aria-labelledby={`course-${course.offeringId}`}>
+              <details open className="panel teaching-offering" key={course.offeringId} aria-labelledby={`course-${course.offeringId}`}>
                 <summary className="panel-header">
                   <div>
                     <h2 id={`course-${course.offeringId}`}>{course.courseCode} · {course.courseName}</h2>
@@ -42,7 +44,7 @@ export default function MyCourses() {
                 {course.sessions.length === 0 ? (
                   <EmptyState boxed={false} title="No sessions assigned to you yet">You’re on this course’s teaching team, but none of its sessions has your name on it.</EmptyState>
                 ) : (
-                  <DataTable flush>
+                  <DataTable flush paginate defaultPageSize={5} pageSizes={[5, 10, 20]}>
                     <caption>{course.courseCode}: sessions you teach</caption>
                     <thead><tr><th scope="col">Session</th><th scope="col">Day</th><th scope="col">Time</th><th scope="col">Room</th></tr></thead>
                     <tbody>{[...course.sessions].sort(byDayThenTime).map((session) => (
@@ -57,7 +59,7 @@ export default function MyCourses() {
                 )}
               </details>
             ))}
-          </div>
+          </PaginatedList>
         )}
     </div>
   )

@@ -40,23 +40,24 @@ export default function ExtraHoursDetails({
   canDecide = false,
   canWithdraw = false,
   viewerRole = 'coordinator',
+  fullPage = false,
 }) {
   const [pendingDecision, setPendingDecision] = useState(null)
   const [withdrawing, setWithdrawing] = useState(false)
   const dialogOpen = Boolean(pendingDecision) || withdrawing
 
   useEffect(() => {
-    if (canDecide) return
+    if (canDecide || fullPage) return
     function onKeyDown(event) {
       if (event.key === 'Escape' && !dialogOpen) onClose()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [dialogOpen, onClose, canDecide])
+  }, [dialogOpen, onClose, canDecide, fullPage])
 
   const student = request.student
 
-  const Section = canDecide ? ReviewPanel : DrawerSection
+  const Section = canDecide || fullPage ? ReviewPanel : DrawerSection
   const facts = <>
     <Section title="Request">
       <Row label="Student ID">{student?.studentId ?? '—'}</Row>
@@ -114,6 +115,14 @@ export default function ExtraHoursDetails({
       <button type="button" className="btn btn-primary" onClick={() => setPendingDecision('Approved')}>Approve</button>
       <button type="button" className="btn btn-danger" onClick={() => setPendingDecision('Rejected')}>Reject</button>
     </div>}
+  </>
+
+  if (fullPage) return <>
+    <button type="button" className="back-link" onClick={onClose}><Icon name="arrow-left" />Back to extra-hours requests</button>
+    <PageHeader title="Extra-hours request" description={[personLabel(student), student?.studentId].filter(Boolean).join(' · ')} actions={<DecisionBadge decision={request.decision} />} />
+    <div className="staff-review-grid">{facts}</div>
+    {canWithdraw && request.decision === 'Pending' && <div className="form-actions"><button type="button" className="btn btn-danger" onClick={() => setWithdrawing(true)}>Withdraw request</button></div>}
+    {withdrawing && <WithdrawDialog request={request} onCancel={() => setWithdrawing(false)} onDone={(updated, message) => { setWithdrawing(false); onDecided(updated, message) }} onConflict={onConflict} />}
   </>
 
   return (

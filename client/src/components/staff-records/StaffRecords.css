@@ -5,6 +5,8 @@
   gap: var(--space-3);
 }
 .staff-review-grid > * { min-width: 0; overflow-wrap: anywhere; }
+.removal-review-grid { align-items: stretch; }
+.removal-review-grid > .panel { align-self: stretch; }
 .staff-review-grid + .panel { margin-top: var(--space-3); }
 .staff-wide { grid-column: 1 / -1; }
 .staff-records .detail-grid {
@@ -33,6 +35,7 @@
 }
 .staff-records .back-link { border: 0; background: transparent; padding: 0; }
 .staff-records textarea { resize: none; overflow-y: auto; }
+.staff-records textarea { min-height: 72px; height: 72px; max-width: 640px; }
 .staff-records .form-actions { flex-wrap: wrap; margin-top: var(--space-3); padding-top: var(--space-3); }
 .staff-records .panel-body > .notice { margin-top: var(--space-3); }
 .staff-records .segmented { margin-bottom: var(--space-3); }

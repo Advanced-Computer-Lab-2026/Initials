@@ -720,27 +720,6 @@ button.chip:hover {
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.tab {
-  margin-bottom: -1px;
-  padding: 10px 14px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 0.875rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.tab:hover {
-  color: var(--text);
-}
-
-.tab[aria-selected="true"] {
-  border-bottom-color: var(--accent);
-  color: var(--text);
-}
-
 .segmented {
   display: inline-flex;
   gap: 2px;

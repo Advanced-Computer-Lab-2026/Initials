@@ -1,3 +1,7 @@
+import Icon from '../../components/Icon'
+import Pagination from '../../components/Pagination'
+import '../../styles/AdvisorPortal.css'
+import './GraduationPlanning.css'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import api from '../../api/axios'
@@ -21,6 +25,8 @@ export default function PlanEditorPage() {
   const [errors, setErrors] = useState([])
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [activeTerm, setActiveTerm] = useState('')
+  const [coursePage, setCoursePage] = useState(1)
 
   useEffect(() => {
     let cancelled = false
@@ -69,13 +75,6 @@ export default function PlanEditorPage() {
     const saved = (plan?.terms || []).map((entry) => entry.term).filter((term) => term && !next.some((item) => item.id === idOf(term)))
     return [...next, ...saved.map((term) => ({ ...term, id: idOf(term), isNext: false }))]
   }, [options, plan])
-
-  const placed = new Set(Object.values(placement).flat())
-
-  const stillNeeded = (options?.requirements || []).map((requirement) => {
-    const count = requirement.courses.filter((course) => placed.has(idOf(course))).length
-    return { label: requirement.label, needed: requirement.needed - count, over: count > requirement.needed }
-  }).filter((item) => item.needed !== 0)
 
   function addCourse(termId, courseId) {
     if (!courseId) return
@@ -129,100 +128,30 @@ export default function PlanEditorPage() {
 
   if (loadError) {
     return (
-      <div className="page">
+      <div className="page advisor-portal plan-editor">
         <PageHeader title="Graduation plan" backTo="/advisor/graduation-plans" backLabel="Back to graduation plans" />
         <ErrorNotice error={loadError} title="This plan could not be opened" />
       </div>
     )
   }
-  if (!options) return <div className="page"><PageHeader title="Graduation plan" /><Loading label="Loading the student’s remaining courses…" /></div>
+  if (!options) return <div className="page advisor-portal plan-editor"><PageHeader title="Graduation plan" /><Loading label="Loading the student’s remaining courses…" /></div>
 
   const exitExamCourse = options.exitExamCourseId && courseMap.get(String(options.exitExamCourseId))
+  const selectedTerm = terms.find(term => term.id === activeTerm) ?? terms[0]
   const canSubmit = Boolean(planId) && !dirty && saveState?.complete && errors.length === 0
+  const placed = new Set(Object.values(placement).flat())
+  const totalCourses = options.requirements.reduce((sum, requirement) => sum + requirement.needed, 0)
+  const plannedCourses = options.requirements.reduce((sum, requirement) => sum + Math.min(requirement.needed, requirement.courses.filter(course => placed.has(idOf(course))).length), 0)
 
   return (
-    <div className="page">
+    <div className="page advisor-portal plan-editor">
       <PageHeader
         title={`Graduation plan: ${options.student.fullName}`}
         description={`${options.student.studentId} · up to ${options.creditLimit} credit hours per term`}
         backTo="/advisor/graduation-plans"
         backLabel="Back to graduation plans"
-        actions={plan && <StatusBadge status={plan.status} />}
-      />
-
-      <div className="stack">
-        {plan?.responseNote && <Notice tone="info" title="The coordinator returned this plan">{plan.responseNote}</Notice>}
-        {exitExamCourse && <Notice tone="info" title="Approved exit exam">{exitExamCourse.courseCode} can be left out of the plan: the student takes the exit exam instead.</Notice>}
-        {options.nextTerms.length === 0 && <Notice tone="error" title="No upcoming terms">There are no upcoming terms yet, so courses cannot be planned. An administrator needs to add the next terms.</Notice>}
-
-        {errors.length > 0 && (
-          <Notice tone="error" title="The plan breaks the planning rules">
-            <ul style={{ margin: 0, paddingLeft: 18 }}>{errors.map((message) => <li key={message}>{message}</li>)}</ul>
-          </Notice>
-        )}
-        {saveState?.message && !dirty && errors.length === 0 && <Notice tone="success">{saveState.message}</Notice>}
-
-        {terms.map((term) => {
-          const ids = placement[term.id] || []
-          const hours = ids.reduce((sum, id) => sum + (courseMap.get(id)?.creditHours || 0), 0)
-          const available = [...courseMap.values()].filter((course) => !placed.has(idOf(course))
-            && (!course.offeringSeason?.length || course.offeringSeason.includes(term.season)))
-          const byRequirement = available.reduce((groups, course) => {
-            (groups[course.requirement] ||= []).push(course)
-            return groups
-          }, {})
-          return (
-            <section className="panel" key={term.id}>
-              <div className="panel-header">
-                <div><h2>{termLabel(term)}</h2>{!term.isNext && <p>This term is no longer upcoming. Move its courses to an upcoming term.</p>}</div>
-                <span className={hours > options.creditLimit ? 'field-error' : 'muted'}>{hours} / {options.creditLimit} credit hours</span>
-              </div>
-              <div className="panel-body stack">
-                {ids.length === 0 ? <p className="muted" style={{ margin: 0 }}>No courses in this term yet.</p> : (
-                  <ul className="tag-list">
-                    {ids.map((id) => {
-                      const course = courseMap.get(id)
-                      return (
-                        <li key={id}>
-                          <button type="button" className="chip" onClick={() => removeCourse(term.id, id)} aria-label={`Remove ${course?.courseCode || 'course'} from ${termLabel(term)}`} disabled={busy}>
-                            {course ? `${course.courseCode} · ${course.creditHours} h` : 'Course no longer remaining'} ✕
-                          </button>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                )}
-                {term.isNext && (
-                  <select aria-label={`Add a course to ${termLabel(term)}`} value="" onChange={(event) => addCourse(term.id, event.target.value)} disabled={busy || available.length === 0} style={{ maxWidth: 520 }}>
-                    <option value="">{available.length ? 'Add a course…' : 'No remaining course is offered in this term'}</option>
-                    {Object.entries(byRequirement).map(([label, courses]) => (
-                      <optgroup key={label} label={label}>
-                        {courses.map((course) => <option key={idOf(course)} value={idOf(course)}>{course.courseCode} · {course.name} ({course.creditHours} h)</option>)}
-                      </optgroup>
-                    ))}
-                  </select>
-                )}
-              </div>
-            </section>
-          )
-        })}
-
-        <section className="panel">
-          <div className="panel-header"><div><h2>Still to plan</h2><p>A plan can only be submitted when every remaining course is placed.</p></div></div>
-          <div className="panel-body">
-            {stillNeeded.length === 0 ? <p style={{ margin: 0 }}>Every remaining course is placed.</p> : (
-              <ul style={{ margin: 0, paddingLeft: 18 }}>
-                {stillNeeded.map((item) => (
-                  <li key={item.label} className={item.over ? 'field-error' : undefined}>
-                    {item.over ? `${item.label}: ${-item.needed} more than needed` : `${item.label}: ${item.needed} more`}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </section>
-
-        <div className="form-actions" style={{ justifyContent: 'space-between' }}>
+        actions={<>{plan && <StatusBadge status={plan.status} />}
+        <div className="plan-actions">
           <div className="row-actions">
             <button type="button" className="btn btn-primary" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save draft'}</button>
             {planId && (
@@ -239,7 +168,67 @@ export default function PlanEditorPage() {
             </div>
           ) : <button type="button" className="btn btn-ghost" onClick={() => setConfirmDelete(true)} disabled={busy}>Delete plan</button>)}
         </div>
-        {dirty && <p className="muted" role="status">You have unsaved changes.</p>}
+        </>}
+      />
+
+      <div className="stack">
+        {plan?.responseNote && <Notice tone="info" title="The coordinator returned this plan">{plan.responseNote}</Notice>}
+        {exitExamCourse && <Notice tone="info" title="Approved exit exam">{exitExamCourse.courseCode} can be left out of the plan: the student takes the exit exam instead.</Notice>}
+        {options.nextTerms.length === 0 && <Notice tone="error" title="No upcoming terms">There are no upcoming terms yet, so courses cannot be planned. An administrator needs to add the next terms.</Notice>}
+
+        {errors.length > 0 && (
+          <Notice tone="error" title="The plan breaks the planning rules">
+            <ul style={{ margin: 0, paddingLeft: 18 }}>{errors.map((message) => <li key={message}>{message}</li>)}</ul>
+          </Notice>
+        )}
+        {saveState?.message && !dirty && errors.length === 0 && <Notice tone="success">{saveState.message}</Notice>}
+
+        <div className="planning-workspace">
+          <aside className="planning-sidebar"><nav className="planning-terms" aria-label="Planning terms"><div className="planning-overview"><h2>Academic terms</h2>
+          <div className="planning-progress"><span role="status">{plannedCourses} of {totalCourses} courses planned</span><progress value={plannedCourses} max={totalCourses || 1} aria-label="Courses planned" /></div></div>{terms.map(term => {const ids=placement[term.id]||[];const hours=ids.reduce((sum,id)=>sum+(courseMap.get(id)?.creditHours||0),0);return <button key={term.id} type="button" aria-pressed={term.id===(activeTerm||terms[0]?.id)} onClick={()=>{setActiveTerm(term.id); setCoursePage(1)}}><strong>{termLabel(term)}</strong><span>{ids.length} {ids.length === 1 ? 'course' : 'courses'} · {hours}/{options.creditLimit} hours</span>{!term.isNext && <small>Past term</small>}</button>})}</nav>
+            <section className="panel planning-selected"><div className="panel-header"><h2>Selected courses</h2></div><div className="panel-body">
+              {(placement[selectedTerm?.id] || []).length === 0 ? <p className="planning-empty">No courses selected.</p> : <ul className="planned-course-list">{(placement[selectedTerm?.id] || []).map(id => <li key={id}><span title={courseMap.get(id)?.name}>{courseMap.get(id)?.courseCode || 'Unknown course'}</span><button type="button" disabled={busy} onClick={() => removeCourse(selectedTerm.id, id)} aria-label={`Remove ${courseMap.get(id)?.courseCode || 'course'}`}><Icon name="close" /></button></li>)}</ul>}
+            </div></section>
+          </aside>
+          <div className="planning-term-content">
+        {terms.filter(term => term.id === (activeTerm || terms[0]?.id)).map((term) => {
+          const ids = placement[term.id] || []
+          const hours = ids.reduce((sum, id) => sum + (courseMap.get(id)?.creditHours || 0), 0)
+          const offeredCourses = options.requirements.flatMap(requirement => requirement.courses.filter(course => (course.offeringSeason || []).includes(term.season)).map(course => ({ requirement, course })))
+          const page = Math.min(coursePage, Math.max(1, Math.ceil(offeredCourses.length / 4)))
+          const visibleCourses = offeredCourses.slice((page - 1) * 4, page * 4)
+          return (
+            <section className="panel" key={term.id}>
+              <div className="panel-header">
+                <div><h2>{termLabel(term)}</h2>{!term.isNext && <p>This term is no longer upcoming. Move its courses to an upcoming term.</p>}</div>
+                <span className={hours > options.creditLimit ? 'field-error' : 'muted'}>{hours} / {options.creditLimit} credit hours</span>
+              </div>
+              <div className="panel-body stack">
+                <div className="planning-checklist" role="group" aria-label="Courses">
+                  {offeredCourses.length === 0 && <p className="planning-empty">No courses are offered in this term.</p>}
+                  {(options.requirements || []).map(requirement => {
+                    const courses = visibleCourses.filter(item => item.requirement === requirement).map(item => item.course)
+                    if (!courses.length) return null
+                    return <fieldset key={requirement.label}><legend>{requirement.label}</legend><div className="planning-course-grid">{courses.map(course => {
+                    const id = idOf(course)
+                    const checked = ids.includes(id)
+                    const assignedTerm = terms.find(item => (placement[item.id] || []).includes(id))
+                    const offered = !course.offeringSeason?.length || course.offeringSeason.includes(term.season)
+                    const reason = !checked && assignedTerm ? `Planned in ${termLabel(assignedTerm)}` : !checked && !term.isNext ? 'Choose an upcoming term' : !checked && !offered ? `Offered in ${(course.offeringSeason || []).join(', ')}` : ''
+                    return <label className="planning-course-option" key={id}><input type="checkbox" checked={checked} disabled={busy || Boolean(reason)} onChange={() => checked ? removeCourse(term.id, id) : addCourse(term.id, id)} /><span><strong>{course.courseCode}</strong> {course.name}{reason && <small>{reason}</small>}</span></label>
+                  })}</div></fieldset>})}
+                </div>
+                <Pagination page={page} pageSize={4} totalItems={offeredCourses.length} noun="courses" onPageChange={setCoursePage} />
+              </div>
+            </section>
+          )
+        })}
+
+          </div>
+        </div>
+
+
+
       </div>
     </div>
   )
