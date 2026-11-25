@@ -1,0 +1,62 @@
+.staff-review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-3);
+}
+.staff-review-grid > * { min-width: 0; overflow-wrap: anywhere; }
+.staff-review-grid + .panel { margin-top: var(--space-3); }
+.staff-wide { grid-column: 1 / -1; }
+.staff-records .detail-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-2) var(--space-4);
+}
+.staff-records .staff-record-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+  text-decoration: none;
+  font: inherit;
+  font-weight: 600;
+}
+.staff-record-name svg { width: 1em; height: 1em; flex: none; color: var(--accent); }
+.staff-records .record-list tr.is-clickable:is(:hover, :focus-within) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.staff-records .back-link { border: 0; background: transparent; padding: 0; }
+.staff-records textarea { resize: none; overflow-y: auto; }
+.staff-records .form-actions { flex-wrap: wrap; margin-top: var(--space-3); padding-top: var(--space-3); }
+.staff-records .panel-body > .notice { margin-top: var(--space-3); }
+.staff-records .segmented { margin-bottom: var(--space-3); }
+.staff-records .staff-count { margin: var(--space-2) 0; color: var(--text-muted); }
+.staff-records .staff-search { display: flex; align-items: center; flex: 1 1 220px; gap: var(--space-2); }
+.staff-search input { min-width: 0; }
+.staff-reason { margin: var(--space-3) 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.staff-reason strong { display: block; }
+.staff-records .table-wrap { max-width: 100%; }
+.financial-record-layout { grid-template-columns: minmax(0, 1fr); }
+.financial-record-layout .settlement-fields,
+.approved-course-line,
+.approved-course-line ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: baseline;
+}
+.settlement-fields > div {
+  flex: 0 0 max-content;
+  max-width: 100%;
+}
+.approved-course-line ul { min-width: 0; margin: 0; padding: 0; list-style: none; }
+.approved-course-line li { max-width: 100%; }
+@media (max-width: 800px) {
+  .staff-review-grid { grid-template-columns: minmax(0, 1fr); }
+}

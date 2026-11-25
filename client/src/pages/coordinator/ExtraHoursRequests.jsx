@@ -5,9 +5,11 @@ import { useSearchParams } from 'react-router-dom'
 import api from '../../api/axios'
 import { useAuth } from '../../context/AuthContext'
 import ExtraHoursDetails from '../../components/extraHours/ExtraHoursDetails'
-import ExtraHoursFilters from '../../components/extraHours/ExtraHoursFilters'
+import FilterBar from '../../components/FilterBar'
+import { StudentCell } from '../../components/staff-records/RecordControls'
+import { Notice, PageHeader } from '../../components/ui'
 import { DecisionBadge, SettlementBadge, StateMessage } from '../../components/extraHours/ExtraHoursUi'
-import { apiErrorMessage, formatDate, formatEGP } from '../../components/extraHours/extraHoursFormat'
+import { DECISIONS, SETTLEMENT_OPTIONS, SETTLEMENT_STATUSES, apiErrorMessage, formatDate, formatEGP, optionLabel, statusLabel } from '../../components/extraHours/extraHoursFormat'
 
 const FILTER_KEYS = ['advisor', 'decision', 'settlementOption', 'settlementStatus']
 const URL_KEYS = ['studentId', ...FILTER_KEYS, 'page']
@@ -139,59 +141,47 @@ export default function ExtraHoursRequests() {
   }
 
   const selected = result?.requests.find((r) => String(r.id) === String(selectedId)) ?? null
+  if (selected) return <div className="page oversight-page staff-records">
+    {notice && <Notice tone="success">{notice}</Notice>}
+    <ExtraHoursDetails request={selected} canDecide onClose={closeDetails} onDecided={handleDecided} onConflict={handleConflict} />
+  </div>
   const total = result?.total ?? 0
   const page = result?.page ?? 1
+  const advisorOptions = advisors.map(a => ({ value: String(a.id), text: a.fullName || a.email }))
+  if (values.advisor && !advisorOptions.some(option => option.value === values.advisor)) {
+    advisorOptions.push({ value: values.advisor, text: 'Selected advisor' })
+  }
+  const fields = [
+    { key: 'advisor', label: 'Advisor', all: advisorsStatus === 'loading' ? 'Loading advisors…' : 'All advisors', options: advisorOptions },
+    { key: 'decision', label: 'Decision', all: 'All decisions', options: DECISIONS.map(value => ({ value, text: value })) },
+    { key: 'settlementOption', label: 'Settlement option', all: 'All options', options: SETTLEMENT_OPTIONS.map(value => ({ value, text: optionLabel(value) })) },
+    { key: 'settlementStatus', label: 'Payment status', all: 'All statuses', options: SETTLEMENT_STATUSES.map(value => ({ value, text: statusLabel(value) })) },
+  ].map(field => ({ ...field, value: values[field.key] }))
 
   return (
-    <div className="page">
-      <header className="page-header">
-        <div>
-          <h1>Extra-hours requests</h1>
-          <p>Open a pending request to approve or reject it.</p>
-        </div>
-      </header>
-
-      <div className="eh-card" style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 16 }}>
-        <form onSubmit={handleSearch} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-end' }}>
-          <label className="field" style={{ flex: '1 1 220px' }}>
-            Student ID
+    <div className="page oversight-page staff-records">
+      <PageHeader title="Extra-hours requests" description="Select a request to review the hours, cost and payment status." />
+      <FilterBar search={studentId} fields={fields} onChange={(key, value) => updateParams({ [key]: value })} onClear={clearAll} toolbarContent={
+        <form className="staff-search" onSubmit={handleSearch}>
             <input
-              
+              aria-label="Student ID"
               value={studentIdInput}
               onChange={(e) => setStudentIdInput(e.target.value)}
-              placeholder="e.g. 64-12345"
+              placeholder="Student ID (e.g. 64-12345)"
               type="search"
               aria-invalid={Boolean(studentIdError)}
               aria-describedby={studentIdError ? 'student-id-error' : undefined}
             />
-          </label>
           <button type="submit" className="btn btn-primary">
             Search
           </button>
-          {studentIdError && (
-            <span id="student-id-error" role="alert" className="text-danger" style={{ flexBasis: '100%', fontSize: 14 }}>
-              {studentIdError}
-            </span>
-          )}
         </form>
-
-        <details className="task-disclosure">
-          <summary>Request filters{Object.values(values).some(Boolean) ? ' (active)' : ''}</summary>
-          <ExtraHoursFilters
-          values={values}
-          advisors={advisors}
-          advisorsStatus={advisorsStatus}
-          onChange={(key, value) => updateParams({ [key]: value })}
-          onClear={clearAll}
-          canClear={anyFilter}
-          />
-        </details>
-      </div>
+      } />
+      {studentIdError && <p id="student-id-error" role="alert" className="text-danger">{studentIdError}</p>}
+      {advisorsStatus === 'error' && <Notice tone="error">The advisor filter could not be loaded.</Notice>}
 
       {notice && (
-        <p role="status" className="eh-card" style={{ margin: '0 0 16px', borderColor: 'var(--accent)' }}>
-          {notice}
-        </p>
+        <Notice tone="success">{notice}</Notice>
       )}
 
       {status === 'loading' && <StateMessage title="Loading requests…" />}
@@ -230,43 +220,27 @@ export default function ExtraHoursRequests() {
 
       {status === 'ready' && total > 0 && (
         <>
-          <p className="muted" style={{ margin: '0 0 8px' }} aria-live="polite">
+          <p className="staff-count" aria-live="polite">
             {total} {total === 1 ? 'request matches' : 'requests match'}
             {anyFilter ? ' these filters' : ''}
           </p>
 
           <DataTable layout="list" paginate={false}>
-              <caption>Extra-hours requests</caption>
               <thead>
                 <tr>
                   <th>Student</th>
-                  <th>Advisor</th>
-                  <th className="num">Hours</th>
-                  <th className="num">Cost</th>
-                  <th>Submitted</th>
+                  <th>Requested hours</th>
                   <th>Decision</th>
                   <th>Payment</th>
-                  <th><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
                 {result.requests.map((request) => (
-                  <tr key={request.id}>
-                    <td>
-                      <span className="cell-title">{request.student?.fullName || 'Unknown student'}</span>
-                      {request.student?.studentId && <span className="cell-sub">{request.student.studentId}</span>}
-                    </td>
-                    <td>{request.advisor?.fullName || request.advisor?.email || '—'}</td>
-                    <td className="num">{request.totalHours}</td>
-                    <td className="num nowrap">{formatEGP(request.totalCost)}</td>
-                    <td className="nowrap">{formatDate(request.createdAt)}</td>
-                    <td><DecisionBadge decision={request.decision} /></td>
+                  <tr key={request.id} className="is-clickable" onClick={() => setSelectedId(request.id)}>
+                    <StudentCell student={request.student} label={`Open extra-hours request for ${request.student?.studentId}`} onOpen={() => setSelectedId(request.id)} />
+                    <td><strong>{request.totalHours} h</strong><span className="cell-sub">{formatEGP(request.totalCost)}</span></td>
+                    <td><DecisionBadge decision={request.decision} /><span className="cell-sub">{formatDate(request.createdAt)}</span></td>
                     <td><SettlementBadge status={request.settlementStatus} /></td>
-                    <td>
-                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSelectedId(request.id)}>
-                        {request.decision === 'Pending' ? 'Review' : 'View details'}
-                      </button>
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -276,15 +250,7 @@ export default function ExtraHoursRequests() {
         </>
       )}
 
-      {selected && (
-        <ExtraHoursDetails
-          request={selected}
-          canDecide
-          onClose={closeDetails}
-          onDecided={handleDecided}
-          onConflict={handleConflict}
-        />
-      )}
+
     </div>
   )
 }

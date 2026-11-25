@@ -123,6 +123,7 @@ function App() {
           <Route path="/student-search" element={<StudentSearch />} />
           <Route path="/students/:id/:section?" element={<StudentDetails />} />
           <Route path="/extra-hours-financial-records" element={<ExtraHoursFinancialRecordsPage />} />
+          <Route path="/extra-hours-financial-records/:chargeId" element={<ExtraHoursFinancialRecordsPage />} />
         </Route>
         <Route path="/student-workflow.html" element={<LegacyStudentRedirect page="workflow" />} />
         <Route path="/student-search.html" element={<LegacyStudentRedirect page="search" />} />
@@ -140,6 +141,7 @@ function App() {
           <Route path="student-search" element={<StudentSearch />} />
           <Route path="students/:id/:section?" element={<StudentDetails />} />
           <Route path="extra-hours-financial-records" element={<ExtraHoursFinancialRecordsPage />} />
+          <Route path="extra-hours-financial-records/:chargeId" element={<ExtraHoursFinancialRecordsPage />} />
           <Route path="schedule-history" element={<ScheduleHistoryPage />} />
           <Route path="profile" element={<Profile />} />
           <Route path="notifications" element={<Notifications />} />

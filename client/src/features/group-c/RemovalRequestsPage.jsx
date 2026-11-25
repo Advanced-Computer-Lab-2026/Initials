@@ -3,9 +3,10 @@ import api from '../../api/axios'
 import DataTable from '../../components/DataTable'
 import FilterBar from '../../components/FilterBar'
 import Icon from '../../components/Icon'
+import { ReviewPanel, StudentCell } from '../../components/staff-records/RecordControls'
 import Pagination from '../../components/Pagination'
 import { EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../../components/ui'
-import { CourseCell, PersonCell, StatusBadge, errorText, formatDate } from './shared'
+import { CourseCell, StatusBadge, errorText, formatDate } from './shared'
 
 
 const CASE_LABELS = {
@@ -42,68 +43,59 @@ function RequestView({ id, onBack, onDecided }) {
     } finally { setBusy(false) }
   }
 
-  const s = request?.student
+  const student = request?.student
+  const course = request?.course
+  const studentFacts = [
+    ['Major', student?.major],
+    ['Semester', student?.currentSemester],
+    ['Completed hours', student?.completedHours],
+    ['Academic standing', student?.academicStanding],
+    ['Advising reason', student?.advisingReason],
+  ]
+
   return (
-    <div className="page">
-      <button type="button" className="back-link" style={{ border: 0, background: 'none', padding: 0 }} onClick={onBack}><Icon name="arrow-left" />Back to removal requests</button>
-      <PageHeader title="Removal request" description={request && `${request.course?.courseCode} · ${request.course?.name}`} actions={request && <StatusBadge status={request.status} />} />
+    <div className="page oversight-page staff-records">
+      <button type="button" className="back-link" disabled={busy} onClick={onBack}><Icon name="arrow-left" />Back to removal requests</button>
+      <PageHeader title="Mandatory course removal"
+        description={request && [student?.fullName, student?.studentId, course?.courseCode, course?.name].filter(Boolean).join(' · ')}
+        actions={request && <StatusBadge status={request.status} />} />
       {error ? <ErrorNotice error={error} title="This request could not be loaded" />
         : !request ? <Loading label="Loading request…" />
-        : (
-          <div className="stack">
-            <section className="panel">
-              <div className="panel-header"><h2>Request</h2></div>
-              <div className="panel-body">
-                <dl className="detail-grid">
-                  <div><dt>Case</dt><dd>{CASE_LABELS[request.caseType] || request.caseType}</dd></div>
-                  <div><dt>Reason</dt><dd>{request.reason}</dd></div>
-                  <div><dt>Advisor</dt><dd>{request.advisor?.fullName || '—'}{request.advisor?.email && <small>{request.advisor.email}</small>}</dd></div>
-                  <div><dt>Sent</dt><dd>{formatDate(request.createdAt, true)}</dd></div>
-                  <div><dt>Course</dt><dd>{request.course?.courseCode} · {request.course?.name}{request.course?.creditHours ? <small>{request.course.creditHours} credit hours</small> : null}</dd></div>
-                  {request.course?.recommendedSemester && <div><dt>Recommended semester</dt><dd>{request.course.recommendedSemester}</dd></div>}
-                </dl>
+        : <div className="staff-review-grid">
+          <ReviewPanel title="Reason for removal">
+            <dl className="detail-grid">
+              <div><dt>Removal policy</dt><dd>{CASE_LABELS[request.caseType] || request.caseType}</dd></div>
+              <div><dt>Advisor’s reason</dt><dd>{request.reason || 'No reason provided.'}</dd></div>
+              <div><dt>Submitted by</dt><dd>{request.advisor?.fullName}<small>{request.advisor?.email}</small></dd></div>
+              <div><dt>Submitted on</dt><dd>{formatDate(request.createdAt, true)}</dd></div>
+            </dl>
+          </ReviewPanel>
+          <ReviewPanel title={request.status === 'Pending' ? 'Your decision' : 'Recorded decision'}>
+            {request.status === 'Pending' ? <>
+              <label className="field" htmlFor="removal-note"><span className="field-label">Note to the advisor and student (required)</span>
+                <textarea id="removal-note" required rows={3} value={note} onChange={event => setNote(event.target.value)}
+                  disabled={busy} placeholder="Explain why you approve or reject the removal" />
+              </label>
+              <div className="form-actions">
+                <button type="button" className="btn btn-primary" disabled={busy || !note.trim()} onClick={() => decide('Approved')}>Approve removal</button>
+                <button type="button" className="btn btn-danger" disabled={busy || !note.trim()} onClick={() => decide('Rejected')}>Reject removal</button>
               </div>
-            </section>
-            <section className="panel">
-              <div className="panel-header"><h2>Student</h2></div>
-              <div className="panel-body">
-                <dl className="detail-grid">
-                  <div><dt>Name</dt><dd>{s?.fullName || '—'}<small>{s?.studentId}</small></dd></div>
-                  <div><dt>GUC email</dt><dd>{s?.email || '—'}</dd></div>
-                  <div><dt>Major</dt><dd>{s?.major || '—'}</dd></div>
-                  <div><dt>Semester</dt><dd>{s?.currentSemester ?? '—'}</dd></div>
-                  <div><dt>Completed hours</dt><dd>{s?.completedHours ?? '—'}</dd></div>
-                  <div><dt>Academic standing</dt><dd>{s?.academicStanding || '—'}</dd></div>
-                  <div><dt>Advising reason</dt><dd>{s?.advisingReason || '—'}</dd></div>
-                </dl>
-              </div>
-            </section>
-            <section className="panel">
-              <div className="panel-header"><h2>Decision</h2></div>
-              <div className="panel-body">
-                {request.status === 'Pending' ? (
-                  <>
-                    <div className="field">
-                      <label className="field-label" htmlFor="removal-note">Response note</label>
-                      <textarea id="removal-note" rows={3} value={note} onChange={(event) => setNote(event.target.value)} disabled={busy} placeholder="Sent to the advisor and the student with your decision" />
-                    </div>
-                    <div className="form-actions">
-                      <button type="button" className="btn btn-primary" disabled={busy || !note.trim()} onClick={() => decide('Approved')}>Approve removal</button>
-                      <button type="button" className="btn btn-danger" disabled={busy || !note.trim()} onClick={() => decide('Rejected')}>Reject</button>
-                    </div>
-                  </>
-                ) : (
-                  <dl className="detail-grid">
-                    <div><dt>Decision</dt><dd><StatusBadge status={request.status} /></dd></div>
-                    <div><dt>Note</dt><dd>{request.responseNote || '—'}</dd></div>
-                    <div><dt>Decided</dt><dd>{formatDate(request.decidedAt, true)}{request.decidedBy?.fullName && <small>by {request.decidedBy.fullName}</small>}</dd></div>
-                  </dl>
-                )}
-                {result && <div style={{ marginTop: 16 }}><Notice tone={result.ok ? 'success' : 'error'}>{result.text}</Notice></div>}
-              </div>
-            </section>
-          </div>
-        )}
+            </> : <dl className="detail-grid">
+              <div><dt>Response note</dt><dd>{request.responseNote || 'No response note.'}</dd></div>
+              <div><dt>Decided on</dt><dd>{formatDate(request.decidedAt, true)}<small>{request.decidedBy?.fullName}</small></dd></div>
+            </dl>}
+            {result && <Notice tone={result.ok ? 'success' : 'error'}>{result.text}</Notice>}
+          </ReviewPanel>
+          <details className="panel task-disclosure staff-wide">
+            <summary>Student and course details</summary>
+            <dl className="panel-body detail-grid">
+              <div><dt>Student email</dt><dd>{student?.email || '—'}</dd></div>
+              {studentFacts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? '—'}</dd></div>)}
+              <div><dt>Course credit hours</dt><dd>{course?.creditHours ?? '—'}</dd></div>
+              <div><dt>Recommended semester</dt><dd>{course?.recommendedSemester ?? '—'}</dd></div>
+            </dl>
+          </details>
+        </div>}
     </div>
   )
 }
@@ -151,12 +143,15 @@ export default function RemovalRequestsPage() {
   const pageRequests = requests?.slice((page - 1) * pageSize, page * pageSize)
 
   return (
-    <div className="page">
-      <PageHeader title="Mandatory course removals" description="Review advisors’ requests to remove mandatory courses." />
+    <div className="page oversight-page staff-records">
+      <PageHeader title="Mandatory course removals" description="Select a request to review the advisor’s reason and record your decision." />
 
       <FilterBar
         search={search}
         onSearch={setSearch}
+        searchDelay={250}
+        searchChip
+        searchLabel="Search removal requests"
         placeholder="Search by student ID, course code, advisor name or email"
         fields={fields}
         onChange={(key, value) => setFilters((current) => ({ ...current, [key]: value }))}
@@ -169,17 +164,13 @@ export default function RemovalRequestsPage() {
         : requests.length === 0 ? <EmptyState title="No removal requests match">Try a different search, or remove a filter.</EmptyState>
         : (
           <DataTable layout="list" paginate={false}>
-            <thead><tr><th scope="col">Student</th><th scope="col">Course</th><th scope="col">Case</th><th scope="col">Advisor</th><th scope="col">Status</th><th scope="col">Sent</th></tr></thead>
+            <thead><tr><th scope="col">Student</th><th scope="col">Course</th><th scope="col">Removal case</th><th scope="col">Status</th></tr></thead>
             <tbody>{pageRequests.map((request) => (
-              <tr key={request._id} className="is-clickable" tabIndex={0} aria-label={`Open the request for ${request.student?.studentId}`}
-                onClick={() => setSelectedId(request._id)}
-                onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedId(request._id) } }}>
-                <PersonCell person={request.student} sub={request.student?.studentId} />
+              <tr key={request._id} className="is-clickable" onClick={() => setSelectedId(request._id)}>
+                <StudentCell student={request.student} label={`Open removal request for ${request.student?.studentId}`} onOpen={() => setSelectedId(request._id)} />
                 <CourseCell course={request.course} />
-                <td>{CASE_LABELS[request.caseType] || request.caseType}</td>
-                <PersonCell person={request.advisor} />
-                <td><StatusBadge status={request.status} /></td>
-                <td style={{ whiteSpace: 'nowrap' }}>{formatDate(request.createdAt)}</td>
+                <td>{CASE_LABELS[request.caseType] || request.caseType}<span className="cell-sub">{request.advisor?.fullName || request.advisor?.email}</span></td>
+                <td><StatusBadge status={request.status} /><span className="cell-sub">{formatDate(request.createdAt)}</span></td>
               </tr>
             ))}</tbody>
           </DataTable>

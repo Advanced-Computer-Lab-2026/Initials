@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { ReviewPanel } from '../staff-records/RecordControls'
+import { PageHeader } from '../ui'
 import api from '../../api/axios'
 import { CostTable, EligibilitySummary } from './ExtraHoursUi'
 import { MAX_NOTE_LENGTH, apiErrorMessage, formatEGP } from './extraHoursFormat'
@@ -47,54 +49,29 @@ export default function DecisionDialog({ request, decision, onCancel, onDone, on
   }
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 30,
-        display: 'grid',
-        placeItems: 'center',
-        padding: 16,
-        backgroundColor: 'color-mix(in srgb, var(--bg-page) 75%, transparent)',
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="decision-dialog-title"
-        className="eh-card" style={{ width: 'min(620px, 100%)', maxHeight: 'calc(100vh - 32px)', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}
-      >
-        <div>
-          <h2 id="decision-dialog-title" style={{ margin: '0 0 6px', fontSize: 20 }}>
-            {approving ? 'Approve this request?' : 'Reject this request?'}
-          </h2>
-          <p className="muted" style={{ margin: 0 }}>
-            {approving
-              ? `Approval confirms the eligibility rules and the cost of ${formatEGP(request.totalCost)}. ` +
-                'The student can then choose how to pay. The extra hours are not activated until they pay or defer.'
-              : 'The student will be told the request was rejected, together with your note.'}
-          </p>
-        </div>
-
-        <section>
-          <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>Itemized cost</h3>
+    <>
+      <PageHeader title={approving ? 'Approve extra hours' : 'Reject extra hours'} description={request.student?.fullName} />
+      <div className="staff-review-grid">
+        <ReviewPanel title="Itemized cost">
           <CostTable courses={request.courses} totalHours={request.totalHours} totalCost={request.totalCost} />
-        </section>
-
-        <section>
-          <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>Eligibility summary</h3>
+        </ReviewPanel>
+        <ReviewPanel title="Eligibility summary">
           <EligibilitySummary eligibility={request.eligibility} />
           {approving && (
             <p className="muted" style={{ margin: '8px 0 0', fontSize: 14 }}>
               When you confirm, the server re-checks eligibility with the student&apos;s current data.
             </p>
           )}
-        </section>
-
+        </ReviewPanel>
+      </div>
+      <ReviewPanel title="Confirm your decision">
+        <p className="section-note">{approving
+          ? `The student can use the extra hours after paying ${formatEGP(request.totalCost)} or deferring the charge.`
+          : 'The student will receive your reason for rejecting this request.'}</p>
         <label className="field">
-          Response note (required)
+          Note to the student (required)
           <textarea
-            style={{ minHeight: 96, resize: 'vertical' }}
+            rows={3}
             value={note}
             maxLength={MAX_NOTE_LENGTH}
             onChange={(e) => setNote(e.target.value)}
@@ -122,7 +99,7 @@ export default function DecisionDialog({ request, decision, onCancel, onDone, on
           </div>
         )}
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
+        <div className="form-actions">
           <button
             type="button"
             className="btn btn-secondary"
@@ -142,7 +119,7 @@ export default function DecisionDialog({ request, decision, onCancel, onDone, on
             </button>
           )}
         </div>
-      </div>
-    </div>
+      </ReviewPanel>
+    </>
   )
 }

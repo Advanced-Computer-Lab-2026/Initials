@@ -4,6 +4,8 @@ import { studentSections } from '../features/student-details/studentSections.js'
 
 const sectionNames = Object.fromEntries(studentSections({ studentType: 'Advising' }, { role: 'coordinator' }).map(section => [section.id, section.title]))
 const extraPages = [
+  ['/extra-hours-financial-records/:chargeId', '/extra-hours-financial-records', 'Financial records', 'Transaction details'],
+  ['/admin/extra-hours-financial-records/:chargeId', '/admin/extra-hours-financial-records', 'Financial records', 'Transaction details'],
   ['/student-search', '/students', 'Students', 'Find a student'],
   ['/admin/student-search', '/admin/students', 'Students', 'Find a student'],
   ['/academic-records', null, null, 'Academic records'],

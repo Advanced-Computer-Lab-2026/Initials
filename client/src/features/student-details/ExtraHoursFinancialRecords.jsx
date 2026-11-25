@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import api from '../../api/axios'
 import DataTable from '../../components/DataTable'
 import FilterBar from '../../components/FilterBar'
 import Pagination from '../../components/Pagination'
-import { Badge, EmptyState, ErrorNotice, Loading } from '../../components/ui'
+import { Badge, EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../../components/ui'
+import Icon from '../../components/Icon'
+import { ReviewPanel, StudentCell } from '../../components/staff-records/RecordControls'
 import { formatDate } from '../student-workflow/studentFormat'
 
 const optionLabel = option => ({ wallet: 'Wallet', gateway: 'Sandbox gateway', installment: 'Next installment', 'not selected': 'Not selected' }[option] || option)
@@ -22,16 +25,14 @@ export default function ExtraHoursFinancialRecords() {
   const [reload, setReload] = useState(0)
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState(EMPTY_FILTERS)
-  const [details, setDetails] = useState(null)
-  const [detailsError, setDetailsError] = useState('')
-  const [selectedId, setSelectedId] = useState(null)
-  const [reversalReason, setReversalReason] = useState('')
-  const [reversalError, setReversalError] = useState('')
-  const [reversing, setReversing] = useState(false)
+  const { chargeId } = useParams()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
 
   useEffect(() => {
+    if (chargeId) return
     let active = true
     setRecords(null); setError('')
     const params = new URLSearchParams()
@@ -41,7 +42,7 @@ export default function ExtraHoursFinancialRecords() {
       .then(response => { if (active) setRecords(response.data) })
       .catch(err => { if (active) setError(err.response?.data?.message || err.message) })
     return () => { active = false }
-  }, [search, filters, reload])
+  }, [search, filters, reload, chargeId])
 
   const fields = [
     { key: 'date', label: 'Date', type: 'date', all: 'Any date', options: [] },
@@ -61,23 +62,6 @@ export default function ExtraHoursFinancialRecords() {
   useEffect(() => { setPage(1) }, [search, filters])
   const pagedRecords = visibleRecords?.slice((page - 1) * pageSize, page * pageSize)
   const hasCriteria = Boolean(query || Object.values(filters).some(Boolean))
-  async function openDetails(id) {
-    setSelectedId(id); setDetails(null); setDetailsError(''); setReversalReason(''); setReversalError('')
-    try { setDetails(await api.get(`/extra-hours/financial-records/charge/${id}`, { feedback: false }).then(response => response.data)) }
-    catch (err) { setDetailsError(err.response?.data?.message || err.message) }
-  }
-  async function reverseSelected() {
-    if (!details || reversing) return
-    const reason = reversalReason.trim()
-    if (reason.length < 3) return setReversalError('Enter a cancellation reason of at least 3 characters.')
-    setReversalError(''); setReversing(true)
-    try {
-      await api.post(`/extra-hours/financial-records/charge/${details.charge._id}/reverse`, { reason })
-      setSelectedId(null); setDetails(null); setReversalReason(''); setReload(value => value + 1)
-    } catch (err) {
-      setReversalError(err.response?.data?.message || 'The financial record could not be reversed. Please try again.')
-    } finally { setReversing(false) }
-  }
   function exportVisible() {
     const header = ['Student', 'Student ID', 'Student email', 'Request ID', 'Amount', 'Currency', 'Settlement option', 'Reference', 'Status', 'Date', 'Installment', 'Installment due date']
     const rows = visibleRecords.map(record => [
@@ -93,56 +77,105 @@ export default function ExtraHoursFinancialRecords() {
     URL.revokeObjectURL(url)
   }
 
-  return <section className="panel">
-    <div className="panel-header"><div><h2>Transactions{visibleRecords && <span className="muted"> ({visibleRecords.length})</span>}</h2></div><button type="button" className="btn btn-primary" disabled={!visibleRecords?.length} onClick={exportVisible}>Export filtered records</button></div>
-    <div className="panel-body">
-      <FilterBar search={search} onSearch={setSearch} searchLabel="Search financial records" placeholder="Student ID, request ID, transaction or deferred-charge reference" fields={fields} onChange={(key, value) => setFilters(current => ({ ...current, [key]: value }))} onClear={() => { setSearch(''); setFilters(EMPTY_FILTERS) }} />
-    </div>
+  if (chargeId) return <FinancialRecordDetail key={chargeId} chargeId={chargeId} />
+
+  return <>
+    <PageHeader title="Financial records" description="Select a transaction to see its payment details and approved courses."
+      actions={<button type="button" className="btn btn-secondary" disabled={!visibleRecords?.length} onClick={exportVisible}><Icon name="download" />Export filtered CSV</button>} />
+    <FilterBar search={search} onSearch={setSearch} searchDelay={250} searchChip searchLabel="Search financial records" placeholder="Student ID, request ID or payment reference" fields={fields} onChange={(key, value) => setFilters(current => ({ ...current, [key]: value }))} onClear={() => { setSearch(''); setFilters(EMPTY_FILTERS) }} />
+    {visibleRecords?.length > 0 && <p className="staff-count">{visibleRecords.length} {visibleRecords.length === 1 ? 'transaction' : 'transactions'}</p>}
     {records === null && !error && <Loading label="Loading financial records…" />}
     {error && <ErrorNotice title="Financial records could not be loaded" error={error} onRetry={() => setReload(value => value + 1)} />}
     {visibleRecords?.length === 0 && <EmptyState boxed={false} title={hasCriteria ? 'No matching financial records' : 'No extra-hours financial records'}>{hasCriteria ? 'Try a different search or remove a filter.' : 'Payment and deferred-charge records will appear here.'}</EmptyState>}
     {visibleRecords?.length > 0 && <DataTable layout="list" paginate={false} flush>
-      <thead><tr><th>Student</th><th>Request</th><th>Amount</th><th>Settlement option</th><th>Reference</th><th>Status</th><th>Date</th></tr></thead>
-      <tbody>{pagedRecords.map(record => <tr key={record.charge._id} tabIndex="0" className="is-clickable" onClick={() => openDetails(record.charge._id)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openDetails(record.charge._id) } }} aria-label={`Open financial record ${record.charge._id}`}>
-        <td><span className="cell-title">{record.charge.student?.fullName}</span><span className="cell-sub">{record.charge.student?.studentId}</span></td>
-        <td>{record.charge._id}</td>
-        <td><strong>{amount(record.charge)}</strong></td>
-        <td>{optionLabel(record.settlementOption)}</td>
-        <td>{record.deferredCharge ? record.reference : record.reference || '—'}</td>
+      <thead><tr><th>Student</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
+      <tbody>{pagedRecords.map(record => {
+        const detailPath = `${pathname.replace(/\/+$/, '')}/${encodeURIComponent(record.charge._id)}`
+        return <tr key={record.charge._id} className="is-clickable" onClick={() => navigate(detailPath)}>
+        <StudentCell student={record.charge.student} label={`Open financial record ${record.charge._id}`} to={detailPath} />
+        <td><strong>{amount(record.charge)}</strong><span className="cell-sub">{optionLabel(record.settlementOption)}</span></td>
         <td><Badge tone={record.status === 'paid' ? 'success' : ['failed', 'cancelled'].includes(record.status) ? 'danger' : ['pending', 'unpaid'].includes(record.status) ? 'warning' : 'neutral'}>{statusLabel(record.status)}</Badge></td>
         <td>{formatDate(record.date)}</td>
-      </tr>)}</tbody>
+      </tr>
+      })}</tbody>
     </DataTable>}
     {visibleRecords?.length > 0 && <Pagination page={page} pageSize={pageSize} totalItems={visibleRecords.length} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1) }} noun="financial records" />}
-    {selectedId && <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Financial record details">
-      <button type="button" className="absolute inset-0 bg-overlay" aria-label="Close financial record details" onClick={() => { setSelectedId(null); setDetails(null); setDetailsError(''); setReversalError('') }} />
-      <section className="panel relative z-10 w-full max-w-3xl max-h-[90vh] overflow-auto">
-        <div className="panel-header"><div><h2>Financial record details</h2><p>Extra-hours payment or deferred-charge information.</p></div><button type="button" className="btn btn-secondary" onClick={() => { setSelectedId(null); setDetails(null); setDetailsError(''); setReversalError('') }}>Close</button></div>
-        <div className="panel-body stack">
-          {detailsError && <ErrorNotice title="Details could not be loaded" error={detailsError} />}
-          {!details && !detailsError && <Loading label="Loading financial record…" />}
-          {details && <>
-            <dl className="detail-grid">
-              <div><dt>Student</dt><dd>{details.charge.student?.fullName}<small>{details.charge.student?.studentId} · {details.charge.student?.email}</small></dd></div>
-              <div><dt>Request ID</dt><dd>{details.charge._id}</dd></div>
-              <div><dt>Amount</dt><dd>{amount(details.charge)}</dd></div>
-              <div><dt>Settlement option</dt><dd>{optionLabel(details.settlementOption)}</dd></div>
-              <div><dt>Status</dt><dd>{statusLabel(details.status)}</dd></div>
-              <div><dt>{details.deferredCharge ? 'Deferred-charge reference' : 'Transaction reference'}</dt><dd>{details.reference || '—'}</dd></div>
-              <div><dt>Relevant date</dt><dd>{formatDate(details.date)}</dd></div>
-              {details.deferredCharge && <div><dt>Installment</dt><dd>{details.deferredCharge.installment?.label}<small>Due {formatDate(details.deferredCharge.installment?.dueAt)} · {details.deferredCharge.status}</small></dd></div>}
-              {details.charge.reversal?.at && <div><dt>Reversal</dt><dd>{details.charge.reversal.kind === 'refund' ? 'Refunded to wallet' : 'Deferred charge cancelled'}<small>{details.charge.reversal.reference} · {formatDate(details.charge.reversal.at)}</small></dd></div>}
-            </dl>
-            <div><h3 className="section-title">Approved extra hours and courses</h3><p>{details.charge.approval?.hours || 0} extra hours</p><ul>{details.charge.approval?.courses?.map(course => <li key={course._id}>{course.courseCode} — {course.name}</li>)}</ul></div>
-            {['paid', 'deferred'].includes(details.status) && !details.charge.reversal?.at && <div className="stack" style={{ borderTop: '1px solid var(--border)', paddingTop: 16 }}>
-              <div><h3 className="section-title">Cancel settled request</h3><p className="field-hint">A paid charge is refunded to the student wallet. An unpaid deferred charge is removed from the next installment. The entitlement and registrations created by this request are revoked.</p></div>
-              <label className="field"><span>Cancellation reason</span><textarea value={reversalReason} maxLength="500" rows="3" onChange={event => setReversalReason(event.target.value)} placeholder="Explain why this approved request is being cancelled." /></label>
-              {reversalError && <ErrorNotice title="Cancellation could not be completed" error={reversalError} />}
-              <div><button type="button" className="btn btn-danger" disabled={reversing || reversalReason.trim().length < 3} onClick={reverseSelected}>{reversing ? 'Cancelling…' : details.status === 'paid' ? 'Refund and revoke extra hours' : 'Cancel deferral and revoke extra hours'}</button></div>
-            </div>}
-          </>}
-        </div>
-      </section>
-    </div>}
-  </section>
+  </>
+}
+
+function FinancialRecordDetail({ chargeId }) {
+  const { pathname } = useLocation()
+  const listPath = pathname.replace(/\/[^/]+\/?$/, '')
+  const [details, setDetails] = useState(null)
+  const [detailsError, setDetailsError] = useState('')
+  const [reversalReason, setReversalReason] = useState('')
+  const [reversalError, setReversalError] = useState('')
+  const [reversing, setReversing] = useState(false)
+  const [refresh, setRefresh] = useState(0)
+  const [message, setMessage] = useState('')
+  useEffect(() => {
+    setDetails(null)
+    setDetailsError('')
+    const controller = new AbortController()
+    api.get(`/extra-hours/financial-records/charge/${chargeId}`, { feedback: false, signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setDetails(data) })
+      .catch(err => { if (!controller.signal.aborted) setDetailsError(err.response?.data?.message || err.message) })
+    return () => controller.abort()
+  }, [chargeId, refresh])
+  async function reverseSelected() {
+    if (!details || reversing) return
+    const reason = reversalReason.trim()
+    if (reason.length < 3) return setReversalError('Enter a cancellation reason of at least 3 characters.')
+    setReversalError(''); setReversing(true)
+    try {
+      await api.post(`/extra-hours/financial-records/charge/${details.charge._id}/reverse`, { reason })
+      setMessage(details.status === 'paid' ? 'Payment refunded to the wallet and extra hours revoked.' : 'Deferral cancelled and extra hours revoked.')
+      setReversalReason('')
+      setRefresh(value => value + 1)
+    } catch (err) {
+      setReversalError(err.response?.data?.message || 'The financial record could not be reversed. Please try again.')
+    } finally { setReversing(false) }
+  }
+
+  const charge = details?.charge
+  const student = charge?.student
+  const refundable = details?.status === 'paid'
+  const canReverse = (refundable || details?.status === 'deferred') && !charge?.reversal?.at
+
+  return <>
+    <PageHeader title="Transaction details" backTo={listPath} backLabel="Back to financial records"
+      description={student && [student.fullName, student.studentId, student.email].filter(Boolean).join(' · ')} />
+    {message && <Notice tone="success">{message}</Notice>}
+    {detailsError ? <ErrorNotice title="Transaction could not be loaded" error={detailsError} onRetry={() => setRefresh(value => value + 1)} />
+      : !details ? <Loading label="Loading transaction…" />
+      : <div className="staff-review-grid financial-record-layout">
+        <ReviewPanel title="Settlement details">
+          <dl className="detail-grid settlement-fields">
+            <div><dt>Amount</dt><dd>{amount(charge)}</dd></div>
+            <div><dt>Payment status</dt><dd>{statusLabel(details.status)}</dd></div>
+            <div><dt>Payment method</dt><dd>{optionLabel(details.settlementOption)}</dd></div>
+            <div><dt>Transaction date</dt><dd>{formatDate(details.date)}</dd></div>
+            <div><dt>Request ID</dt><dd>{charge._id}</dd></div>
+            <div><dt>{details.deferredCharge ? 'Deferred-charge reference' : 'Transaction reference'}</dt><dd>{details.reference || '—'}</dd></div>
+            {details.deferredCharge && <div><dt>Installment</dt><dd>{details.deferredCharge.installment?.label}<small>Due {formatDate(details.deferredCharge.installment?.dueAt)} · {details.deferredCharge.status}</small></dd></div>}
+            {charge.reversal?.at && <div><dt>Reversal</dt><dd>{charge.reversal.kind === 'refund' ? 'Refunded to wallet' : 'Deferred charge cancelled'}<small>{charge.reversal.reference} · {formatDate(charge.reversal.at)}</small></dd></div>}
+          </dl>
+        </ReviewPanel>
+        <ReviewPanel title="Approved courses">
+          <div className="approved-course-line">
+            <span className="muted">{charge.approval?.hours ?? 0} extra hours</span>
+            <ul>{charge.approval?.courses?.map(course => <li key={course._id}><strong>{course.courseCode}</strong> · {course.name}</li>)}</ul>
+          </div>
+        </ReviewPanel>
+        {canReverse && !message && <details className="panel task-disclosure staff-wide staff-reversal">
+          <summary>{refundable ? 'Refund payment' : 'Cancel deferral'}</summary>
+          <div className="panel-body stack">
+            <p>{refundable ? 'The payment returns to the student wallet.' : 'The charge is removed from the next installment.'} This revokes the extra hours and registrations created by this request.</p>
+            <label className="field">Cancellation reason<textarea rows={3} maxLength={500} disabled={reversing} value={reversalReason} onChange={event => setReversalReason(event.target.value)} /></label>
+            {reversalError && <ErrorNotice title="Cancellation could not be completed" error={reversalError} />}
+            <div><button type="button" className="btn btn-danger" disabled={reversing || reversalReason.trim().length < 3} onClick={reverseSelected}>{reversing ? 'Saving…' : refundable ? 'Refund and revoke extra hours' : 'Cancel deferral and revoke extra hours'}</button></div>
+          </div>
+        </details>}
+      </div>}
+  </>
 }

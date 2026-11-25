@@ -11,9 +11,9 @@
 .advisor-management .advisor-tasks > .notice { grid-column: 1 / -1; }
 .advisor-management .panel-header { padding: 12px 16px; background: var(--accent-soft); border-radius: 10px 10px 0 0; }
 .advisor-management .panel:nth-of-type(2) .panel-header { background: var(--tutorial-soft); }
-.advisor-management .panel-header h2, .graduation-plan-detail .panel-header h2 { font-size: .95rem; font-weight: 600; }
+.advisor-management .panel-header h2, :is(.graduation-plan-detail, .staff-records) .panel-header h2 { font-size: .95rem; font-weight: 600; }
 .advisor-management .panel-header p { font-size: .78rem; margin-top: 4px; color: var(--text-muted); }
-.advisor-management .panel-body, .graduation-plan-detail .panel-body { padding: 14px 16px; }
+.advisor-management .panel-body, :is(.graduation-plan-detail, .staff-records) .panel-body { padding: 14px 16px; }
 .advisor-management .form-actions { gap: 8px; margin-top: 12px; padding-top: 12px; flex-wrap: wrap; }
 .advisor-management .form-actions .btn { font-size: .8rem; padding: 8px 11px; }
 .graduation-management .record-list { border: 0; background: transparent; box-shadow: none; }
@@ -25,7 +25,7 @@
 .graduation-management .record-list td:nth-child(5) { grid-column: 1 / 2; border-top: 1px solid var(--border-subtle); padding-top: 8px; }
 .graduation-management .record-list .cell-title { font-size: .95rem; }
 .graduation-management .record-list .cell-sub { font-size: .78rem; }
-.graduation-plan-detail .panel-header { background: var(--accent-soft); padding: 12px 16px; }
+:is(.graduation-plan-detail, .staff-records) .panel-header { background: var(--accent-soft); padding: 12px 16px; }
 .graduation-plan-detail .stack { gap: 14px; }
 @media (max-width: 950px) { .advisor-management .advisor-tasks { grid-template-columns: minmax(0, 1fr); } .graduation-management .record-list tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .advisor-directory-row { flex-wrap: wrap; gap: 8px 12px; } .advisor-active { margin-left: 50px; } .graduation-management .record-list tbody tr { grid-template-columns: minmax(0, 1fr); } }

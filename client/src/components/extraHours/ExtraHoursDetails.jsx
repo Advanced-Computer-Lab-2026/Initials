@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react'
+import Icon from '../Icon'
+import { ReviewPanel } from '../staff-records/RecordControls'
+import { PageHeader } from '../ui'
 import DecisionDialog from './DecisionDialog'
 import ExtraHoursHistory from './ExtraHoursHistory'
 import WithdrawDialog from './WithdrawDialog'
@@ -25,6 +28,10 @@ function Row({ label, children }) {
 
 const personLabel = (person) => (person ? person.fullName || person.email || 'Unknown' : '—')
 
+function DrawerSection({ title, children }) {
+  return <section><h3 style={{ margin: '0 0 8px', fontSize: 16 }}>{title}</h3>{children}</section>
+}
+
 export default function ExtraHoursDetails({
   request,
   onClose,
@@ -39,14 +46,75 @@ export default function ExtraHoursDetails({
   const dialogOpen = Boolean(pendingDecision) || withdrawing
 
   useEffect(() => {
+    if (canDecide) return
     function onKeyDown(event) {
       if (event.key === 'Escape' && !dialogOpen) onClose()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [dialogOpen, onClose])
+  }, [dialogOpen, onClose, canDecide])
 
   const student = request.student
+
+  const Section = canDecide ? ReviewPanel : DrawerSection
+  const facts = <>
+    <Section title="Request">
+      <Row label="Student ID">{student?.studentId ?? '—'}</Row>
+      <Row label="Student email">{student?.email ?? '—'}</Row>
+      <Row label="Advisor">{personLabel(request.advisor)}</Row>
+      <Row label="Term">{termLabel(request.term) ?? 'Not set'}</Row>
+      <Row label="Submitted">{formatDate(request.createdAt)}</Row>
+    </Section>
+
+    <Section title="Itemized cost">
+      <CostTable courses={request.courses} totalHours={request.totalHours} totalCost={request.totalCost} />
+    </Section>
+
+    <Section title="Decision">
+      <Row label="Decision">{request.decision}</Row>
+      <Row label="Response note">{request.decisionNote ?? '—'}</Row>
+      <Row label="Decided by">{request.decidedBy ? personLabel(request.decidedBy) : '—'}</Row>
+      <Row label="Decided on">{formatDate(request.decidedAt)}</Row>
+    </Section>
+
+    <Section title="Settlement">
+      <Row label="Option">{optionLabel(request.settlementOption)}</Row>
+      <Row label="Status">
+        <SettlementBadge status={request.settlementStatus} />
+      </Row>
+    </Section>
+
+    <Section title="Eligibility summary">
+      <EligibilitySummary eligibility={request.eligibility} />
+    </Section>
+
+    <Section title="History">
+      <ExtraHoursHistory
+        requestId={request.id}
+        viewerRole={viewerRole}
+        refreshKey={`${request.decision}|${request.settlementOption}|${request.settlementStatus}`}
+      />
+    </Section>
+  </>
+
+  if (canDecide && pendingDecision) {
+    return <DecisionDialog request={request} decision={pendingDecision} onCancel={() => setPendingDecision(null)}
+      onDone={(updated, message) => {
+        setPendingDecision(null)
+        onDecided(updated, message)
+      }}
+      onConflict={onConflict} />
+  }
+
+  if (canDecide) return <>
+    <button type="button" className="back-link" onClick={onClose}><Icon name="arrow-left" />Back to extra-hours requests</button>
+    <PageHeader title="Extra-hours request" description={[personLabel(student), student?.studentId].filter(Boolean).join(' · ')} actions={<DecisionBadge decision={request.decision} />} />
+    <div className="staff-review-grid">{facts}</div>
+    {request.decision === 'Pending' && <div className="form-actions">
+      <button type="button" className="btn btn-primary" onClick={() => setPendingDecision('Approved')}>Approve</button>
+      <button type="button" className="btn btn-danger" onClick={() => setPendingDecision('Rejected')}>Reject</button>
+    </div>}
+  </>
 
   return (
     <div
@@ -112,74 +180,8 @@ export default function ExtraHoursDetails({
           </p>
         )}
 
-        {canDecide && request.decision === 'Pending' && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <button type="button" className="btn btn-primary" onClick={() => setPendingDecision('Approved')}>
-              Approve
-            </button>
-            <button type="button" className="btn btn-danger" onClick={() => setPendingDecision('Rejected')}>
-              Reject
-            </button>
-          </div>
-        )}
-
-        <section>
-          <h3 style={{ margin: '0 0 4px', fontSize: 16 }}>Request</h3>
-          <Row label="Student ID">{student?.studentId ?? '—'}</Row>
-          <Row label="Student email">{student?.email ?? '—'}</Row>
-          <Row label="Advisor">{personLabel(request.advisor)}</Row>
-          <Row label="Term">{termLabel(request.term) ?? 'Not set'}</Row>
-          <Row label="Submitted">{formatDate(request.createdAt)}</Row>
-        </section>
-
-        <section>
-          <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>Itemized cost</h3>
-          <CostTable courses={request.courses} totalHours={request.totalHours} totalCost={request.totalCost} />
-        </section>
-
-        <section>
-          <h3 style={{ margin: '0 0 4px', fontSize: 16 }}>Decision</h3>
-          <Row label="Decision">{request.decision}</Row>
-          <Row label="Response note">{request.decisionNote ?? '—'}</Row>
-          <Row label="Decided by">{request.decidedBy ? personLabel(request.decidedBy) : '—'}</Row>
-          <Row label="Decided on">{formatDate(request.decidedAt)}</Row>
-        </section>
-
-        <section>
-          <h3 style={{ margin: '0 0 4px', fontSize: 16 }}>Settlement</h3>
-          <Row label="Option">{optionLabel(request.settlementOption)}</Row>
-          <Row label="Status">
-            <SettlementBadge status={request.settlementStatus} />
-          </Row>
-        </section>
-
-        <section>
-          <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>Eligibility summary</h3>
-          <EligibilitySummary eligibility={request.eligibility} />
-        </section>
-
-        <section>
-          <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>History</h3>
-          <ExtraHoursHistory
-            requestId={request.id}
-            viewerRole={viewerRole}
-            refreshKey={`${request.decision}|${request.settlementOption}|${request.settlementStatus}`}
-          />
-        </section>
+        {facts}
       </aside>
-
-      {pendingDecision && (
-        <DecisionDialog
-          request={request}
-          decision={pendingDecision}
-          onCancel={() => setPendingDecision(null)}
-          onDone={(updated, message) => {
-            setPendingDecision(null)
-            onDecided(updated, message)
-          }}
-          onConflict={onConflict}
-        />
-      )}
 
       {withdrawing && (
         <WithdrawDialog
