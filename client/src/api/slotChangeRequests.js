@@ -8,12 +8,12 @@ export async function getMySlotChangeRequests() {
 }
 
 export async function createSlotChangeRequest(data) {
-  const response = await api.post(base + '/me', data)
+  const response = await api.post(base + '/me', data, { feedback: false })
   return response.data
 }
 
 export async function withdrawSlotChangeRequest(requestId) {
-  const response = await api.post(`${base}/${encodeURIComponent(requestId)}/withdraw`)
+  const response = await api.post(`${base}/${encodeURIComponent(requestId)}/withdraw`, undefined, { feedback: false })
   return response.data
 }
 
@@ -29,5 +29,19 @@ export async function getStaffSlotChangeRequests(params, { signal } = {}) {
 
 export async function getStaffSlotChangeRequest(requestId, { signal } = {}) {
   const response = await api.get(`${base}/staff/${encodeURIComponent(requestId)}`, { signal })
+  return response.data
+}
+
+export async function approveSlotChangeRequest(studentId, requestId, termId, replacementSlotId) {
+  const response = await api.post(`/advising-drafts/${encodeURIComponent(studentId)}/slot-requests/${encodeURIComponent(requestId)}/decision`, {
+    decision: 'approve', termId, replacementSlotId, responseNote: 'Slot changed',
+  }, { feedback: false })
+  return response.data
+}
+
+export async function rejectSlotChangeRequest(studentId, requestId, termId) {
+  const response = await api.post(`/advising-drafts/${encodeURIComponent(studentId)}/slot-requests/${encodeURIComponent(requestId)}/decision`, {
+    decision: 'reject', termId,
+  }, { feedback: false })
   return response.data
 }

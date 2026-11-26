@@ -93,7 +93,6 @@ export default function GroupsPage() {
           <Icon name="search" />
           <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search groups or courses" />
         </label>
-        <TermPicker />
         <label className="text-sm">
           <span className="mb-1 block font-medium">Major</span>
           <select className={`${inputClass} w-40`} value={major} onChange={(event) => setMajor(event.target.value)}>
@@ -102,6 +101,7 @@ export default function GroupsPage() {
             <option value="DMET">DMET</option>
           </select>
         </label>
+        <TermPicker />
       </div>
 
       <div className="mb-4 space-y-3">

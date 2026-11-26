@@ -9,9 +9,10 @@ import {
   Agenda, DashPanel, Empty, Loadable, QueueList, ShortcutList, WeekStrip,
 } from './widgets'
 import { byTime, todayName, useLoad } from './data'
+import './Dashboard.css'
 import {
   loadAdminOverview, loadAdvisorOverview, loadCoordinatorQueues, loadCurrentTerm,
-  loadStudentGraduation, loadStudentMoney, loadStudentWeek, loadTeaching,
+  loadStudentGraduation, loadStudentMoney, loadStudentWeek, loadTeaching, loadStudentAdvisor,
 } from './loaders'
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
@@ -35,7 +36,7 @@ function DashboardHeader({ user }) {
         <p className="dash-date">{dayFormat.format(now)}{term.status === 'ready' && term.data ? ` · ${term.data.name}` : ''}</p>
         <h1>{greeting(now)}{firstName ? `, ${firstName}` : ''}</h1>
       </div>
-      <span className="dash-role"><Icon name="user" />{ROLE_LABELS[user.role]}{user.role === 'ta' && user.inAdvisingSystem ? ' · Advisor' : ''}</span>
+      {user.role === 'student' && user.studentType === 'Advising' && <StudentAdvisorRow />}
     </header>
   )
 }
@@ -170,32 +171,50 @@ function StudentDashboard({ user, groups }) {
   const userId = user.id || user._id
   const advising = user.studentType === 'Advising'
   const week = useLoad(loadStudentWeek, userId)
+  const waitingForSchedule = week.status === 'ready' && week.data.availability !== 'available'
 
   return (
     <div className="dash-grid">
-      <DashPanel index={0} className="span-8 teaching-height-panel" title="Your week" action={<Link className="btn btn-secondary btn-sm" to="/student/schedule">Open schedule</Link>}>
+      <DashPanel index={0} className={`span-8 teaching-height-panel${waitingForSchedule ? ' student-schedule-empty-panel' : ''}`} title="Your week" action={!waitingForSchedule && <Link className="btn btn-secondary btn-sm" to="/student/schedule">Open schedule</Link>}>
         <Loadable result={week} rows={2}>
-          {({ term, sessions }) => !term
+          {({ term, sessions, availability }) => !term
             ? <Empty icon="calendar" title="No current term">Your schedule appears once the term is set up.</Empty>
+            : availability === 'not-ready'
+              ? <Empty icon="calendar" title="Your schedule is being prepared">{advising ? 'Your advisor will share your timetable here when it is ready for review.' : 'Your timetable will appear here once it has been finalized.'}</Empty>
+            : availability === 'not-assigned'
+              ? <Empty icon="calendar" title="No schedule yet">{advising ? `Your advisor has not shared a schedule for ${term.name} yet.` : `Your coordinator has not assigned your timetable for ${term.name} yet.`}</Empty>
             : sessions.length === 0
-              ? <Empty icon="calendar" title="No classes yet">You have not been placed in a schedule group for {term.name}.</Empty>
+              ? <Empty icon="calendar" title="No classes scheduled">Your assigned classes will appear here.</Empty>
               : <WeekStrip sessions={sessions} to="/student/schedule" />}
         </Loadable>
       </DashPanel>
 
-      <DashPanel index={1} className="span-4 teaching-height-panel" title="Today">
+      <DashPanel index={1} className={`span-4 teaching-height-panel${waitingForSchedule ? ' student-schedule-empty-panel' : ''}`} title="Today">
         <Loadable result={week} rows={3}>
-          {({ sessions }) => <Agenda sessions={sessions.filter((session) => session.day === todayName()).sort(byTime)} emptyText="No classes scheduled today." />}
+          {({ sessions, availability }) => availability !== 'available'
+            ? <Empty icon="clock" title="Awaiting your timetable">Today’s classes will appear once your schedule is available.</Empty>
+            : <Agenda sessions={sessions.filter((session) => session.day === todayName()).sort(byTime)} emptyText="No classes scheduled today." />}
         </Loadable>
       </DashPanel>
 
       {advising ? <AdvisingStudentPanels userId={userId} /> : (
         <DashPanel index={2} className="span-12" title="Manage your classes">
-          <ShortcutList items={pick(groups, 'Registered courses', 'Tutorial swaps')} />
+          <ShortcutList items={pick(groups, 'Registered courses', 'Schedule swaps')} />
         </DashPanel>
       )}
     </div>
   )
+}
+
+function StudentAdvisorRow() {
+  const result = useLoad(loadStudentAdvisor)
+  return <section className="student-advisor-row" aria-label="My advisor">
+    <span className="student-advisor-label">My advisor</span>
+    {result.status === 'loading' ? <span className="muted" role="status">Loading advisor…</span>
+      : result.status === 'error' ? <><span role="alert">Advisor details could not be loaded.</span><button type="button" className="btn btn-secondary btn-sm" onClick={result.retry}>Try again</button></>
+        : result.data ? <><strong>{result.data.fullName}</strong>{result.data.email && <a href={`mailto:${result.data.email}`}>{result.data.email}</a>}</>
+          : <span className="muted">No advisor assigned yet</span>}
+  </section>
 }
 
 function AdvisingStudentPanels({ userId }) {

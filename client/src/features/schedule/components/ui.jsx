@@ -7,9 +7,9 @@ export const buttonPrimary = 'btn btn-primary'
 export const buttonSecondary = 'btn btn-secondary'
 export const buttonQuiet = 'btn btn-ghost btn-sm'
 
-export function Field({ label, htmlFor, hint, children }) {
+export function Field({ label, htmlFor, hint, children, className = '' }) {
   return (
-    <div className="field">
+    <div className={`field ${className}`}>
       <label htmlFor={htmlFor} className="field-label">{label}</label>
       {children}
       {hint && <p className="field-hint">{hint}</p>}

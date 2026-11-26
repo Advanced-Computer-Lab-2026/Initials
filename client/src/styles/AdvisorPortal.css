@@ -25,7 +25,7 @@
 .advisor-portal .panel-header { border-bottom: 1px solid var(--border-subtle); }
 .advisor-portal .tabs { margin-bottom: 14px; }
 .advisor-portal .panel-body > .field { max-width: 680px; }
-.advisor-portal .panel-body textarea { min-height: 72px; height: 72px; resize: vertical; }
+.advisor-portal .panel-body textarea { min-height: 72px; height: 72px; resize: none; }
 .advisor-portal .eh-card { border: 1px solid var(--border-subtle); border-radius: 10px; box-shadow: none; padding: 12px 16px; }
 .advisor-portal .staff-review-grid { gap: 14px; }
 .advisor-portal .record-list caption { padding: 10px 0; text-align: left; font-size: .9rem; font-weight: 600; }

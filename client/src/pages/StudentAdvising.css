@@ -1,0 +1,66 @@
+.student-slot-changes, .my-advisor-page { font-family: var(--font-sans); min-width: 0; }
+.student-slot-changes svg, .my-advisor-page svg { width: 18px; height: 18px; flex-shrink: 0; }
+.student-current-term { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--text-muted); font-size: .78rem; }
+.student-current-term > svg { color: var(--accent); }
+.student-advising-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 18px; }
+.student-advising-tabs > button { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 16px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-muted); font-size: .83rem; font-weight: 500; }
+.student-advising-tabs > button:hover { color: var(--accent); background: var(--accent-soft); border-radius: 7px 7px 0 0; }
+.student-advising-tabs > button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.student-advising-tabs > button > span { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-size: .7rem; }
+.student-slot-changes [hidden] { display: none; }
+.student-slot-changes .panel-header { background: var(--accent-soft); padding: 12px 18px; }
+.student-slot-changes .panel-header h2 { font-size: .95rem; font-weight: 600; }
+.student-slot-changes .panel-body { padding: 18px; }
+.student-slot-changes .panel { margin-bottom: 0; }
+.student-slot-changes .field-label { font-size: .82rem; }
+.student-slot-changes textarea { height: 96px; min-height: 96px; resize: none; }
+.student-slot-changes .field-hint { text-align: right; font-size: .7rem; }
+.slot-submit-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--border-subtle); padding-top: 14px; }
+.slot-submit-row > p { display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: .74rem; }
+.slot-submit-row > p > svg { width: 15px; height: 15px; }
+.slot-history-item .detail-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px 24px; padding-top: 12px; border-top: 1px solid var(--border-subtle); }
+.slot-history-item .detail-grid dt { font-size: .73rem; }
+.slot-history-item .detail-grid dd { font-size: .8rem; font-weight: 400; overflow-wrap: anywhere; }
+.slot-withdraw-confirm { width: 100%; background: var(--bg-page); border-radius: 7px; padding: 12px; }
+.slot-withdraw-confirm > p { font-size: .78rem; margin-bottom: 10px; }
+.slot-withdraw-confirm > div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.advisor-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-surface); overflow: clip; }
+.advisor-contact { min-width: 0; padding: 24px; }
+.advisor-contact-heading { display: flex; align-items: center; gap: 7px; color: var(--text-muted); font-size: .77rem; }
+.advisor-contact-heading > .badge { margin-left: auto; }
+.advisor-person { display: flex; align-items: center; gap: 14px; margin: 24px 0; }
+.advisor-person .avatar { width: 58px; height: 58px; flex-shrink: 0; background: var(--accent-soft); color: var(--accent); font-size: 1.2rem; }
+.advisor-person h2 { font-size: 1.35rem; font-weight: 600; overflow-wrap: anywhere; }
+.advisor-person p { color: var(--text-muted); margin-top: 4px; font-size: .8rem; }
+.advisor-contact-details { margin: 0 0 20px; padding-top: 16px; border-top: 1px solid var(--border-subtle); }
+.advisor-contact-details dt { font-size: .73rem; color: var(--text-muted); margin-bottom: 7px; }
+.advisor-contact-details dd { margin: 0; }
+.advisor-contact-details a { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: .83rem; overflow-wrap: anywhere; }
+.advisor-email { display: flex; gap: 8px; }
+.advisor-email > svg:last-child { margin-left: auto; width: 16px; }
+.advisor-contact-hint { margin-top: 9px; color: var(--text-muted); font-size: .7rem; }
+.advisor-next-steps { padding: 24px; border-left: 1px solid var(--border-subtle); background: var(--bg-page); min-width: 0; }
+.advisor-next-steps h3 { font-size: .93rem; font-weight: 600; }
+.advisor-next-steps > p { font-size: .77rem; color: var(--text-muted); margin: 5px 0 16px; line-height: 1.7; }
+.advisor-resource { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid var(--border-subtle); text-decoration: none; color: var(--text); }
+.advisor-resource-icon { display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); width: 36px; height: 36px; border-radius: 8px; flex-shrink: 0; }
+.advisor-resource > div { flex: 1; min-width: 0; }
+.advisor-resource strong { display: block; font-size: .82rem; font-weight: 500; }
+.advisor-resource div > span { display: block; font-size: .73rem; color: var(--text-muted); margin-top: 3px; }
+.advisor-resource > svg { width: 16px; color: var(--text-muted); }
+.advisor-resource:hover { color: var(--accent); }
+.advisor-resource:hover > svg { color: var(--accent); transform: translateX(3px); }
+.student-slot-changes :is(button, select, textarea):focus-visible, .my-advisor-page a:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+@media (max-width: 760px) {
+  .advisor-workspace { grid-template-columns: minmax(0, 1fr); }
+  .advisor-contact, .advisor-next-steps { padding: 18px; }
+  .advisor-next-steps { border-left: 0; border-top: 1px solid var(--border-subtle); }
+  .student-slot-changes .panel-body { padding: 14px; }
+  .student-advising-tabs > button { flex: 1; padding-inline: 10px; }
+  .slot-submit-row > .btn { width: 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .student-advising-tabs > button, .advisor-resource, .advisor-resource > svg { transition: color 150ms, background-color 150ms, transform 150ms; }
+  .student-slot-changes [role="tabpanel"]:not([hidden]), .advisor-workspace { animation: student-advising-enter 160ms ease-out; }
+  @keyframes student-advising-enter { from { opacity: .4; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+}

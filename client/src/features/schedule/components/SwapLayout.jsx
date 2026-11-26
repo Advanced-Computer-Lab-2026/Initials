@@ -1,24 +1,28 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { TermPicker } from './ScheduleLayout'
 import { PageHeader } from './ui'
+import Icon from '../../../components/Icon'
+import '../pages/SwapWorkspace.css'
 
 const views = [
-  ['/student/swap-request', 'Request a swap'],
-  ['/student/swap-requests', 'Available swaps'],
-  ['/student/my-swap-requests', 'My requests'],
+  ['/student/swap-request', 'Request a swap', 'swap'],
+  ['/student/swap-requests', 'Available swaps', 'search'],
+  ['/student/my-swap-requests', 'My requests', 'records'],
 ]
 
 export default function SwapLayout() {
   const { pathname } = useLocation()
-  return <>
-    <PageHeader title="Tutorial swaps" />
-    <nav className="tabs mb-4" aria-label="Tutorial swaps">
-      {views.map(([to, label]) => <NavLink key={to} to={to} end
-        className={({ isActive }) => `shrink-0 px-3 py-2 border-b-2 font-semibold ${isActive ? 'border-brand text-brand' : 'border-transparent text-muted'}`}>
-        {label}
-      </NavLink>)}
-    </nav>
-    {!pathname.startsWith('/student/my-swap-requests') && <div className="mb-4"><TermPicker /></div>}
+  return <div className="swap-workspace">
+    <PageHeader title="Schedule swaps" description="Compare tutorials and exchange your complete weekly schedule." />
+    <div className="swap-workspace-bar">
+      <nav className="swap-nav" aria-label="Schedule swaps">
+        {views.map(([to, label, icon]) => <NavLink key={to} to={to} end
+          className={({ isActive }) => isActive ? 'is-active' : ''}>
+          <Icon name={icon} />{label}
+        </NavLink>)}
+      </nav>
+      {!pathname.startsWith('/student/my-swap-requests') && <div className="swap-term-picker"><TermPicker /></div>}
+    </div>
     <Outlet />
-  </>
+  </div>
 }

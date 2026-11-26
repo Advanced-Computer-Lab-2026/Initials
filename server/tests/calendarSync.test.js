@@ -11,7 +11,7 @@ const term = {
   teachingEnd: new Date('2026-12-18T00:00:00Z'),
 };
 const sessions = [
-  { courseCode: 'CSEN 501', courseName: 'Data Base I', type: 'lecture', groupNumber: 2, day: 'Saturday', startTime: '08:15', endTime: '09:45', room: 'H14', instructor: '' },
+  { courseCode: 'CSEN 501', courseName: 'Data Base I', type: 'lecture', groupNumber: 2, day: 'Saturday', startTime: '08:15', endTime: '09:45', room: 'H14', instructor: 'Dr. Salma' },
   { courseCode: 'CSEN 502', courseName: 'Theory', type: 'tutorial', groupNumber: 2, day: 'Monday', startTime: '10:00', endTime: '11:30', room: 'H14', instructor: '' },
 ];
 const now = new Date('2026-11-09T10:00:00Z');
@@ -60,6 +60,10 @@ test('creates one event per session, then removes the previous sync, and remembe
   assert.equal(result.term, 'Winter 2026-2027');
   assert.equal(calls.created[0].token, 'plain-enc');
   assert.equal(calls.created[0].events.length, 2);
+  assert.match(calls.created[0].events[0].summary, /\(Lecture\) — Dr\. Salma/);
+  assert.match(calls.created[0].events[0].description, /Slot type: Lecture/);
+  assert.match(calls.created[0].events[0].description, /Instructor: Dr\. Salma/);
+  assert.match(calls.created[0].events[1].description, /Slot type: Tutorial/);
   assert.deepEqual(calls.deleted[0].ids, ['old1', 'old2']);
   assert.deepEqual(calls.order, ['create', 'delete', 'deleteTagged']); // never delete before the new ones exist
   assert.deepEqual(calls.updated.update.eventIds, ['new1', 'new2']);

@@ -1,7 +1,7 @@
 .groups-workspace { min-width: 0; }
 .groups-workspace .page-header { margin-bottom: 16px; }
 .groups-workspace .btn svg { width: 17px; height: 17px; }
-.groups-toolbar { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(220px, 300px) 150px; align-items: end; gap: 14px; margin-bottom: 16px; }
+.groups-toolbar { display: grid; grid-template-columns: minmax(220px, 1fr) 150px minmax(220px, 300px); align-items: end; gap: 14px; margin-bottom: 16px; }
 .groups-toolbar select { width: 100%; min-width: 0; }
 .groups-toolbar #schedule-term { font-weight: 600; }
 .groups-toolbar > label > span:not(.sr-only) { font-size: .8rem; font-weight: 600; margin-bottom: 5px; }

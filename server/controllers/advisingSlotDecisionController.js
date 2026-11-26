@@ -74,7 +74,7 @@ async function decideRequest(req, res, next) {
   const { decision, replacementSlotId } = req.body || {}
   if (!['approve', 'reject'].includes(decision)) return res.status(400).json({ message: 'Choose approve or reject.' })
   if (req.body.responseNote !== undefined && typeof req.body.responseNote !== 'string') return res.status(400).json({ message: 'The optional response note must be text.' })
-  const responseNote = (req.body.responseNote || '').trim()
+  const responseNote = (req.body.responseNote || '').trim() || (decision === 'approve' ? 'Slot changed' : '')
   if (responseNote.length > 2000) return res.status(400).json({ message: 'Keep the response note within 2000 characters.' })
   if (decision === 'approve' && !mongoose.isObjectIdOrHexString(replacementSlotId)) return res.status(400).json({ message: 'Choose the exact replacement session to approve.' })
   let session
@@ -92,6 +92,14 @@ async function decideRequest(req, res, next) {
         if (selected.conflict) throw problem('The replacement overlaps another assigned session. Choose a different session.')
         const target = context.offering.slots.find(slot => idOf(slot) === selected.id)
         if (!Number.isInteger(target.capacity) || target.capacity < 1 || !Number.isInteger(target.assignedCount) || target.assignedCount < 0) throw problem('The replacement seat count is inconsistent. No changes were saved.')
+        schedule.status = 'Draft'
+        schedule.readyAt = undefined
+        await schedule.save({ session })
+        await WorkflowAction.create([{
+          student: student._id, term: request.term, action: 'REVIEW_WITHDRAWN', reason: 'Slot changed',
+          slotChangeRequest: request._id, originalSlot: request.originalSlot, replacementSlot: selected.id,
+          performedBy: { name: req.user.fullName, role: req.user.role },
+        }], { session })
         const reserved = await Slot.updateOne({ _id: selected.id, assignedCount: { $gte: 0 }, $expr: { $lt: ['$assignedCount', '$capacity'] } }, { $inc: { assignedCount: 1 } }, { session })
         if (reserved.modifiedCount !== 1) throw problem('The replacement session is full. The original session and request were preserved.')
         const released = await Slot.updateOne({ _id: request.originalSlot, assignedCount: { $gt: 0 } }, { $inc: { assignedCount: -1 } }, { session })
@@ -103,6 +111,8 @@ async function decideRequest(req, res, next) {
         const validation = await validator.validateAdvisingSchedule(student, term, schedule, { session })
         if (!validation.valid) throw Object.assign(problem('The updated schedule has blocking validation issues. No changes were saved.'), { validation })
         request.approvedSlot = selected.id
+        schedule.status = 'Ready for Student Review'
+        schedule.readyAt = new Date()
       }
       schedule.requestRevision = (schedule.requestRevision || 0) + 1
       await schedule.save({ session })
@@ -118,9 +128,13 @@ async function decideRequest(req, res, next) {
         slotChangeRequest: request._id, originalSlot: request.originalSlot,
         ...(decision === 'approve' ? { replacementSlot: request.approvedSlot } : {}), responseNote, performedBy,
       }], { session })
+      if (decision === 'approve') await WorkflowAction.create([{
+        student: student._id, term: request.term, action: 'SENT_FOR_REVIEW', reason: 'Slot changed',
+        slotChangeRequest: request._id, originalSlot: request.originalSlot, replacementSlot: request.approvedSlot, performedBy,
+      }], { session })
       if (remaining) await WorkflowAction.create([{ student: student._id, term: request.term, action: 'SLOT_CHANGES_PENDING', performedBy }], { session })
     })
-    return res.json({ message: decision === 'approve' ? 'Request approved. The replacement seat was reserved and the original seat released. The schedule remains Ready for Student Review.' : 'Request rejected. The assigned sessions and seat counts are unchanged.', request, schedule })
+    return res.json({ message: decision === 'approve' ? 'Request approved. The slot was changed and the schedule is ready for student review.' : 'Request rejected. The assigned sessions and seat counts are unchanged.', request, schedule })
   } catch (error) { sendError(error, res, next) }
   finally { if (session) await session.endSession() }
 }

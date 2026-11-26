@@ -3,6 +3,8 @@ import {
   getStaffSlotChangeFilterOptions,
   getStaffSlotChangeRequest,
   getStaffSlotChangeRequests,
+  approveSlotChangeRequest,
+  rejectSlotChangeRequest,
 } from '../api/slotChangeRequests'
 import { Badge, EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../components/ui'
 import DataTable from '../components/DataTable'
@@ -12,7 +14,7 @@ import Icon from '../components/Icon'
 import './StaffSlotChangeRequests.css'
 
 const EMPTY_OPTIONS = { statuses: [], advisors: [], courses: [] }
-const EMPTY_FILTERS = { status: '', advisorId: '', courseId: '', submittedFrom: '', submittedTo: '' }
+const EMPTY_FILTERS = { status: '', advisorId: '', courseId: '', submittedDate: '' }
 const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 function formatDate(value) {
@@ -37,11 +39,16 @@ function conflictLabel(conflict) {
   return `${conflict.courseCode} ${conflict.type} ${conflict.groupNumber} - ${conflict.day}, ${conflict.startTime}-${conflict.endTime}`
 }
 
-function RequestDetails({ requestId, onClose }) {
+function RequestDetails({ requestId, onApproved }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [reload, setReload] = useState(0)
+  const [selectedSlotId, setSelectedSlotId] = useState('')
+  const [approving, setApproving] = useState(false)
+  const [decisionType, setDecisionType] = useState('approve')
+  const [approvalError, setApprovalError] = useState('')
+  const [approvedMessage, setApprovedMessage] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -61,6 +68,23 @@ function RequestDetails({ requestId, onClose }) {
   const request = data?.request
   const comparison = data?.comparison
   const course = request?.course
+  const selectedSlot = comparison?.alternatives?.find(slot => slot.id === selectedSlotId)
+  async function decide(decision) {
+    if (approving || request?.status !== 'Pending' || (decision === 'approve' && !selectedSlot?.isAvailable)) return
+    setDecisionType(decision); setApproving(true); setApprovalError(''); setApprovedMessage('')
+    try {
+      const result = decision === 'approve'
+        ? await approveSlotChangeRequest(request.student.id, request.id, request.term.id, selectedSlotId)
+        : await rejectSlotChangeRequest(request.student.id, request.id, request.term.id)
+      setData(current => ({ ...current, request: { ...current.request, status: decision === 'approve' ? 'Approved' : 'Rejected', responseNote: decision === 'approve' ? 'Slot changed' : '', ...(decision === 'approve' ? { replacementSlot: selectedSlot } : {}) } }))
+      setApprovedMessage(result.message)
+      setSelectedSlotId('')
+      onApproved?.()
+    } catch (err) {
+      const validation = err.response?.data?.validation?.issues?.filter(issue => issue.blocksReady !== false).map(issue => issue.message).filter(Boolean) || []
+      setApprovalError([err.response?.data?.message || 'The decision could not be confirmed. Refresh the request before trying again.', ...validation].join(' '))
+    } finally { setApproving(false) }
+  }
 
   return (
     <section className="panel slot-request-details" aria-labelledby="request-detail-heading">
@@ -95,7 +119,10 @@ function RequestDetails({ requestId, onClose }) {
               </dl></section>
 
               <div>
-                <h3 className="mb-3 text-base font-semibold">Alternative sessions</h3>
+                <div className="slot-alternatives-heading"><h3 className="text-base font-semibold">Alternative sessions</h3>{request.status === 'Pending' && <div className="slot-decision-actions"><button type="button" className="btn btn-primary btn-sm" onClick={() => decide('approve')} disabled={approving || !selectedSlot?.isAvailable}><Icon name="check" />{approving && decisionType === 'approve' ? 'Approving…' : 'Approve'}</button><button type="button" className="btn btn-danger btn-sm" onClick={() => decide('reject')} disabled={approving}><Icon name="close" />{approving && decisionType === 'reject' ? 'Rejecting…' : 'Reject'}</button></div>}</div>
+                {request.status === 'Pending' && <p className="slot-selection-hint">Select an available session to approve.</p>}
+                {approvalError && <div className="mb-3"><ErrorNotice title={decisionType === 'approve' ? 'Request could not be approved' : 'Request could not be rejected'} error={approvalError} /></div>}
+                {approvedMessage && <div className="mb-3"><Notice tone="success" title={request.status === 'Approved' ? 'Request approved' : 'Request rejected'}>{approvedMessage}</Notice></div>}
                 {!comparison?.scheduleAvailable && (
                   <div className="mb-3"><Notice title="Timetable comparison unavailable">The student's saved schedule could not be loaded, so clashes cannot be confirmed.</Notice></div>
                 )}
@@ -108,13 +135,13 @@ function RequestDetails({ requestId, onClose }) {
                     </thead>
                     <tbody>
                       {comparison.alternatives.map((alternative) => (
-                        <tr key={alternative.id}>
-                          <td>{formatSlot(alternative)}</td>
+                        <tr key={alternative.id} className={selectedSlotId === alternative.id ? 'slot-alternative-selected' : ''} onClick={() => { if (request.status === 'Pending' && alternative.isAvailable && !approving) { setSelectedSlotId(alternative.id); setApprovalError('') } }}>
+                          <td>{request.status === 'Pending' ? <label className="slot-alternative-choice"><input type="radio" name="replacement-session" value={alternative.id} checked={selectedSlotId === alternative.id} disabled={approving || !alternative.isAvailable} onChange={() => { setSelectedSlotId(alternative.id); setApprovalError('') }} /><span>{formatSlot(alternative)}</span></label> : formatSlot(alternative)}</td>
                           <td>{alternative.remainingSeats}</td>
                           <td>
-                            {alternative.conflicts.length
-                              ? <ul className="m-0 list-disc pl-5">{alternative.conflicts.map((conflict, index) => <li key={`${conflict.courseCode}-${index}`}>{conflictLabel(conflict)}</li>)}</ul>
-                              : comparison.scheduleAvailable ? 'No conflicts' : 'Not checked'}
+                            <ul className="slot-conflict-list">{alternative.conflicts.length
+                              ? alternative.conflicts.map((conflict, index) => <li key={`${conflict.courseCode}-${index}`}>{conflictLabel(conflict)}</li>)
+                              : <li>{comparison.scheduleAvailable ? 'No conflicts' : 'Not checked'}</li>}</ul>
                           </td>
                           <td>
                             <Badge tone={alternative.isAvailable ? 'success' : alternative.hasTimetableClash ? 'warning' : 'danger'}>
@@ -161,7 +188,8 @@ export default function StaffSlotChangeRequests() {
 
   useEffect(() => {
     const controller = new AbortController()
-    const params = Object.fromEntries(Object.entries({ search: search.trim(), ...filters }).filter(([, value]) => value))
+    const { submittedDate, ...otherFilters } = filters
+    const params = Object.fromEntries(Object.entries({ search: search.trim(), ...otherFilters, submittedFrom: submittedDate, submittedTo: submittedDate }).filter(([, value]) => value))
     setLoading(true)
     setError(null)
     getStaffSlotChangeRequests(params, { signal: controller.signal })
@@ -182,8 +210,7 @@ export default function StaffSlotChangeRequests() {
     { key: 'status', label: 'Status', all: 'All statuses', options: options.statuses.map((status) => ({ value: status, text: status })) },
     { key: 'advisorId', label: 'Advisor', all: 'All advisors', options: options.advisors.map((advisor) => ({ value: advisor.id, text: advisor.fullName || advisor.email })) },
     { key: 'courseId', label: 'Course', all: 'All courses', options: options.courses.map((course) => ({ value: course.id, text: `${course.courseCode} - ${course.name}` })) },
-    { key: 'submittedFrom', type: 'date', label: 'Submitted from', max: filters.submittedTo || undefined },
-    { key: 'submittedTo', type: 'date', label: 'Submitted to', min: filters.submittedFrom || undefined },
+    { key: 'submittedDate', type: 'date', label: 'Submitted date' },
   ].map((field) => ({ ...field, value: filters[field.key] })), [options, filters])
 
   function changeFilter(key, value) {
@@ -201,7 +228,7 @@ export default function StaffSlotChangeRequests() {
     <div className="page">
       {selectedId ? <>
         <button type="button" className="back-link" onClick={() => setSelectedId('')}><Icon name="arrow-left" />Back to slot-change requests</button>
-        <RequestDetails key={selectedId} requestId={selectedId} onClose={() => setSelectedId('')} />
+        <RequestDetails key={selectedId} requestId={selectedId} onApproved={() => setReload(value => value + 1)} />
       </> : <>
       <PageHeader title="Slot-change requests" description="Select a request to compare available slots." />
 

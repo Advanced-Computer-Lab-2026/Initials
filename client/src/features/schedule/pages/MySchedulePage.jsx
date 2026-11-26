@@ -11,11 +11,10 @@ import {
   Notice,
   PageHeader,
   buttonPrimary,
-  buttonSecondary,
 } from '../components/ui'
 import { downloadSchedulePdf } from '../utils/downloadSchedulePdf'
 import { placementLabel } from '../utils/groups'
-import ReviewSlotRequests from '../components/ReviewSlotRequests'
+import { TermPicker } from '../components/ScheduleLayout'
 
 export default function MySchedulePage() {
   const { studentId, termId, term } = useScheduleSession();
@@ -26,14 +25,14 @@ export default function MySchedulePage() {
   const path = studentId && termId ? `/students/${studentId}/schedule?termId=${termId}` : null;
   const { data, error, loading, reload } = useApiQuery(path);
 
-  if (!studentId || !termId) return <NeedsTerm />;
+  if (!studentId || !termId) return <><PageHeader title="My schedule" actions={<TermPicker />} /><NeedsTerm /></>;
 
-  if (loading && !data) return <LoadingBlock label="Loading your schedule" />;
+  if (loading && !data) return <><PageHeader title="My schedule" actions={<TermPicker />} /><LoadingBlock label="Loading your schedule" /></>;
 
   if (error?.status === 404) {
     return (
       <>
-        <PageHeader title="My schedule" />
+        <PageHeader title="My schedule" actions={<TermPicker />} />
         {user.studentType === 'Advising' ? (
           <EmptyState title="No schedule to review yet">
             Your schedule for {term?.name ?? 'this term'} appears here once your advisor marks it
@@ -49,7 +48,7 @@ export default function MySchedulePage() {
     );
   }
 
-  if (error) return <ErrorNotice error={error} onRetry={reload} />;
+  if (error) return <><PageHeader title="My schedule" actions={<TermPicker />} /><ErrorNotice error={error} onRetry={reload} /></>;
 
   const schedule = data?.schedule;
   if (!schedule) return null;
@@ -57,7 +56,7 @@ export default function MySchedulePage() {
   if (schedule.visibleToStudent === false) {
     return (
       <>
-        <PageHeader title="My schedule" />
+        <PageHeader title="My schedule" actions={<TermPicker />} />
         <EmptyState title="No schedule to review yet">
           Your advisor is still preparing your schedule for {term?.name ?? 'this term'}. It appears here once they mark it ready for your review.
         </EmptyState>
@@ -74,14 +73,14 @@ export default function MySchedulePage() {
       await downloadSchedulePdf(schedule);
     } catch (exportError) {
       console.error(exportError);
-      setDownloadError(new Error('The PDF could not be created. Try printing instead.'));
+      setDownloadError(new Error('The PDF could not be created. Please try downloading again.'));
     } finally {
       setDownloading(false);
     }
   }
 
   return (
-    <div className="print-fit">
+    <div className="print-fit my-schedule-page">
       <PageHeader
         title="My schedule"
         description={[
@@ -89,18 +88,7 @@ export default function MySchedulePage() {
           schedule.term.name,
           schedule.studyGroup ? placementLabel(schedule.studyGroup) : 'Individual schedule',
         ].filter(Boolean).join(', ')}
-        actions={
-          canExport && (
-            <div className="flex flex-wrap gap-2 print:hidden">
-              <button type="button" className={buttonSecondary} onClick={() => window.print()}>
-                Print
-              </button>
-              <button type="button" className={buttonPrimary} onClick={handleDownload} disabled={downloading}>
-                {downloading ? 'Preparing PDF…' : 'Download PDF'}
-              </button>
-            </div>
-          )
-        }
+        actions={<TermPicker />}
       />
 
       {downloadError && (
@@ -109,19 +97,14 @@ export default function MySchedulePage() {
         </div>
       )}
 
-      {schedule.status === 'Ready for Student Review' && (
-        <div className="mb-4 print:hidden">
-          <Notice title="Ready for your review">Your advisor has finished this schedule. It is not final yet: you can print or download it once it has been processed.</Notice>
-        </div>
-      )}
-
-      <div className="mb-4">
+      <div className="schedule-summary-bar">
         <DaysOffSummary daysOff={schedule.daysOff} />
+        {schedule.status === 'Ready for Student Review' && <span className="schedule-review-status print:hidden" role="status" title="Awaiting final processing"><span aria-hidden="true" />Ready for review</span>}
+        {canExport && <button type="button" className={`${buttonPrimary} schedule-download-action print:hidden`} onClick={handleDownload} disabled={downloading}>{downloading ? 'Preparing PDF…' : 'Download PDF'}</button>}
       </div>
 
       {schedule.bachelorProject?.season && <Notice title="Bachelor project">{schedule.bachelorProject.season}</Notice>}
       <WeeklySchedule sessions={schedule.sessions} />
-      {user.studentType === 'Advising' && <ReviewSlotRequests schedule={schedule} onChanged={reload} />}
     </div>
   );
 }

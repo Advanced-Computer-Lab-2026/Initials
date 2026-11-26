@@ -58,6 +58,8 @@
 }
 .filter-drawer__body .field { gap: 8px; margin: 0; }
 .filter-drawer__body select, .filter-drawer__body input { width: 100%; min-height: 44px; }
+.filter-drawer__body input[type="date"] { background-color: #dcefe4; color: #1b5c45; border-color: #b6d9c6; color-scheme: light; font-weight: 600; }
+.filter-drawer__body input[type="date"]:focus { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: none; }
 .filter-drawer__body select:focus { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: none; }
 .filter-drawer__body option { background: var(--chrome-bg); color: var(--chrome-text); }
 .filter-drawer__body { scrollbar-color: var(--chrome-muted) var(--chrome-bg); }

@@ -277,7 +277,7 @@ export default function LectureGroupEditorPage() {
             Details
           </h2>
           <div className="grid gap-4 rounded-lg border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label="Term" htmlFor="term">
+            <Field label="Term" htmlFor="term" className="academic-period-field">
               <select id="term" className={inputClass} value={form.term} onChange={updateField('term')} disabled={identityLocked}>
                 <option value="">Choose a term</option>
                 {terms.map((term) => (

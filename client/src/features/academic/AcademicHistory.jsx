@@ -69,7 +69,7 @@ function History({ history, studentId, request, embedded }) {
   const views = [['current', 'This term', currentCourses.length], ['completed', 'Completed', completedCourses.length], ['remaining', 'Remaining', remainingRequirements.reduce((total, item) => total + item.remainingCount, 0)], ['attempts', 'Other attempts', otherAttempts.length], ...(history.permissions?.canViewMandatoryCourses ? [['mandatory', 'Required courses']] : [])]
   return (
     <div className="course-progress-sheet">
-      <section className="panel academic-summary" aria-label="Academic summary">
+      <section className={`panel academic-summary${!embedded ? ' academic-summary-inline' : ''}`} aria-label="Academic summary">
         {!embedded && <div className="panel-header"><div><h2>{student.fullName}</h2><p>{student.studentId} · {student.major}</p></div></div>}
         <dl className="stat-row" style={{ borderTop: 0 }}>
           <div><dt>GPA</dt><dd>{student.gpa == null ? 'Not available' : student.gpa.toFixed(2)}</dd></div>

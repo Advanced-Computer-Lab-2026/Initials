@@ -42,12 +42,17 @@ function buildEvents(sessions, term) {
     const date = firstOccurrence(term.teachingStart, session.day);
     if (date > lastDay) continue; // the weekday never occurs while teaching is running
 
+    const slotType = typeLabel(session.type);
+    const instructor = session.instructor?.trim() || '';
+    const groupLabel = String(session.type).toLowerCase() === 'lecture' ? 'Group' : 'Tutorial';
     events.push({
-      summary: `${session.courseCode} ${session.courseName} (${typeLabel(session.type)})`,
+      summary: `${session.courseCode} ${session.courseName} (${slotType})${instructor ? ` — ${instructor}` : ''}`,
       location: session.room,
-      description: [`Group ${session.groupNumber}`, session.instructor && `Instructor: ${session.instructor}`]
-        .filter(Boolean)
-        .join('\n'),
+      description: [
+        `Slot type: ${slotType}`,
+        `${groupLabel} ${session.groupNumber}`,
+        `Instructor: ${instructor || 'Not assigned'}`,
+      ].join('\n'),
       start: { dateTime: `${date}T${session.startTime}:00`, timeZone: TIMEZONE },
       end: { dateTime: `${date}T${session.endTime}:00`, timeZone: TIMEZONE },
       recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${untilStamp(term.teachingEnd)}`],

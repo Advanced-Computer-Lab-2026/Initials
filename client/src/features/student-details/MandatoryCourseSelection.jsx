@@ -66,7 +66,7 @@ export default function MandatoryCourseSelection({ studentId, termId, onSaved, o
   const deferredCandidates = (data?.candidates || []).filter(course => course.unavailableReason && !selectedIds.includes(String(course.offeringId)))
 
   return <section className="draft-section" aria-labelledby="mandatory-selection-title">
-    <div className="builder-required-heading"><h3 id="mandatory-selection-title">Required courses</h3>{data && !readOnly && <button form={formId} className="btn btn-secondary btn-sm" disabled={disabled || saving || data.schedule?.status !== 'Draft'} type="submit">{saving ? 'Saving...' : 'Save selection'}</button>}</div>
+    <div className="builder-required-heading"><h3 id="mandatory-selection-title">Required courses</h3>{data && !readOnly && <button form={formId} className="btn btn-primary btn-sm" disabled={disabled || saving || data.schedule?.status !== 'Draft'} type="submit">{saving ? 'Saving...' : 'Save selection'}</button>}</div>
     <div className="stack">
       {error && <div ref={errorRef} tabIndex={-1}><ErrorNotice error={error} onRetry={() => setReload(value => value + 1)} /></div>}
       {message && <Notice tone="success">{message}</Notice>}

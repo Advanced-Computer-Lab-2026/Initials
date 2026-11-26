@@ -8,7 +8,6 @@ import Notifications from './pages/Notifications'
 import AdvisingStudents from './pages/AdvisingStudents'
 import StaffSlotChangeRequests from './pages/StaffSlotChangeRequests'
 import AdvisorsPage from './pages/AdvisorsPage'
-import MyAdvisor from './pages/MyAdvisor'
 import MyCourses from './pages/MyCourses'
 import Wallet from './pages/Wallet'
 import ExtraHoursPayments from './pages/ExtraHoursPayments'
@@ -33,8 +32,7 @@ import StudentDetails from './features/student-details/StudentDetails'
 import { useAuth } from './context/AuthContext'
 import { studentScheduleRoutes, coordinatorScheduleRoutes } from './features/schedule/routes.jsx'
 import AcademicRecordsHome from './features/academic/AcademicRecordsHome'
-import CourseProgressPage from './features/academic/CourseProgressPage'
-import YearlyTranscriptPage from './features/academic/YearlyTranscriptPage'
+import './styles/TermControls.css'
 import { advisorGroupCRoutes, coordinatorGroupCRoutes, studentGroupCRoutes } from './features/group-c/routes.jsx'
 
 function AccountPage({ page }) {
@@ -77,6 +75,8 @@ function App() {
       <Route element={<ProtectedRoute roles={['ta']} />}>
         <Route element={<AppShell />}>
           <Route path="/advisor/students" element={<AdvisingStudentsPage />} />
+          <Route path="/advisor/students/:studentId" element={<AdvisingStudentsPage />} />
+          <Route path="/advisor/students/:studentId/:section" element={<AdvisingStudentsPage />} />
           <Route path="/advisor/extra-hours" element={<AdvisorOnly><AdvisorExtraHours /></AdvisorOnly>} />
           {advisorGroupCRoutes}
           <Route path="/advisor/slot-change-requests" element={<AdvisorOnly><StaffSlotChangeRequests /></AdvisorOnly>} />
@@ -103,11 +103,11 @@ function App() {
 
       <Route element={<ProtectedRoute roles={['student']} />}>
         <Route element={<AppShell />}>
-          <Route path="/my-advisor" element={<AdvisingStudentOnly><MyAdvisor /></AdvisingStudentOnly>} />
+          <Route path="/my-advisor" element={<Navigate to="/" replace />} />
           <Route path="/academic-records" element={<AcademicRecordsHome />} />
-          <Route path="/course-progress" element={<CourseProgressPage backTo="/academic-records" />} />
-          <Route path="/academic-history" element={<Navigate to="/course-progress" replace />} />
-          <Route path="/transcript" element={<YearlyTranscriptPage backTo="/academic-records" />} />
+          <Route path="/course-progress" element={<Navigate to="/academic-records" replace />} />
+          <Route path="/academic-history" element={<Navigate to="/academic-records" replace />} />
+          <Route path="/transcript" element={<Navigate to="/academic-records?view=transcript" replace />} />
           <Route path="/wallet" element={<AdvisingStudentOnly><Wallet /></AdvisingStudentOnly>} />
           <Route path="/payments" element={<AdvisingStudentOnly><ExtraHoursPayments /></AdvisingStudentOnly>} />
           <Route path="/student/extra-hours" element={<AdvisingStudentOnly><MyExtraHours /></AdvisingStudentOnly>} />

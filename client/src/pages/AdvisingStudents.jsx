@@ -1,5 +1,6 @@
 import AdvisingInfoCard from '../features/student-details/AdvisingInfoCard'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import '../features/student-details/StudentSections.css'
 import '../features/student-details/StudentSectorPages.css'
 import '../styles/AdvisorPortal.css'
@@ -22,6 +23,13 @@ import AdvisingStudentRecords from '../features/student-details/AdvisingStudentR
 const emptyFilters = { advisor: '', major: '', advisingReason: '', scheduleStatus: '', pendingRequestType: '' }
 const emptyOptions = { advisors: [], majors: [], advisingReasons: [], scheduleStatuses: [], pendingRequestTypes: [] }
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const studentSections = [
+  { id: 'schedule', title: 'Build schedule', icon: 'calendar' },
+  { id: 'bachelor', title: 'Bachelor project', icon: 'book' },
+  { id: 'course-progress', title: 'Course progress', icon: 'layers' },
+  { id: 'transcript', title: 'Transcript', icon: 'records' },
+  { id: 'schedule-overview', title: 'Schedule', icon: 'grid' },
+]
 
 function getDemoFilterOptions() {
   const unique = (values) => [...new Set(values.filter(Boolean))].sort()
@@ -40,13 +48,34 @@ function formatUpdatedAt(value) {
   return Number.isNaN(date.getTime()) ? '—' : dateFormat.format(date)
 }
 
-function StudentView({ studentId, demoMode, onBack }) {
-  const [section, setSection] = useState('')
-  const sections = [{id:'schedule',title:'Build schedule',icon:'calendar'}, {id:'bachelor',title:'Bachelor project',icon:'book'}, {id:'progress',title:'Course progress',icon:'layers'}, {id:'transcript',title:'Transcript',icon:'records'}, {id:'overview',title:'Schedule',icon:'grid'}]
+function StudentView({ studentId, demoMode, section }) {
+  const location = useLocation()
+  const { setBreadcrumbs } = useOutletContext() || {}
+  const pageRef = useRef(null)
+  const activeSection = studentSections.find(item => item.id === section)
+  const studentUrl = `/advisor/students/${encodeURIComponent(studentId)}`
+  const demoQuery = demoMode ? '?demo=1' : ''
   const [student, setStudent] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
+
+  useEffect(() => {
+    if (!student || !setBreadcrumbs) return undefined
+    setBreadcrumbs({ pathname: location.pathname, items: [
+      { label: 'Advising students', to: `/advisor/students${demoQuery}` },
+      { label: student.fullName, to: `${studentUrl}${demoQuery}` },
+      ...(section ? [{ label: activeSection?.title || 'Student section', to: location.pathname }] : []),
+    ] })
+    return () => setBreadcrumbs(null)
+  }, [student, section, activeSection, studentUrl, demoQuery, location.pathname, setBreadcrumbs])
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 })
+    const heading = pageRef.current?.querySelector('h1')
+    heading?.setAttribute('tabindex', '-1')
+    heading?.focus({ preventScroll: true })
+  }, [section, student?.fullName])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -72,20 +101,31 @@ function StudentView({ studentId, demoMode, onBack }) {
   }, [studentId, demoMode, reload])
 
   return (
-    <div className="page advisor-portal">
-      <button type="button" className="back-link" style={{ border: 0, background: 'none', padding: 0 }} onClick={onBack}>
-        <Icon name="arrow-left" />Back to advising students
-      </button>
+    <div className="page advisor-portal" ref={pageRef}>
+      <Link className="back-link" to={`${section ? studentUrl : '/advisor/students'}${demoQuery}`} state={location.state}>
+        <Icon name="arrow-left" />{section ? `Back to ${student?.fullName || 'student'}` : 'Back to advising students'}
+      </Link>
       <PageHeader
-        title={student?.fullName || 'Student'}
-        description={student && [student.studentId, student.major].filter(Boolean).join(' · ')}
+        title={section ? activeSection?.title || 'Student section' : student?.fullName || 'Student'}
+        description={student && [section && student.fullName, student.studentId, student.major].filter(Boolean).join(' · ')}
         actions={student && <Badge plain>{student.workflowStatus || 'No schedule yet'}</Badge>}
       />
 
       {loading ? <Loading label="Loading student…" />
         : error ? <ErrorNotice error={error} title="This student could not be loaded" onRetry={() => setReload((value) => value + 1)} />
         : !student ? <EmptyState title="Student not found">This student is no longer in the advising list.</EmptyState>
-        : (
+        : section ? (
+          !activeSection ? <EmptyState title="Section not found">Return to the student page and choose a section.</EmptyState> :
+          <div className={`student-sector-content student-sector--${section}`}>
+            <Suspense fallback={<Loading label={`Loading ${activeSection.title.toLowerCase()}…`} />}>
+              {section === 'schedule' && <section className="panel advising-workspace"><Draft studentId={student._id} projectUrl={`${studentUrl}/bachelor`} preferences={<StudentPreferencesView studentId={student._id} compact />} /></section>}
+              {section === 'bachelor' && <section className="panel advising-workspace"><Project studentId={student._id} scheduleUrl={`${studentUrl}/schedule`} /></section>}
+              {section === 'course-progress' && <Progress studentId={student._id} embedded />}
+              {section === 'transcript' && <Transcript studentId={student._id} embedded />}
+              {section === 'schedule-overview' && <Schedule studentId={student._id} studentType="Advising" />}
+            </Suspense>
+          </div>
+        ) : (
           <div className="stack">
             <section className="panel">
               <div className="panel-header"><h2>Profile</h2></div>
@@ -105,14 +145,7 @@ function StudentView({ studentId, demoMode, onBack }) {
             </section>
             {!demoMode && student._id && <AdvisingInfoCard studentId={student._id} overviewOnly />}
             {!demoMode && student._id && <>
-              <nav className="student-section-tiles" aria-label="Student sections" style={{'--student-tile-columns':3}}>{sections.map(item => <button type="button" key={item.id} className="student-section-tile" onClick={() => setSection(item.id)} aria-pressed={section===item.id}><span className="student-section-tile__icon"><Icon name={item.icon}/></span><span className="student-section-tile__text"><strong>{item.title}</strong></span><Icon name="chevron-right" className="student-section-tile__arrow"/></button>)}</nav>
-              {section && <section className="advisor-selected-section advising-workspace"><h2 className="section-title">{sections.find(item=>item.id===section)?.title}</h2><Suspense fallback={<Loading label="Loading student section?"/>}>
-                {section==='schedule' && <Draft studentId={student._id} preferences={<StudentPreferencesView studentId={student._id} compact />} />}
-                {section==='bachelor' && <Project studentId={student._id} />}
-                {section==='progress' && <Progress studentId={student._id} embedded />}
-                {section==='transcript' && <Transcript studentId={student._id} embedded />}
-                {section==='overview' && <Schedule studentId={student._id} studentType="Advising" />}
-              </Suspense></section>}
+              <nav className="student-section-tiles" aria-label="Student sections" style={{'--student-tile-columns':3}}>{studentSections.map(item => <Link key={item.id} className="student-section-tile" to={`${studentUrl}/${item.id}`} state={location.state}><span className="student-section-tile__icon"><Icon name={item.icon}/></span><span className="student-section-tile__text"><strong>{item.title}</strong></span><Icon name="chevron-right" className="student-section-tile__arrow"/></Link>)}</nav>
             </>}
             {demoMode && student._id && <AdvisingStudentRecords studentId={student._id} />}
           </div>
@@ -122,6 +155,9 @@ function StudentView({ studentId, demoMode, onBack }) {
 }
 
 function AdvisingStudents() {
+  const { studentId, section } = useParams()
+  const navigate = useNavigate()
+  const location = useLocation()
   const demoMode = new URLSearchParams(window.location.search).get('demo') === '1'
   const [students, setStudents] = useState([])
   const [loading, setLoading] = useState(true)
@@ -130,11 +166,11 @@ function AdvisingStudents() {
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState(emptyFilters)
   const [filterOptions, setFilterOptions] = useState(() => demoMode ? getDemoFilterOptions() : emptyOptions)
-  const [selectedId, setSelectedId] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
 
   useEffect(() => {
+    if (studentId) return undefined
     const controller = new AbortController()
     const params = new URLSearchParams()
     if (search.trim()) params.set('studentSearchQuery', search.trim())
@@ -171,11 +207,11 @@ function AdvisingStudents() {
     }
     loadStudents()
     return () => controller.abort()
-  }, [search, filters, demoMode, reload])
+  }, [search, filters, demoMode, reload, studentId])
 
   useEffect(() => { setPage(1) }, [search, filters])
 
-  if (selectedId) return <StudentView studentId={selectedId} demoMode={demoMode} onBack={() => setSelectedId('')} />
+  if (studentId) return <StudentView key={studentId} studentId={studentId} demoMode={demoMode} section={section} />
 
   const plain = (values) => values.map((value) => ({ value, text: value }))
   const fields = [
@@ -218,11 +254,11 @@ function AdvisingStudents() {
                 className="is-clickable"
                 tabIndex={0}
                 aria-label={`Open ${student.fullName}`}
-                onClick={() => setSelectedId(student.studentId)}
+                onClick={() => navigate(`/advisor/students/${encodeURIComponent(student.studentId)}${demoMode ? '?demo=1' : ''}`, { state: location.state })}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault()
-                    setSelectedId(student.studentId)
+                    navigate(`/advisor/students/${encodeURIComponent(student.studentId)}${demoMode ? '?demo=1' : ''}`, { state: location.state })
                   }
                 }}
               >

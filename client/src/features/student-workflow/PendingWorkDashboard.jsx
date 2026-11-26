@@ -79,7 +79,7 @@ function PendingWorkDashboard() {
 
   return (
     <div className="page oversight-page pending-work-page">
-      <PageHeader title="Pending work" description="Where every student stands, what is holding them up, and which requests are waiting for a decision." />
+      <PageHeader title="Pending work" />
 
       {loading ? <Loading label="Loading pending work…" />
         : error ? <ErrorNotice error={error} title="Pending work could not be loaded" onRetry={() => { setLoading(true); setReload((value) => value + 1) }} />

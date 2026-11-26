@@ -2,16 +2,16 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../api/axios'
 import AdvisorHistoryTable from '../components/AdvisorHistoryTable'
+import Icon from '../components/Icon'
 import { AccountStatus, ErrorNotice, Loading, PageHeader, ROLE_LABELS, initialsOf } from '../components/ui'
 import CalendarConnectCard from '../components/CalendarConnectCard'
+import './Profile.css'
 
 const STUDENT_ROWS = [
   ['Student ID', (p) => p.studentId], ['Student type', (p) => p.studentType],
   ['Faculty', (p) => p.faculty], ['Major', (p) => p.major],
   ['Current semester', (p) => p.currentSemester], ['Academic standing', (p) => p.academicStanding],
-  ['Advisor', (p) => p.studentType !== 'Advising' ? '' : p.advisor?.fullName ? `${p.advisor.fullName} (${p.advisor.email})` : 'Not assigned yet'],
   ['Advising reason', (p) => p.advisingReason],
-  ['Schedule status', (p) => p.scheduleStatus],
 ]
 
 export default function Profile() {
@@ -21,11 +21,12 @@ export default function Profile() {
   const [reload, setReload] = useState(0)
 
   useEffect(() => {
-    let cancelled = false
-    api.get('/auth/me').then(({ data }) => { if (!cancelled) { setProfile(data.user ?? data); setError('') } })
-      .catch((err) => { if (!cancelled) setError(err.response?.data?.message || 'Check your connection and try again.') })
-      .finally(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
+    const controller = new AbortController()
+    api.get('/auth/me', { signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) { setProfile(data.user ?? data); setError('') } })
+      .catch((err) => { if (!controller.signal.aborted) setError(err.response?.data?.message || 'Check your connection and try again.') })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
   }, [reload])
 
   const studentRows = profile?.role === 'student'
@@ -33,52 +34,71 @@ export default function Profile() {
     : []
 
   return (
-    <div className="page page-narrow">
-      <PageHeader title="My profile" description="Contact an administrator to correct your details." />
+    <div className="page profile-page">
+      <PageHeader title="My profile" />
 
-      {loading && <Loading label="Loading your profile…" />}
-      {error && <ErrorNotice error={error} title="Your profile could not be loaded" onRetry={() => { setLoading(true); setReload((value) => value + 1) }} />}
-
-      {profile && (
-        <div className="stack">
-          <section className="panel">
-            <div className="panel-body stack">
-              <div className="identity">
+      {loading ? <Loading label="Loading your profile…" />
+        : error ? <ErrorNotice error={error} title="Your profile could not be loaded" onRetry={() => { setLoading(true); setReload((value) => value + 1) }} />
+        : profile && (
+        <div className="profile-sections">
+          <section className="panel profile-summary" aria-label="Account information">
+            <div className="profile-summary-head">
+              <div className="profile-identity">
                 <span className="avatar avatar-lg" aria-hidden="true">{initialsOf(profile.fullName)}</span>
-                <div className="identity-text"><h2>{profile.fullName}</h2><p>{profile.email}</p></div>
-                <AccountStatus active={profile.isActive} />
+                <div><h2>{profile.fullName}</h2><p>{ROLE_LABELS[profile.role] || profile.role}</p></div>
               </div>
-              <dl className="detail-grid">
-                <div><dt>Role</dt><dd>{ROLE_LABELS[profile.role] || profile.role}</dd></div>
-                {profile.role === 'ta' && <div><dt>Advisor</dt><dd>{profile.inAdvisingSystem ? 'Yes' : 'No'}</dd></div>}
-              </dl>
+              <AccountStatus active={profile.isActive} />
             </div>
+            <dl className="profile-account-details">
+              <div><dt>GUC email</dt><dd><a href={`mailto:${profile.email}`}><Icon name="mail" />{profile.email}</a></dd></div>
+              {profile.role === 'ta' && <div><dt>Advising access</dt><dd>{profile.inAdvisingSystem ? 'Advisor in the advising system' : 'Not enrolled in the advising system'}</dd></div>}
+            </dl>
           </section>
 
-          {studentRows.length > 0 && (
-            <section className="panel">
-              <div className="panel-header"><h2>Academic details</h2></div>
-              <div className="panel-body">
-                <dl className="detail-grid">{studentRows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-              </div>
-            </section>
-          )}
-          {profile.role === 'student' && <CalendarConnectCard />}
+          {profile.role === 'student' && <div className="profile-student-layout">
+            <div className="profile-sections">
+              <section className="panel">
+                <div className="panel-header"><h2>Academic details</h2></div>
+                <div className="panel-body">
+                  <dl className="detail-grid profile-academics">{studentRows.map(([label, value]) =>
+                    <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+                  )}</dl>
+                </div>
+                <div className="profile-schedule">
+                  <dl><dt>Schedule status</dt><dd>{profile.scheduleStatus || 'Not available'}</dd></dl>
+                  <Link to="/student/schedule" className="btn btn-secondary btn-sm">View my schedule<Icon name="chevron-right" /></Link>
+                </div>
+              </section>
+              {profile.studentType === 'Advising' && <section className="panel">
+                <div className="panel-header"><h2>Assigned advisor</h2></div>
+                <div className="panel-body profile-advisor">
+                  {profile.advisor?.fullName || profile.advisor?.email ? <>
+                    <div><strong>{profile.advisor.fullName}</strong><p>{profile.advisor.email}</p></div>
+                    {profile.advisor.email && <a className="btn btn-secondary btn-sm" href={`mailto:${profile.advisor.email}`}><Icon name="mail" />Email advisor</a>}
+                  </> : <p className="muted">Your coordinator has not assigned an advisor yet.</p>}
+                </div>
+              </section>}
+            </div>
+            <CalendarConnectCard />
+          </div>}
           {['ta', 'dr'].includes(profile.role) && (
-            <section className="panel">
-              <div className="panel-header">
-                <div><h2>Teaching</h2></div>
-                <Link to="/teaching" className="btn btn-secondary">Open my courses</Link>
+            <section className="panel profile-teaching">
+              <div className="panel-header"><h2>Teaching</h2></div>
+              <div className="panel-body">
+                <Link to="/teaching" className="profile-teaching-link">
+                  <Icon name="book" /><span>My courses</span><Icon name="chevron-right" />
+                </Link>
               </div>
             </section>
           )}
 
           {profile.role === 'ta' && (profile.inAdvisingSystem || profile.advisingHistory?.length > 0) && (
             <section className="panel">
-              <div className="panel-header"><div><h2>Advising history</h2><p>Every student you have advised, current and past.</p></div></div>
+              <div className="panel-header"><h2>Advising history</h2></div>
               <AdvisorHistoryTable history={profile.advisingHistory || []} emptyText="You haven’t been assigned any students yet." />
             </section>
           )}
+          <p className="profile-help"><Icon name="info" />Contact an administrator to correct your details.</p>
         </div>
       )}
     </div>

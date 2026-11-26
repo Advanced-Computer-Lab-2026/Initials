@@ -24,6 +24,16 @@
 .slot-request-details .detail-grid dd { font-size: .85rem; font-weight: 500; }
 .slot-request-details .request-current-session { grid-column: 1 / -1; background: var(--accent-soft); padding: 10px 12px; border-radius: 8px; }
 .slot-request-details .data-table { min-width: 650px; }
+.slot-conflict-list { margin: 0; padding-inline-start: 20px; list-style: disc outside; }
+.slot-conflict-list > li { display: list-item; padding-inline-start: 2px; }
+.slot-alternatives-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.slot-decision-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
+.slot-alternatives-heading .btn svg { width: 16px; height: 16px; }
+.slot-selection-hint { margin: -4px 0 12px; color: var(--text-muted); font-size: .77rem; }
+.slot-alternative-choice { display: flex; align-items: center; gap: 10px; font-weight: 400; cursor: pointer; }
+.slot-alternative-choice input { accent-color: var(--accent); flex-shrink: 0; }
+.slot-alternative-choice:has(input:disabled) { cursor: default; }
+.slot-request-details .data-table tr.slot-alternative-selected { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
 @media (max-width: 850px) { .slot-request-details .detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .slot-request-details .detail-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 850px) { .slot-request-list-item { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 14px; } .slot-request-person { grid-column: 1; } .slot-request-status { grid-column: 2; grid-row: 1; } .slot-request-meta { grid-template-columns: minmax(0, 1fr); gap: 10px; } }

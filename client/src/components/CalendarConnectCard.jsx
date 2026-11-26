@@ -26,7 +26,7 @@ export default function CalendarConnectCard() {
 
   const loadStatus = useCallback(() => api.get('/calendar/status')
     .then(({ data }) => { setStatus(data); setLoadError('') })
-    .catch((err) => setLoadError(err.message)), [])
+    .catch((err) => setLoadError(err.response?.data?.message || err.message)), [])
 
   useEffect(() => { loadStatus() }, [loadStatus])
 
@@ -45,7 +45,7 @@ export default function CalendarConnectCard() {
     try {
       await action()
     } catch (err) {
-      setMessage({ tone: 'error', title: 'That didn’t work', text: err.message })
+      setMessage({ tone: 'error', title: 'That didn’t work', text: err.response?.data?.message || err.message })
     } finally {
       setBusy('')
     }
@@ -75,7 +75,7 @@ export default function CalendarConnectCard() {
   const connected = Boolean(status?.connected)
 
   return (
-    <section className="panel" aria-labelledby="calendar-card-title">
+    <section className="panel profile-calendar" aria-labelledby="calendar-card-title">
       <div className="panel-header">
         <div>
           <h2 id="calendar-card-title">Google Calendar</h2>
@@ -84,6 +84,7 @@ export default function CalendarConnectCard() {
         {status && <Badge tone={connected ? 'success' : 'neutral'}>{connected ? 'Connected' : 'Not connected'}</Badge>}
       </div>
       <div className="panel-body stack">
+        {!status && !loadError && <p className="muted" role="status">Checking calendar connection…</p>}
         {message && <Notice tone={message.tone} title={message.title}>{message.text}</Notice>}
         {loadError && (
           <Notice
@@ -120,9 +121,6 @@ export default function CalendarConnectCard() {
           </div>
         )}
 
-        <p className="field-hint">
-          We never see your Google password. Only a processed schedule can be added, and syncing again replaces the events from the last sync.
-        </p>
       </div>
     </section>
   )

@@ -4,6 +4,7 @@ Reference for everything added on the `feature/schedule-swap-requests` branch (s
 
 - **Req 35:** a Normal student submits a whole-schedule swap request by selecting one or more desired group numbers before the deadline.
 - **Req 36:** a Normal student views open whole-schedule swap requests they are eligible to complete.
+- **Req 37:** a Normal student completes an eligible request, exchanging both processed schedules atomically.
 - **Req 38:** a Normal student views their submitted or completed whole-schedule swap requests, their group details and statuses (Open, Completed, Withdrawn, Expired).
 - **Req 39:** a Normal student withdraws their own open whole-schedule swap request. A completed, withdrawn or expired request cannot be withdrawn.
 
@@ -23,7 +24,7 @@ No new environment variables are needed.
 | The current group and complete current schedule come from the student's **processed** schedule; the student can't edit them | `createSwapRequest` reads them from `StudentSchedule`. Any `currentGroup` sent in the body is ignored |
 | One or more desired groups | `parseDesiredGroups` |
 | Desired groups must be **eligible** (Req 34 rule: published tutorial, same term, major and semester, not the student's own group, exactly the same course-code set) | `findEligibleGroups` |
-| Only **before** the term's `scheduleSwapDeadline` | `swapDeadlinePassed` |
+| Only **before** the term's `scheduleSwapDeadline` | Checked on entry and again inside the transaction immediately before insert; concurrent deadline edits force revalidation |
 | Only **one active** (Open) request per student | Checked in `createSwapRequest`, and guaranteed by a unique partial index on `SwapRequest` |
 | Submitting records the workflow step `SWAP_REQUESTED` (status "Swap Request Open") | `createSwapRequest`, in the same transaction as the request |
 | An Open request whose deadline has passed becomes `Expired` and records `SWAP_EXPIRED` | `expireOverdueRequests`, run when the student opens the request page or submits |
@@ -41,6 +42,14 @@ A request is shown to the viewer only when **all** of these hold:
 | The requester's schedule is still processed and still in the group they asked to swap out of | `loadProcessedSchedulesById`, `canSeeSwapRequest` |
 | Both students have exactly the same registered course-code set | `canSeeSwapRequest` |
 | The requester's identity is never revealed | The response only contains `id`, `currentGroup`, `desiredGroups`, `sessions`, `daysOff` |
+
+### Req 37: completing a swap
+
+Available swaps has a Review swap action, an inline confirmation and links to the new schedule and swap history after completion.
+
+The backend revalidates the selected term, deadline, open request, active Normal student accounts, desired tutorial, current requester group, exact subjects and both processed schedules inside a MongoDB transaction. It exchanges templates, tutorial numbers, complete course/slot assignments and schedule totals. Subject registrations and net slot counts are preserved. The transaction writes completion history and in-app notifications for both students. Any open request from the accepting student in this term is withdrawn because it describes the old schedule.
+
+The transaction writes both participant documents, the term, request and schedules so competing completions or deadline/assignment changes cause a retry and fresh validation. Only the first eligible completion succeeds. Transactions require a replica set, such as MongoDB Atlas.
 
 ### Req 38: my swap requests
 
@@ -62,6 +71,8 @@ A request is shown to the viewer only when **all** of these hold:
 | The check and the change happen in one step, so a request completed at the same moment can't also be withdrawn | `findOneAndUpdate` with `status: 'Open'` in the filter |
 | Withdrawing sets `status: 'Withdrawn'` and `statusChangedAt`, and records `SWAP_WITHDRAWN` (status "Swap Withdrawn") | `withdrawSwapRequest`, in one transaction |
 | After withdrawing, the student can submit a new request | The one-active-request rule only counts `Open` requests |
+
+Submission rereads the student, term, processed schedule and eligible templates in the transaction, then locks the selected templates, student, schedule and term. Expiry and its term-specific workflow action also commit together. The open list checks the live Normal student account and schedule ownership, the saved course snapshot, and required lecture/tutorial/lab counts. Semester context follows the student's bachelor coursework exchange when applicable, while older request metadata remains supported.
 
 ---
 
@@ -110,7 +121,7 @@ Saved in the `swaprequests` collection.
 | `Open` | Submitting a request (Req 35) |
 | `Withdrawn` | The student withdrawing it (Req 39) |
 | `Expired` | `expireOverdueRequests`, once the term's swap deadline has passed |
-| `Completed` | Completing the swap. Not built yet (probably Req 37); `completedBy` and `completedGroup` are ready for it |
+| `Completed` | Req 37 records the accepting student in `completedBy` and the requester's destination in `completedGroup` |
 
 ---
 
@@ -167,6 +178,7 @@ Every route uses `protect` and `authorizeRoles('student')`. Students only act on
 | `POST /api/swap-requests` | `createSwapRequest` | Req 35: submit a request |
 | `GET /api/swap-requests/open?termId=` | `listOpenSwapRequests` | Req 36: open requests the student can complete |
 | `GET /api/swap-requests/history` | `listMySwapRequests` | Req 38: the student's submitted and completed requests |
+| `POST /api/swap-requests/:id/complete` with `{ termId }` | `completeSwapRequest` | Req 37: complete an eligible swap |
 | `POST /api/swap-requests/:id/withdraw` | `withdrawSwapRequest` | Req 39: withdraw an open request |
 
 ### `GET /api/swap-requests/mine?termId=`

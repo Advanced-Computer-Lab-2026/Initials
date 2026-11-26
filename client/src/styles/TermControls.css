@@ -1,0 +1,27 @@
+.academic-term-picker { width: fit-content; max-width: 100%; margin-inline-start: auto; }
+.academic-term-picker select { min-width: 0; max-width: 100%; }
+.academic-period-field { order: 2; }
+.groups-toolbar > .academic-term-picker { width: 100%; }
+.swap-term-picker { margin-inline-start: auto; }
+.schedule-builder .builder-toolbar > .builder-term-control { order: 2; margin-inline-start: auto; }
+.transcript-toolbar > .field { order: 0; margin-inline-start: 0; }
+.bachelor-term-row > .field { order: 2; margin-inline-start: auto; }
+.normal-project-plan > .field { width: fit-content; max-width: 100%; margin-inline-start: auto; }
+.schedule-review-status { display: inline-flex; align-items: center; gap: 7px; color: var(--accent); font-size: .78rem; font-weight: 500; }
+.schedule-review-status > span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.schedule-header-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; max-width: 100%; }
+.scheduling-workspace .print-fit > .page-header .page-header-actions { margin-inline-start: auto; justify-content: flex-end; }
+.schedule-summary-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; }
+.schedule-summary-bar > .schedule-review-status { margin-inline-start: auto; }
+.schedule-summary-bar > .schedule-download-action { margin-inline-start: auto; }
+.my-schedule-page > .page-header { margin-bottom: 10px; padding-bottom: 0; align-items: center; gap: 10px 20px; }
+.my-schedule-page > .page-header h1 { font-size: clamp(1.6rem, 1.3rem + .8vw, 2rem); }
+.my-schedule-page > .page-header p { margin-top: 5px; font-size: .82rem; }
+.my-schedule-page .academic-term-picker { gap: 4px; }
+.my-schedule-page .academic-term-picker .field-label { font-size: .73rem; }
+.my-schedule-page .academic-term-picker select { min-height: 40px; padding-block: 7px; font-size: .8rem; }
+.my-schedule-page .schedule-summary-bar { gap: 6px 14px; margin: 0 0 10px; min-height: 28px; font-size: .78rem; }
+@media (max-width: 600px) {
+  .academic-term-picker { align-items: flex-end; }
+  .schedule-builder .builder-toolbar > .builder-term-control { flex-basis: auto; max-width: 100%; }
+}

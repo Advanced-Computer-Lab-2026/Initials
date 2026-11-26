@@ -4,11 +4,13 @@
 // ============================================================
 
 const { parsePositiveInt } = require('./groupRules');
+const { normalBachelorPlan } = require('../services/normalBachelorPlan');
 
 // Requests are accepted strictly before the term's schedule swap deadline.
 function swapDeadlinePassed(term, now = new Date()) {
   if (!term?.scheduleSwapDeadline) return true;
-  return now.getTime() >= new Date(term.scheduleSwapDeadline).getTime();
+  const deadline = new Date(term.scheduleSwapDeadline).getTime();
+  return !Number.isFinite(deadline) || now.getTime() >= deadline;
 }
 
 // Accepts ["3", 5, " 7 "]; returns { groups: ["3", "5", "7"] } or { error }.
@@ -59,4 +61,14 @@ function canWithdraw(request) {
   return request?.status === 'Open';
 }
 
-module.exports = { swapDeadlinePassed, parseDesiredGroups, sameCourseCodes, canSeeSwapRequest, canWithdraw };
+// Tutorial numbers are scoped to a major and curriculum semester. The bachelor
+// exchange can put semester-10 coursework in a student's eighth semester.
+function swapCohortMatches(request, requester, viewer) {
+  const requesterSemester = normalBachelorPlan(requester)?.curriculumSemester ?? requester.currentSemester;
+  const viewerSemester = normalBachelorPlan(viewer)?.curriculumSemester ?? viewer.currentSemester;
+  return request.major === requester.major && requester.major === viewer.major &&
+    requesterSemester === viewerSemester &&
+    [requester.currentSemester, requesterSemester].includes(request.semester);
+}
+
+module.exports = { swapDeadlinePassed, parseDesiredGroups, sameCourseCodes, canSeeSwapRequest, canWithdraw, swapCohortMatches };

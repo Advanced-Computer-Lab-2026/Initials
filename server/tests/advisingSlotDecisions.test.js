@@ -37,9 +37,10 @@ test('Req 48: authorized decisions revalidate exact replacement, preserve review
     { _id: id(59), type: 'lecture', day: 'Thursday', startTime: '12:00', endTime: '14:00', assignedCount: 1, capacity: 1 },
   ].map(slot => ({ ...slot, groupNumber: 1, room: 'C1.01' }))
   const offering = { _id: id(40), term: term._id, isPublished: true, slots, course: { _id: id(30), courseCode: 'CSEN 501', name: 'Databases' } }
-  let schedules, requests, actions, failAudit, valid
+  let schedules, requests, actions, failAudit, valid, savedStatuses
   function reset() {
-    schedules = students.map((student, i) => ({ _id: id(70 + i), student: student._id, term: term._id, status: 'Ready for Student Review', courses: [{ courseOffering: offering._id, creditHours: 4, lectureSlots: [id(i ? 56 : 50)], tutorialSlots: [id(52)], labSlots: [id(53)] }], async save(options) { assert.ok(options.session); return this } }))
+    savedStatuses = []
+    schedules = students.map((student, i) => ({ _id: id(70 + i), student: student._id, term: term._id, status: 'Ready for Student Review', courses: [{ courseOffering: offering._id, creditHours: 4, lectureSlots: [id(i ? 56 : 50)], tutorialSlots: [id(52)], labSlots: [id(53)] }], async save(options) { assert.ok(options.session); savedStatuses.push(this.status); return this } }))
     requests = students.map((student, i) => ({ _id: id(80 + i), student: student._id, term: term._id, schedule: schedules[i]._id, courseOffering: offering._id, originalSlot: id(i ? 56 : 50), replacementSlot: id(51), status: 'Pending', async save(options) { assert.ok(options.session); return this } }))
     requests.push({ ...requests[0], _id: id(82), originalSlot: id(52), replacementSlot: id(58) })
     slots.forEach(slot => { slot.assignedCount = [id(50), id(56), id(59)].includes(slot._id) ? 1 : [id(52), id(53)].includes(slot._id) ? 2 : 0 })
@@ -73,7 +74,7 @@ test('Req 48: authorized decisions revalidate exact replacement, preserve review
     return { modifiedCount: 1 }
   }
   validator.validateAdvisingSchedule = async (_student, _term, _schedule, options) => { assert.ok(options.session); return { valid, issues: valid ? [] : [{ code: 'MISSING_SLOT' }] } }
-  WorkflowAction.create = async (rows, options) => { assert.ok(options.session); if (failAudit) throw Error('Decision audit failed'); actions.push(...rows); return rows }
+  WorkflowAction.create = async (rows, options) => { assert.ok(options.session); if (failAudit === true || (failAudit === 'ready' && rows.some(row => row.action === 'SENT_FOR_REVIEW'))) throw Error('Decision audit failed'); actions.push(...rows); return rows }
   let queue = Promise.resolve()
   const plain = record => Object.fromEntries(Object.entries(record).filter(([, value]) => typeof value !== 'function'))
   mongoose.startSession = async () => ({ async withTransaction(work) {
@@ -108,6 +109,11 @@ test('Req 48: authorized decisions revalidate exact replacement, preserve review
       assert.equal((await call({ body: { decision: 'approve', replacementSlotId: id(57), responseNote: '  Better time  ' } })).status, 200)
       assert.deepEqual(schedules[0].courses[0].lectureSlots, [id(57)])
       assert.equal(schedules[0].status, 'Ready for Student Review')
+      assert.deepEqual(savedStatuses, ['Draft', 'Ready for Student Review'])
+      assert.ok(schedules[0].readyAt instanceof Date)
+      assert.equal(actions[0].action, 'REVIEW_WITHDRAWN')
+      assert.equal(actions[0].reason, 'Slot changed')
+      assert.deepEqual(actions.slice(0, 3).map(row => row.action), ['REVIEW_WITHDRAWN', 'SLOT_CHANGE_APPROVED', 'SENT_FOR_REVIEW'])
       assert.equal(requests[0].replacementSlot, id(51))
       assert.equal(requests[0].approvedSlot, id(57))
       assert.equal(requests[0].responseNote, 'Better time')
@@ -139,15 +145,17 @@ test('Req 48: authorized decisions revalidate exact replacement, preserve review
       assert.equal(requests[0].status, 'Pending')
     })
     await t.test('failed source release, validation or audit rolls back the new seat, schedule and request decision', async () => {
-      for (const failure of ['source', 'validation', 'audit']) {
+      for (const failure of ['source', 'validation', 'audit', 'ready-audit']) {
         reset()
         if (failure === 'source') slots.find(slot => slot._id === id(50)).assignedCount = 0
         if (failure === 'validation') valid = false
         if (failure === 'audit') failAudit = true
-        assert.equal((await call()).status, failure === 'audit' ? 500 : 409)
+        if (failure === 'ready-audit') failAudit = 'ready'
+        assert.equal((await call()).status, failure.endsWith('audit') ? 500 : 409)
         assert.equal(slots.find(slot => slot._id === id(51)).assignedCount, 0)
         assert.deepEqual(schedules[0].courses[0].lectureSlots, [id(50)])
         assert.equal(requests[0].status, 'Pending')
+        assert.equal(schedules[0].status, 'Ready for Student Review')
         assert.equal(actions.length, 0)
       }
     })

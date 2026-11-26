@@ -4,6 +4,7 @@ import { notifyFeedback } from '../../utils/feedback'
 import Icon from '../../components/Icon'
 import axios from 'axios';
 import academicOptions from '../../../../shared/academicOptions.json';
+import './DuplicateOfferings.css';
 const MAJORS = academicOptions.majors;
 
 const API = '/api/offerings';
@@ -476,17 +477,21 @@ export default function ManageOfferingsPage() {
 
   const runDuplicate = async (e) => {
     e.preventDefault();
+    if (duplicating) return;
     if (!duplicateForm.sourceTermId || !duplicateForm.targetTermId) {
       setDuplicateError('Choose both a source and target term.');
+      return;
+    }
+    if (duplicateForm.sourceTermId === duplicateForm.targetTermId) {
+      setDuplicateError('Choose a different destination term.');
       return;
     }
     setDuplicating(true);
     setDuplicateError('');
     setDuplicateResult(null);
     try {
-      const res = await axios.post(`${API}/duplicate`, duplicateForm);
+      const res = await axios.post(`${API}/duplicate`, duplicateForm, { feedback: false });
       setDuplicateResult(res.data);
-      setToast('Offering duplication completed');
       refreshOfferings();
     } catch (err) {
       setDuplicateError(err.response?.data?.message || 'Duplication failed.');
@@ -823,73 +828,71 @@ export default function ManageOfferingsPage() {
       )}
 
       {duplicateOpen && (
-        <aside id="duplicate-term-panel" ref={duplicatePanel} aria-label="Duplicate course offerings" className="of-slide fixed inset-y-0 right-0 z-50 w-full max-w-lg border-l border-line bg-page shadow-xl">
-          <form onSubmit={runDuplicate} className="flex h-full flex-col">
-            <div className="border-b border-line bg-paper text-ink shrink-0 px-6 py-5 flex items-start justify-between">
+        <aside id="duplicate-term-panel" ref={duplicatePanel} aria-labelledby="duplicate-offerings-title" className="offering-duplicate-panel">
+          <form onSubmit={runDuplicate}>
+            <div className="offering-duplicate-header">
               <div>
-                <h2 className="text-xl font-bold">Duplicate course offerings</h2>
+                <h2 id="duplicate-offerings-title">Duplicate offerings</h2>
               </div>
               <button type="button" disabled={duplicating} onClick={closeDuplicate} className="grid size-9 place-items-center rounded-md text-muted hover:bg-brand-soft hover:text-ink" aria-label="Close"><Icon name="close" className="size-4" /></button>
             </div>
 
-            <div className="grid min-h-0 gap-3 sm:grid-cols-2 overflow-y-auto px-6 py-5 [&>div]:col-span-full [&>p]:col-span-full">
-              {duplicateError && <div className="bg-danger-soft text-danger border border-danger p-3 rounded-lg text-sm">{duplicateError}</div>}
-
-              <Field label="Source term">
+            <div className="offering-duplicate-body">
+              <fieldset disabled={duplicating} className="offering-duplicate-terms"><legend className="sr-only">Terms to copy between</legend>
+              <Field label="From">
                 <select
                   autoFocus
                   value={duplicateForm.sourceTermId}
-                  onChange={(e) => setDuplicateForm({ ...duplicateForm, sourceTermId: e.target.value })}
+                  onChange={(e) => { setDuplicateForm({ ...duplicateForm, sourceTermId: e.target.value }); setDuplicateError(''); setDuplicateResult(null); }}
                   className={inputCls()}
                 >
-                  <option value="">Choose source…</option>
+                  <option value="">Source term</option>
                   {terms.map((t) => <option key={t._id} value={t._id}>{termLabel(t)}</option>)}
                 </select>
               </Field>
 
-              <Field label="Target term">
+              <Field label="To">
                 <select
                   value={duplicateForm.targetTermId}
-                  onChange={(e) => setDuplicateForm({ ...duplicateForm, targetTermId: e.target.value })}
+                  onChange={(e) => { setDuplicateForm({ ...duplicateForm, targetTermId: e.target.value }); setDuplicateError(''); setDuplicateResult(null); }}
                   className={inputCls()}
                 >
-                  <option value="">Choose target…</option>
-                  {terms.map((t) => <option key={t._id} value={t._id}>{termLabel(t)}</option>)}
+                  <option value="">Destination term</option>
+                  {terms.map((t) => <option key={t._id} value={t._id} disabled={t._id === duplicateForm.sourceTermId}>{termLabel(t)}</option>)}
                 </select>
               </Field>
-
-              <p className="text-sm text-muted">Copies are saved as drafts without students. Existing offerings are skipped; conflicts are reported.</p>
+              </fieldset>
+              <p className="offering-duplicate-hint">Draft copies · No students · Existing offerings skipped</p>
+              {duplicateError && <div className="offering-duplicate-error" role="alert"><Icon name="alert" />{duplicateError}</div>}
 
               {duplicateResult && (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-3 gap-3 text-center">
+                <div className="offering-duplicate-result" role="status">
+                  <h3>Duplication complete</h3>
+                  <dl className="offering-duplicate-counts">
                     {[
                       ['Copied', duplicateResult.copiedCount ?? 0],
                       ['Skipped', duplicateResult.skippedCount ?? 0],
                       ['Conflicts', duplicateResult.conflictCount ?? 0],
                     ].map(([label, value]) => (
-                      <div key={label} className="bg-surface rounded-xl border border-line py-3">
-                        <div className="text-2xl font-bold text-ink">{value}</div>
-                        <div className="text-xs text-muted">{label}</div>
-                      </div>
+                      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
                     ))}
-                  </div>
+                  </dl>
 
                   {(duplicateResult.conflicts || []).length > 0 && (
-                    <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 text-sm text-amber-900 max-h-36 overflow-y-auto">
-                      <p className="font-semibold mb-1">Conflicts to review</p>
+                    <div className="offering-duplicate-conflicts">
+                      <h4>Conflicts</h4><ul>
                       {duplicateResult.conflicts.map((c, i) => (
-                        <p key={i}>{c.course} · {c.type} {c.groupNumber}: {c.conflict}</p>
-                      ))}
+                        <li key={i}>{c.course} · {c.type} {c.groupNumber}: {c.conflict}</li>
+                      ))}</ul>
                     </div>
                   )}
                 </div>
               )}
             </div>
 
-            <div className="shrink-0 px-6 py-4 border-t border-line flex gap-3">
+            <div className="offering-duplicate-footer">
               <button type="button" disabled={duplicating} onClick={closeDuplicate} className="btn btn-secondary">Close</button>
-              <button type="submit" disabled={duplicating} className="btn btn-primary flex-1">
+              <button type="submit" disabled={duplicating} className="btn btn-primary">
                 {duplicating ? 'Duplicating…' : 'Duplicate offerings'}
               </button>
             </div>

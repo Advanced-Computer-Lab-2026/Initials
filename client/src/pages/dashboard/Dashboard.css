@@ -1,0 +1,13 @@
+.dash-grid .student-schedule-empty-panel { display: flex; flex-direction: column; height: auto; min-height: 200px; }
+.dash-grid .student-schedule-empty-panel > .dash-panel-header { flex: 0 0 auto; min-height: 60px; padding: 14px 18px; }
+.student-schedule-empty-panel > .dash-empty { flex: 1; gap: 10px; padding: 20px; }
+.student-schedule-empty-panel .dash-empty-icon { border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+.student-schedule-empty-panel .dash-empty strong { font-size: .9rem; font-weight: 600; }
+.student-schedule-empty-panel .dash-empty p { max-width: 50ch; margin: 5px auto 0; font-size: .8rem; line-height: 1.6; }
+.student-advisor-row { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding-inline-start: 24px; border-inline-start: 1px solid #ffffff38; min-width: 0; max-width: 100%; font-size: .85rem; color: #f6fbf7; }
+.student-advisor-label { color: #c9dfd2; font-size: .72rem; }
+.student-advisor-row strong { font-weight: 600; }
+.student-advisor-row a { color: #def0e5; overflow-wrap: anywhere; font-size: .78rem; }
+.student-advisor-row a:hover { text-decoration: underline; }
+.student-advisor-row a:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+@media (max-width: 760px) { .dashboard .dash-header { align-items: flex-start; } .student-advisor-row { width: 100%; padding: 12px 0 0; border-inline-start: 0; border-top: 1px solid #ffffff38; } }

@@ -31,6 +31,14 @@ test('all new student sections have linked student ancestors and readable sectio
   }
 })
 
+test('advisor student pages keep student and section ancestors when opened directly', () => {
+  for (const [section, title] of [['schedule', 'Build schedule'], ['bachelor', 'Bachelor project'], ['course-progress', 'Course progress'], ['transcript', 'Transcript'], ['schedule-overview', 'Schedule']]) {
+    const trail = buildBreadcrumbs(`/advisor/students/61-1001/${section}`, { role: 'ta', inAdvisingSystem: true })
+    assert.deepEqual(trail.map(item => item.label), ['Home', 'Advising students', 'Student', title])
+    assert.equal(trail[2].to, '/advisor/students/61-1001')
+  }
+})
+
 test('pages outside the sidebar still have their own breadcrumb and valid parents', () => {
   for (const [path, parent, label] of [
     ['/student-search', '/students', 'Find a student'],

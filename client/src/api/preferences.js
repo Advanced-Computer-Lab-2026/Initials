@@ -16,7 +16,7 @@ export async function getMyPreferences() {
 }
 
 export async function saveMyPreferences(data) {
-  const response = await client.put("/me", data);
+  const response = await client.put("/me", data, { feedback: false });
   return response.data;
 }
 

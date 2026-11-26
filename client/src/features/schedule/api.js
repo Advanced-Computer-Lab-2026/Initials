@@ -11,7 +11,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, { method = 'GET', body, signal } = {}) {
+export async function api(path, { method = 'GET', body, signal, feedback = true } = {}) {
   const requestMethod = method.toUpperCase();
   const headers = { Accept: 'application/json', ...authHeader() };
 
@@ -29,7 +29,7 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
   } catch (error) {
     if (error.name === 'AbortError') throw error;
     const networkError = new ApiError(0, 'Could not reach the server. Check that the backend is running.', null);
-    if (requestMethod !== 'GET') notifyFeedback({ type: 'error', title: 'That didn’t work', message: networkError.message, duration: 7000 });
+    if (feedback && requestMethod !== 'GET') notifyFeedback({ type: 'error', title: 'That didn’t work', message: networkError.message, duration: 7000 });
     throw networkError;
   }
 
@@ -47,11 +47,11 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
       data,
     );
     requestError.message = getErrorMessage(requestError);
-    if (requestMethod !== 'GET') notifyFeedback({ type: 'error', title: 'That didn’t work', message: requestError.message, duration: 7000 });
+    if (feedback && requestMethod !== 'GET') notifyFeedback({ type: 'error', title: 'That didn’t work', message: requestError.message, duration: 7000 });
     throw requestError;
   }
 
-  if (requestMethod !== 'GET') {
+  if (feedback && requestMethod !== 'GET') {
     notifyFeedback({
       type: 'success',
       title: 'Done',

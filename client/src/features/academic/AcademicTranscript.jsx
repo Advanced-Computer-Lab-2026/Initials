@@ -52,7 +52,7 @@ function StudentTranscript({ studentId, request, embedded }) {
             <select id="academic-year" value={activeYear} onChange={(event) => setSelectedYear(event.target.value)}>
               {years.data.academicYears.map((year) => <option key={year} value={year}>{year}</option>)}
             </select>
-          </div>{transcript.data && <><span className="transcript-owner">{!embedded && transcript.data.student.fullName}</span><TranscriptDownload key={`${studentId}-${activeYear}`} transcript={transcript.data} /></>}</div>
+          </div>{transcript.data && <TranscriptDownload key={`${studentId}-${activeYear}`} transcript={transcript.data} />}</div>
         ))}
 
       {years.data?.academicYears.length > 0 && !activeYear && (

@@ -94,7 +94,7 @@ export default function AdvisingWorkflowActions({ studentId, termId, version, di
       {(data.status === 'Processed' || data.status === 'Ready for Student Review' || (data.status === 'Draft' && editable === false)) && <details className="workflow-edit-controls" open={data.status === 'Draft' && editable === false}>
         <summary>{data.status === 'Processed' ? 'Reopen schedule' : 'Edit schedule'}</summary>
         <form onSubmit={event => { event.preventDefault(); act(data.status === 'Processed' ? 'reopen' : 'return-to-draft') }}>
-          <label className="field"><span className="field-label">Reason <span aria-hidden="true">*</span></span><textarea required maxLength={2000} rows={2} value={reason} onChange={event => setReason(event.target.value)} placeholder="Reason for returning to Draft" disabled={saving} /></label>
+          <label className="field"><span className="field-label">Reason <span aria-hidden="true">*</span></span><textarea required maxLength={2000} rows={2} style={{ resize: 'none' }} value={reason} onChange={event => setReason(event.target.value)} placeholder="Reason for returning to Draft" disabled={saving} /></label>
           <p className="field-hint">The student cannot view the schedule while it is a draft. Courses and seats are kept.</p>
           {data.status !== 'Processed' && <p className="field-hint">Pending session-change requests will be cancelled.</p>}
           <button type="submit" className="btn btn-secondary" disabled={saving || !reason.trim()}>{saving ? 'Returning to Draft...' : data.status === 'Processed' ? 'Reopen as draft' : 'Return to Draft'}</button>

@@ -24,7 +24,7 @@ export default function MyCourses() {
 
   return (
     <div className="page advisor-portal">
-      <PageHeader title="My courses" description="Your assigned courses and teaching sessions." />
+      <PageHeader title="My courses" />
 
       {error ? <ErrorNotice error={error} title="Your courses could not be loaded" onRetry={() => { setCourses(null); setReload((value) => value + 1) }} />
         : !courses ? <Loading label="Loading your courses…" />

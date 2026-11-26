@@ -117,9 +117,9 @@ export function navigationFor(user) {
     })
     if (!advising) {
       groups.push({
-        label: 'Tutorial swaps',
+        label: 'Schedule swaps',
         items: [
-          { name: 'Tutorial swaps', path: '/student/swap-request', icon: 'swap', description: 'Compare tutorials, request a swap and track your requests.' },
+          { name: 'Schedule swaps', path: '/student/swap-request', icon: 'swap', description: 'Compare full schedules, request a swap and track your requests.' },
         ],
       })
     }
@@ -130,7 +130,6 @@ export function navigationFor(user) {
         items: [
           { name: 'Academic records', path: '/academic-records', icon: 'records', description: 'Course progress and yearly transcripts.' },
           { name: 'Graduation plan', path: '/graduation-plan', icon: 'check', description: 'Your accepted graduation plan and exit exam requests.' },
-          { name: 'My advisor', path: '/my-advisor', icon: 'advisor', description: 'Who advises you and how to reach them.' },
         ],
       })
       groups.push({
@@ -168,7 +167,7 @@ export function navigationFor(user) {
   ])
   if (user.role === 'student') regroup(advising ? [
     ['Classes & scheduling', ['/student/schedule', '/student/courses', '/scheduling-preferences', '/student/slot-change-requests']],
-    ['Studies & advising', ['/academic-records', '/graduation-plan', '/my-advisor']],
+    ['Studies & advising', ['/academic-records', '/graduation-plan']],
     ['Extra hours & payments', ['/student/extra-hours', '/payments', '/wallet']],
   ] : [
     ['My classes', ['/student/schedule', '/student/courses', '/student/swap-request']],

@@ -26,6 +26,14 @@ export function buildBreadcrumbs(pathname, user) {
   const trail = [{ label: 'Home', to: home.path }]
   if (pathname === home.path) return trail
 
+  const advisingStudent = matchPath('/advisor/students/:studentId/:section?', pathname)
+  if (advisingStudent) {
+    trail.push({ label: 'Advising students', to: '/advisor/students' },
+      { label: 'Student', to: `/advisor/students/${advisingStudent.params.studentId}` })
+    if (advisingStudent.params.section) trail.push({ label: sectionNames[advisingStudent.params.section] || 'Student section', to: pathname })
+    return trail
+  }
+
   const student = matchPath('/students/:id/:section?', pathname) || matchPath('/admin/students/:id/:section?', pathname)
   if (student) {
     const base = pathname.startsWith('/admin/') ? '/admin' : ''

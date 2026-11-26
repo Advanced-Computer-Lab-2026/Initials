@@ -1,6 +1,7 @@
 import api from '../../api/axios'
 import { getMyWallet } from '../../api/wallet'
 import { api as scheduleApi } from '../../features/schedule/api'
+import { scheduleUnavailableReason } from './scheduleAvailability'
 
 const settled = async (requests) => {
   const results = await Promise.allSettled(requests)
@@ -66,9 +67,15 @@ export async function loadTeaching() {
 
 export async function loadStudentWeek(studentId) {
   const term = await loadCurrentTerm()
-  if (!term) return { term: null, sessions: [] }
-  const body = await scheduleApi(`/students/${studentId}/schedule?termId=${term.id}`)
-  return { term, sessions: body?.schedule?.sessions || [] }
+  if (!term) return { term: null, sessions: [], availability: 'no-term' }
+  try {
+    const body = await scheduleApi(`/students/${studentId}/schedule?termId=${term.id}`)
+    return { term, sessions: body?.schedule?.sessions || [], availability: 'available' }
+  } catch (error) {
+    const reason = scheduleUnavailableReason(error)
+    if (!reason) throw error
+    return { term, sessions: [], availability: reason }
+  }
 }
 
 export async function loadStudentMoney() {
@@ -81,6 +88,11 @@ export async function loadStudentMoney() {
     balance: walletBody.status === 'fulfilled' ? walletBody.value?.wallet?.balance ?? null : null,
     awaiting: approved ? approved.filter((request) => request.settlementStatus === 'AwaitingPaymentChoice') : null,
   }
+}
+
+export async function loadStudentAdvisor() {
+  const { data } = await api.get('/advisors/me')
+  return data.advisor || null
 }
 
 export async function loadStudentGraduation(userId) {

@@ -1,0 +1,20 @@
+.academic-records-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 18px; }
+.academic-records-tabs > button { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 16px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-muted); font-family: var(--font-sans); font-size: .83rem; font-weight: 500; }
+.academic-records-tabs > button > svg { width: 18px; height: 18px; flex-shrink: 0; }
+.academic-records-tabs > button:hover { background: var(--accent-soft); color: var(--accent); border-radius: 7px 7px 0 0; }
+.academic-records-tabs > button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.academic-records-tabs > button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.academic-records-page > [role="tabpanel"][hidden] { display: none; }
+.academic-summary-inline { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px; padding: 16px 20px; }
+.academic-summary-inline > .panel-header { flex: 0 1 200px; min-width: 0; padding: 0; border-bottom: 0; background: transparent; }
+.academic-summary-inline > .panel-header h2 { margin: 0; font-size: 1.05rem; }
+.academic-summary-inline > .stat-row { flex: 1 1 540px; min-width: 0; margin: 0; padding: 0; }
+.academic-summary-inline > .stat-row > div { min-width: 0; padding: 8px 16px; }
+.academic-summary-inline > .stat-row dd { overflow-wrap: anywhere; }
+@media (max-width: 600px) { .academic-summary-inline { padding: 14px; gap: 14px; } .academic-summary-inline > .panel-header { flex-basis: 100%; } .academic-summary-inline > .stat-row { flex-basis: 100%; } .academic-summary-inline > .stat-row > div { padding: 8px; } }
+@media (max-width: 600px) { .academic-records-tabs > button { flex: 1; padding: 11px 8px; font-size: .76rem; } }
+@media (prefers-reduced-motion: no-preference) {
+  .academic-records-tabs > button { transition: background-color 150ms, color 150ms, border-color 150ms; }
+  .academic-records-page > [role="tabpanel"]:not([hidden]) { animation: records-tab-enter 150ms ease-out; }
+  @keyframes records-tab-enter { from { opacity: .5; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+}

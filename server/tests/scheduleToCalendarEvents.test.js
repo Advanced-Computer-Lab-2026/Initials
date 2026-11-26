@@ -40,23 +40,47 @@ test('firstOccurrence uses the Cairo calendar day, not the UTC one', () => {
 
 test('buildEvents: one weekly event per session with code, name, type, time, room, instructor', () => {
   const [event] = buildEvents([lecture], term);
-  assert.equal(event.summary, 'CSEN 501 Data Base I (Lecture)');
+  assert.equal(event.summary, 'CSEN 501 Data Base I (Lecture) — Dr. Salma');
   assert.equal(event.location, 'H14');
   assert.match(event.description, /Group 2/);
+  assert.match(event.description, /Slot type: Lecture/);
   assert.match(event.description, /Instructor: Dr\. Salma/);
   assert.deepEqual(event.start, { dateTime: '2026-09-26T08:15:00', timeZone: 'Africa/Cairo' });
   assert.deepEqual(event.end, { dateTime: '2026-09-26T09:45:00', timeZone: 'Africa/Cairo' });
   assert.deepEqual(event.recurrence, ['RRULE:FREQ=WEEKLY;UNTIL=20261218T235959Z']);
 });
 
-test('buildEvents: instructor is left out when there is none', () => {
+test('buildEvents: an unassigned instructor is identified without inventing a name', () => {
   const [event] = buildEvents([{ ...lecture, instructor: '' }], term);
-  assert.equal(event.description, 'Group 2');
+  assert.equal(event.summary, 'CSEN 501 Data Base I (Lecture)');
+  assert.equal(event.description, 'Slot type: Lecture\nGroup 2\nInstructor: Not assigned');
 });
 
 test('buildEvents: tutorial and lab sessions are labelled and kept separate', () => {
   const events = buildEvents([lecture, { ...lecture, type: 'tutorial', day: 'Monday' }, { ...lecture, type: 'lab', day: 'Thursday' }], term);
   assert.deepEqual(events.map((e) => e.summary.match(/\((.*)\)/)[1]), ['Lecture', 'Tutorial', 'Lab']);
+  assert.match(events[1].description, /Slot type: Tutorial\nTutorial 2/);
+  assert.match(events[2].description, /Slot type: Lab\nTutorial 2/);
+});
+
+test('each exported session uses the instructor assigned to that specific slot', async () => {
+  const found = { status: 'Processed', courses: [{
+    courseOffering: { course: { courseCode: 'CSEN 501', name: 'Data Base I' } },
+    lectureSlots: [slot({ instructor: { fullName: 'Dr. Salma' } })],
+    tutorialSlots: [slot({ type: 'tutorial', instructor: { fullName: 'Ahmed Hassan' } })],
+    labSlots: [slot({ type: 'lab', instructor: { fullName: 'Mona Ali' } })],
+  }] };
+  for (const studentType of ['Normal', 'Advising']) {
+    const { overrides } = fakes({ student: { _id: 's1', studentType }, found });
+    const loaded = await loadSyncableSchedule('s1', { overrides });
+    const events = buildEvents(loaded.sessions, loaded.term);
+    assert.deepEqual(events.map(event => event.summary), [
+      'CSEN 501 Data Base I (Lecture) — Dr. Salma',
+      'CSEN 501 Data Base I (Tutorial) — Ahmed Hassan',
+      'CSEN 501 Data Base I (Lab) — Mona Ali',
+    ]);
+    assert.match(events[2].description, /Instructor: Mona Ali/);
+  }
 });
 
 test('buildEvents: a weekday that never occurs while teaching runs is skipped', () => {
