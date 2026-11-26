@@ -172,7 +172,10 @@ export default function ManageOfferingsPage() {
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [duplicateOpen, setDuplicateOpen] = useState(false);
-  const [duplicateForm, setDuplicateForm] = useState({ sourceTermId: '', targetTermId: '' });
+  const [duplicateForm, setDuplicateForm] = useState({ sourceSeason: '', sourceYear: '', targetTermId: '' });
+  const sourceTermId = terms.find(term => termLabel(term) === `${duplicateForm.sourceSeason} ${duplicateForm.sourceYear}`)?._id || '';
+  const sourceSeasons = [...new Set(terms.map(term => term.season).filter(Boolean))];
+  const sourceYears = [...new Set(terms.filter(term => !duplicateForm.sourceSeason || term.season === duplicateForm.sourceSeason).map(term => term.academicYear).filter(Boolean))].sort().reverse();
   const [duplicateResult, setDuplicateResult] = useState(null);
   const [duplicateError, setDuplicateError] = useState('');
   const [duplicating, setDuplicating] = useState(false);
@@ -478,11 +481,11 @@ export default function ManageOfferingsPage() {
   const runDuplicate = async (e) => {
     e.preventDefault();
     if (duplicating) return;
-    if (!duplicateForm.sourceTermId || !duplicateForm.targetTermId) {
-      setDuplicateError('Choose both a source and target term.');
+    if (!sourceTermId || !duplicateForm.targetTermId) {
+      setDuplicateError('Choose a source season, year and destination term.');
       return;
     }
-    if (duplicateForm.sourceTermId === duplicateForm.targetTermId) {
+    if (sourceTermId === duplicateForm.targetTermId) {
       setDuplicateError('Choose a different destination term.');
       return;
     }
@@ -490,7 +493,7 @@ export default function ManageOfferingsPage() {
     setDuplicateError('');
     setDuplicateResult(null);
     try {
-      const res = await axios.post(`${API}/duplicate`, duplicateForm, { feedback: false });
+      const res = await axios.post(`${API}/duplicate`, { sourceTermId, targetTermId: duplicateForm.targetTermId }, { feedback: false });
       setDuplicateResult(res.data);
       refreshOfferings();
     } catch (err) {
@@ -839,17 +842,31 @@ export default function ManageOfferingsPage() {
 
             <div className="offering-duplicate-body">
               <fieldset disabled={duplicating} className="offering-duplicate-terms"><legend className="sr-only">Terms to copy between</legend>
-              <Field label="From">
+              <fieldset className="offering-duplicate-source">
+                <legend>From</legend>
+              <Field label="Season">
                 <select
                   autoFocus
-                  value={duplicateForm.sourceTermId}
-                  onChange={(e) => { setDuplicateForm({ ...duplicateForm, sourceTermId: e.target.value }); setDuplicateError(''); setDuplicateResult(null); }}
+                  value={duplicateForm.sourceSeason}
+                  onChange={(e) => { setDuplicateForm({ ...duplicateForm, sourceSeason: e.target.value, sourceYear: '' }); setDuplicateError(''); setDuplicateResult(null); }}
                   className={inputCls()}
                 >
-                  <option value="">Source term</option>
-                  {terms.map((t) => <option key={t._id} value={t._id}>{termLabel(t)}</option>)}
+                  <option value="">Select season</option>
+                  {sourceSeasons.map(season => <option key={season} value={season}>{season}</option>)}
                 </select>
               </Field>
+              <Field label="Year">
+                <select
+                  value={duplicateForm.sourceYear}
+                  disabled={!duplicateForm.sourceSeason}
+                  onChange={(e) => { setDuplicateForm({ ...duplicateForm, sourceYear: e.target.value }); setDuplicateError(''); setDuplicateResult(null); }}
+                  className={inputCls()}
+                >
+                  <option value="">Select year</option>
+                  {sourceYears.map(year => <option key={year} value={year}>{year}</option>)}
+                </select>
+              </Field>
+              </fieldset>
 
               <Field label="To">
                 <select
@@ -858,7 +875,7 @@ export default function ManageOfferingsPage() {
                   className={inputCls()}
                 >
                   <option value="">Destination term</option>
-                  {terms.map((t) => <option key={t._id} value={t._id} disabled={t._id === duplicateForm.sourceTermId}>{termLabel(t)}</option>)}
+                  {terms.map((t) => <option key={t._id} value={t._id} disabled={t._id === sourceTermId}>{termLabel(t)}</option>)}
                 </select>
               </Field>
               </fieldset>

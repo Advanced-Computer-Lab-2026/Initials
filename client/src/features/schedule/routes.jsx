@@ -1,16 +1,20 @@
+import { lazy } from 'react'
 import { Navigate, Route } from 'react-router-dom'
 import ScheduleLayout from './components/ScheduleLayout'
-import MySchedulePage from './pages/MySchedulePage'
-import RegisteredCoursesPage from './pages/RegisteredCoursesPage'
+
 import SwapLayout from './components/SwapLayout'
-import RequestSwapPage from './pages/RequestSwapPage'
-import OpenSwapRequestsPage from './pages/OpenSwapRequestsPage'
-import MySwapRequestsPage from './pages/MySwapRequestsPage'
-import GroupsPage from './pages/GroupsPage'
-import LectureGroupEditorPage from './pages/LectureGroupEditorPage'
-import TutorialEditorPage from './pages/TutorialEditorPage'
-import SlotChangeRequests from '../../pages/SlotChangeRequests'
+
 import { useAuth } from '../../context/AuthContext'
+
+const MySchedulePage = lazy(() => import('./pages/MySchedulePage'))
+const RegisteredCoursesPage = lazy(() => import('./pages/RegisteredCoursesPage'))
+const RequestSwapPage = lazy(() => import('./pages/RequestSwapPage'))
+const OpenSwapRequestsPage = lazy(() => import('./pages/OpenSwapRequestsPage'))
+const MySwapRequestsPage = lazy(() => import('./pages/MySwapRequestsPage'))
+const GroupsPage = lazy(() => import('./pages/GroupsPage'))
+const LectureGroupEditorPage = lazy(() => import('./pages/LectureGroupEditorPage'))
+const TutorialEditorPage = lazy(() => import('./pages/TutorialEditorPage'))
+const SlotChangeRequests = lazy(() => import('../../pages/SlotChangeRequests'))
 
 function NormalStudentOnly({ children }) {
   const { user } = useAuth()

@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -121,7 +122,7 @@ export default function AppShell() {
             </Link>
           </div>
         </header>
-        <main className="app-content" id="portal-content" tabIndex={-1}><Outlet context={{ setBreadcrumbs: setDetailTrail }} /></main>
+        <main className="app-content" id="portal-content" tabIndex={-1}><Suspense fallback={<div className="state" role="status">Loading page?</div>}><Outlet context={{ setBreadcrumbs: setDetailTrail }} /></Suspense></main>
       </div>
     </div>
   )

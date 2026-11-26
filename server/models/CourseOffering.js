@@ -89,6 +89,9 @@ courseOfferingSchema.index(
     }
 );
 
+// Term-only lookups cannot efficiently use the course-first unique index.
+courseOfferingSchema.index({ term: 1, createdAt: -1 });
+
 
 module.exports = mongoose.model(
     'CourseOffering',

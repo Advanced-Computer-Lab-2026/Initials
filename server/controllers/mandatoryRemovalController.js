@@ -5,6 +5,7 @@ const Student = require('../models/Student');
 const Course = require('../models/Course');
 const { notifyMany } = require('../services/notificationService');
 const { removeCourseFromUnprocessedDrafts } = require('../services/mandatoryRemovals');
+const { loadRemovalEligibility } = require('../services/mandatoryRemovalEligibility');
 
 // The advisor can identify the student by student ID ("61-1004") or MongoDB _id.
 function findStudent(value) {
@@ -25,6 +26,17 @@ return mongoose.isValidObjectId(key)
 }
 
 // Req 64: Advisor creates a removal request.
+exports.getRemovalEligibility = async (req, res) => {
+try {
+    const student = await findStudent(req.params.studentId);
+    if (!student || student.studentType !== 'Advising' || !student.isActive) return res.status(404).json({ message: 'Active advising student not found' });
+    res.set('Cache-Control', 'private, no-store');
+    return res.json(await loadRemovalEligibility(student, req.query.termId));
+} catch (error) {
+    return res.status(error.status || 500).json({ message: error.status ? error.message : 'Could not check removal eligibility' });
+}
+};
+
 exports.createRemovalRequest = async (req, res) => {
 try {
     const { studentId, courseId, caseType, reason } = req.body || {};
@@ -44,6 +56,13 @@ try {
 
     const course = await findCourse(courseId);
     if (!course) return res.status(404).json({ message: 'Course not found' });
+
+    if (!student.isActive) return res.status(400).json({ message: 'This student account is inactive' });
+    const eligibility = await loadRemovalEligibility(student, req.body.termId);
+    const eligibleCourse = eligibility.courses.find(item => item.courseId === String(course._id));
+    if (!eligibleCourse?.cases.some(item => item.value === caseType)) {
+    return res.status(400).json({ message: 'This course is not eligible for the selected removal case. Refresh the eligibility check.' });
+    }
 
     const pending = await MandatoryRemovalRequest.exists({
     student: student._id,
@@ -65,15 +84,15 @@ try {
     return res.status(201).json({ message: 'Removal request submitted', request });
 } catch (error) {
     console.error('Create removal request failed:', error.message);
-    return res.status(500).json({ message: 'Could not submit the removal request' });
+    return res.status(error.status || 500).json({ message: error.status ? error.message : 'Could not submit the removal request' });
 }
 };
 
 // Reqs 65, 66, 67: Coordinator lists, searches and filters requests.
-// Query: ?q=<student ID, course code, advisor name or GUC email>&advisor=<id>&status=&from=&to=
+// Query: ?q=<student ID, course code, advisor name or GUC email>&advisor=<id>&status=&date=YYYY-MM-DD
 exports.listRemovalRequests = async (req, res) => {
 try {
-    const { q = '', advisor, status, from, to } = req.query;
+    const { q = '', advisor, status, date, from, to } = req.query;
     const filter = {};
 
     if (status) filter.status = status;
@@ -83,7 +102,13 @@ try {
     }
     filter.advisor = advisor;
     }
-    if (from || to) {
+    if (date) {
+    const start = typeof date === 'string' && /^[1-9]\d{3}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00.000Z`) : null;
+    if (!start || !Number.isFinite(start.getTime()) || start.toISOString().slice(0, 10) !== date) {
+        return res.status(400).json({ message: 'Choose a valid submission date' });
+    }
+    filter.createdAt = { $gte: start, $lt: new Date(start.getTime() + 86400000) };
+    } else if (from || to) {
     filter.createdAt = {};
     if (from) filter.createdAt.$gte = new Date(from);
     if (to) {

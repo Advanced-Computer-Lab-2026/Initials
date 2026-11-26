@@ -7,16 +7,12 @@ import { ReviewPanel, StudentCell } from '../../components/staff-records/RecordC
 import Pagination from '../../components/Pagination'
 import { EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../../components/ui'
 import { CourseCell, StatusBadge, errorText, formatDate } from './shared'
+import removalPolicy from '../../../../shared/mandatoryRemovalPolicy.json'
 
 
-const CASE_LABELS = {
-  'first-makeup': 'Failed the first makeup',
-  'second-makeup': 'Failed the second makeup',
-  'over-157-hours': 'Over 157 credit hours',
-  'restricted-pair': 'Restricted course pair',
-}
+const CASE_LABELS = Object.fromEntries(removalPolicy.cases.map(item => [item.value, item.text]))
 const STATUS_OPTIONS = ['Pending', 'Approved', 'Rejected'].map((value) => ({ value, text: value }))
-const emptyFilters = { status: '', advisor: '', from: '', to: '' }
+const emptyFilters = { status: '', advisor: '', date: '' }
 
 function RequestView({ id, onBack, onDecided }) {
   const [request, setRequest] = useState(null)
@@ -110,10 +106,8 @@ export default function RemovalRequestsPage() {
   const [selectedId, setSelectedId] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
-  const invalidRange = Boolean(filters.from && filters.to && filters.from > filters.to)
 
   useEffect(() => {
-    if (invalidRange) return
     const controller = new AbortController()
     const params = { q: search.trim() || undefined, ...filters }
     Object.keys(params).forEach((key) => { if (!params[key]) delete params[key] })
@@ -128,7 +122,7 @@ export default function RemovalRequestsPage() {
       })
       .catch((loadError) => { if (!controller.signal.aborted) setError(errorText(loadError)) })
     return () => controller.abort()
-  }, [search, filters, invalidRange, reload])
+  }, [search, filters, reload])
 
   useEffect(() => { setPage(1) }, [search, filters])
 
@@ -137,8 +131,7 @@ export default function RemovalRequestsPage() {
   const fields = [
     { key: 'status', label: 'Status', all: 'All statuses', options: STATUS_OPTIONS },
     { key: 'advisor', label: 'Advisor', all: 'All advisors', options: [...advisors.values()].map((advisor) => ({ value: advisor._id, text: advisor.fullName || advisor.email })) },
-    { key: 'from', type: 'date', label: 'Sent from', max: filters.to || undefined },
-    { key: 'to', type: 'date', label: 'Sent to', min: filters.from || undefined },
+    { key: 'date', type: 'date', label: 'Submission date' },
   ].map((field) => ({ ...field, value: filters[field.key] }))
   const pageRequests = requests?.slice((page - 1) * pageSize, page * pageSize)
 
@@ -158,8 +151,7 @@ export default function RemovalRequestsPage() {
         onClear={() => { setSearch(''); setFilters(emptyFilters) }}
       />
 
-      {invalidRange ? <Notice tone="error">The end date must be on or after the start date.</Notice>
-        : error ? <ErrorNotice error={error} title="Removal requests could not be loaded" onRetry={() => setReload((value) => value + 1)} />
+      {error ? <ErrorNotice error={error} title="Removal requests could not be loaded" onRetry={() => setReload((value) => value + 1)} />
         : !requests ? <Loading label="Loading requests…" />
         : requests.length === 0 ? <EmptyState title="No removal requests match">Try a different search, or remove a filter.</EmptyState>
         : (
@@ -175,7 +167,7 @@ export default function RemovalRequestsPage() {
             ))}</tbody>
           </DataTable>
         )}
-      {requests && !error && !invalidRange && <Pagination page={page} pageSize={pageSize} totalItems={requests.length} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1) }} noun="removal requests" />}
+      {requests && !error && <Pagination page={page} pageSize={pageSize} totalItems={requests.length} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1) }} noun="removal requests" />}
     </div>
   )
 }

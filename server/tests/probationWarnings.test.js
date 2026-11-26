@@ -34,6 +34,15 @@ test('previousSemesterTerm skips summer rounds', () => {
   assert.equal(previousSemesterTerm([winter], winter), null);
 });
 
+test('current probation uses GPA at or above 3.70 rather than a stored standing label', async () => {
+  const { overrides } = setup({ students: [] });
+  overrides.Student.find = filter => {
+    assert.deepEqual(filter, { isActive: true, gpa: { $gte: 3.7, $lte: 5 } });
+    return { select: () => ({ lean: async () => [] }) };
+  };
+  await runProbationCheck({ now: NOW, dryRun: true }, overrides);
+});
+
 test('warns a student on probation this term and last semester', async () => {
   const { overrides, emitted } = setup({ students: [{ _id: 's1', fullName: 'A' }], records: [{ student: 's1', term: 'spring', standing: 'Probation' }] });
   const r = await runProbationCheck({ now: NOW }, overrides);

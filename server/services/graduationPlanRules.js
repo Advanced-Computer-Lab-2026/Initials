@@ -21,6 +21,7 @@ const Term = require('../models/Term');
 const ExitExamRequest = require('../models/ExitExamRequest');
 
 const MAX_HOURS = 34; // Req 83: no student may exceed 34 hours.
+const { PROBATION_GPA } = require('../config/extraHours');
 
 function planError(status, message) {
 return Object.assign(new Error(message), { status });
@@ -37,7 +38,7 @@ if (Number.isInteger(semester)) {
     else if (semester === 7) standard = 28;
     else if (semester >= 5) standard = 30;
 }
-const onProbation = Number.isFinite(student.gpa) && student.gpa >= 3.7;
+const onProbation = Number.isFinite(student.gpa) && student.gpa >= PROBATION_GPA;
   return onProbation ? Math.ceil(standard * 0.75) : standard;
 }
 

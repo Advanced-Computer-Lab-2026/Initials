@@ -1,39 +1,44 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
-import Login from './pages/Login'
-import ForgotPassword from './pages/ForgotPassword'
-import ResetPassword from './pages/ResetPassword'
-import Home from './pages/Home'
-import Profile from './pages/Profile'
-import Notifications from './pages/Notifications'
-import AdvisingStudents from './pages/AdvisingStudents'
-import StaffSlotChangeRequests from './pages/StaffSlotChangeRequests'
-import AdvisorsPage from './pages/AdvisorsPage'
-import MyCourses from './pages/MyCourses'
-import Wallet from './pages/Wallet'
-import ExtraHoursPayments from './pages/ExtraHoursPayments'
-import ExtraHoursFinancialRecordsPage from './pages/ExtraHoursFinancialRecordsPage'
-import SchedulingPreferences from './pages/SchedulingPreferences'
-import ExtraHoursRequests from './pages/coordinator/ExtraHoursRequests'
-import MyExtraHours from './pages/student/MyExtraHours'
-import AdvisorExtraHours from './pages/advisor/AdvisorExtraHours'
+
 import ProtectedRoute from './components/ProtectedRoute'
 import AppShell from './components/AppShell'
 import RoleHomeRedirect from './components/RoleHomeRedirect'
 import LegacyStudentRedirect from './components/LegacyStudentRedirect'
-import ManageTermsPage from './pages/admin/ManageTermsPage'
-import ManageCatalogPage from './pages/admin/ManageCatalogPage'
-import ManageOfferingsPage from './pages/admin/ManageOfferingsPage'
-import ManageUsersPage from './pages/admin/ManageUsersPage'
-import StudentWorkflowList from './features/student-workflow/StudentWorkflowList'
-import PendingWorkDashboard from './features/student-workflow/PendingWorkDashboard'
-import ScheduleHistoryPage from './features/schedule-history/ScheduleHistoryPage'
-import StudentSearch from './features/student-search/StudentSearch'
-import StudentDetails from './features/student-details/StudentDetails'
+
 import { useAuth } from './context/AuthContext'
 import { studentScheduleRoutes, coordinatorScheduleRoutes } from './features/schedule/routes.jsx'
-import AcademicRecordsHome from './features/academic/AcademicRecordsHome'
+
 import './styles/TermControls.css'
 import { advisorGroupCRoutes, coordinatorGroupCRoutes, studentGroupCRoutes } from './features/group-c/routes.jsx'
+
+const Login = lazy(() => import('./pages/Login'))
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
+const ResetPassword = lazy(() => import('./pages/ResetPassword'))
+const Home = lazy(() => import('./pages/Home'))
+const Profile = lazy(() => import('./pages/Profile'))
+const Notifications = lazy(() => import('./pages/Notifications'))
+const AdvisingStudents = lazy(() => import('./pages/AdvisingStudents'))
+const StaffSlotChangeRequests = lazy(() => import('./pages/StaffSlotChangeRequests'))
+const AdvisorsPage = lazy(() => import('./pages/AdvisorsPage'))
+const MyCourses = lazy(() => import('./pages/MyCourses'))
+const Wallet = lazy(() => import('./pages/Wallet'))
+const ExtraHoursPayments = lazy(() => import('./pages/ExtraHoursPayments'))
+const ExtraHoursFinancialRecordsPage = lazy(() => import('./pages/ExtraHoursFinancialRecordsPage'))
+const SchedulingPreferences = lazy(() => import('./pages/SchedulingPreferences'))
+const ExtraHoursRequests = lazy(() => import('./pages/coordinator/ExtraHoursRequests'))
+const MyExtraHours = lazy(() => import('./pages/student/MyExtraHours'))
+const AdvisorExtraHours = lazy(() => import('./pages/advisor/AdvisorExtraHours'))
+const ManageTermsPage = lazy(() => import('./pages/admin/ManageTermsPage'))
+const ManageCatalogPage = lazy(() => import('./pages/admin/ManageCatalogPage'))
+const ManageOfferingsPage = lazy(() => import('./pages/admin/ManageOfferingsPage'))
+const ManageUsersPage = lazy(() => import('./pages/admin/ManageUsersPage'))
+const StudentWorkflowList = lazy(() => import('./features/student-workflow/StudentWorkflowList'))
+const PendingWorkDashboard = lazy(() => import('./features/student-workflow/PendingWorkDashboard'))
+const ScheduleHistoryPage = lazy(() => import('./features/schedule-history/ScheduleHistoryPage'))
+const StudentSearch = lazy(() => import('./features/student-search/StudentSearch'))
+const StudentDetails = lazy(() => import('./features/student-details/StudentDetails'))
+const AcademicRecordsHome = lazy(() => import('./features/academic/AcademicRecordsHome'))
 
 function AccountPage({ page }) {
   const { user } = useAuth()
@@ -59,6 +64,7 @@ function AdvisingStudentOnly({ children }) {
 
 function App() {
   return (
+    <Suspense fallback={<div className="state" role="status">Loading page?</div>}>
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -151,6 +157,7 @@ function App() {
       <Route path="/" element={<RoleHomeRedirect />} />
       <Route path="*" element={<RoleHomeRedirect />} />
     </Routes>
+    </Suspense>
   )
 }
 

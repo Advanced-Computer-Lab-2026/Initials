@@ -1193,7 +1193,13 @@ const listOfferings = async (
                 .sort({
                     createdAt:
                         -1
-                });
+                }).lean();
+
+        for (const offering of offerings) {
+            for (const slot of offering.slots || []) {
+                slot.remainingCapacity = slot.capacity - slot.assignedCount;
+            }
+        }
 
 
         return res
@@ -1426,255 +1432,78 @@ const duplicateOfferings = async (
            GET SOURCE OFFERINGS
            ===================================================== */
 
-        const sourceOfferings =
-            await CourseOffering.find({
-                term:
-                    sourceTerm._id
-            });
-
-
-        if (
-            sourceOfferings.length === 0
-        ) {
-            return res.status(404).json({
-                message:
-                    'The source academic term has no course offerings.'
-            });
+        // Fetch shared data once rather than querying for every course and slot.
+        const [sourceOfferings, targetOfferings] = await Promise.all([
+            CourseOffering.find({ term: sourceTerm._id }).lean(),
+            CourseOffering.find({ term: targetTerm._id }).select('course slots').lean()
+        ]);
+        if (!sourceOfferings.length) {
+            return res.status(404).json({ message: 'The source academic term has no course offerings.' });
         }
-
-
+        const [courses, sourceSlots, targetSlots] = await Promise.all([
+            Course.find({ _id: { $in: sourceOfferings.map(item => item.course) } }).select('courseCode').lean(),
+            Slot.find({ _id: { $in: sourceOfferings.flatMap(item => item.slots) } }).lean(),
+            Slot.find({ _id: { $in: targetOfferings.flatMap(item => item.slots) } }).lean()
+        ]);
+        const courseById = new Map(courses.map(course => [String(course._id), course]));
+        const slotById = new Map(sourceSlots.map(slot => [String(slot._id), slot]));
+        const existingCourses = new Set(targetOfferings.map(item => String(item.course)));
+        const timetable = new Map();
+        const addToTimetable = slot => {
+            const daySlots = timetable.get(slot.day) || [];
+            daySlots.push(slot);
+            timetable.set(slot.day, daySlots);
+        };
+        targetSlots.forEach(addToTimetable);
         const copied = [];
         const skipped = [];
         const conflicts = [];
 
-
-        /* =====================================================
-           COPY EACH OFFERING
-           ===================================================== */
-
-        for (
-            const sourceOffering
-            of sourceOfferings
-        ) {
-
-            /* -------------------------------------------------
-               CHECK COURSE EXISTS
-               ------------------------------------------------- */
-
-            if (
-                !mongoose.isValidObjectId(
-                    sourceOffering.course
-                )
-            ) {
-
-                skipped.push({
-                    course:
-                        sourceOffering.course,
-
-                    reason:
-                        'Invalid course reference.'
-                });
-
-                continue;
-            }
-
-
-            const course =
-                await Course.findById(
-                    sourceOffering.course
-                );
-
-
+        for (const sourceOffering of sourceOfferings) {
+            const course = courseById.get(String(sourceOffering.course));
             if (!course) {
-
-                skipped.push({
-                    course:
-                        sourceOffering.course,
-
-                    reason:
-                        'Course no longer exists in the catalogue.'
-                });
-
+                skipped.push({ course: sourceOffering.course, reason: 'Course no longer exists in the catalogue.' });
                 continue;
             }
-
-
-            /* -------------------------------------------------
-               SKIP IF ALREADY IN TARGET TERM
-               ------------------------------------------------- */
-
-            const alreadyExists =
-                await CourseOffering.findOne({
-
-                    course:
-                        sourceOffering.course,
-
-                    term:
-                        targetTerm._id
-                });
-
-
-            if (alreadyExists) {
-
-                skipped.push({
-                    course:
-                        course.courseCode,
-
-                    reason:
-                        'Course offering already exists in target term.'
-                });
-
+            if (existingCourses.has(String(sourceOffering.course))) {
+                skipped.push({ course: course.courseCode, reason: 'Course offering already exists in target term.' });
                 continue;
             }
-
-
-            /* -------------------------------------------------
-               CREATE UNPUBLISHED COPY
-               ------------------------------------------------- */
-
-            const newOffering =
-                await CourseOffering.create({
-
-                    course:
-                        sourceOffering.course,
-
-                    term:
-                        targetTerm._id,
-
-                    instructors:
-                        sourceOffering.instructors,
-
-                    eligibleGroups:
-                        sourceOffering.eligibleGroups,
-
-                    slots:
-                        [],
-
-                    /*
-                     Requirement 24:
-                     copied offerings must be
-                     unpublished drafts.
-                    */
-
-                    isPublished:
-                        false
-                });
-
-
-            /* -------------------------------------------------
-               GET SOURCE SLOTS
-               ------------------------------------------------- */
-
-            const sourceSlots =
-                await Slot.find({
-
-                    _id: {
-                        $in:
-                            sourceOffering.slots
-                    }
-                });
-
-
-            /* -------------------------------------------------
-               COPY SLOTS
-               ------------------------------------------------- */
-
-            for (
-                const sourceSlot
-                of sourceSlots
-            ) {
-
-                const slotData = {
-
-                    type:
-                        sourceSlot.type,
-
-                    groupNumber:
-                        sourceSlot.groupNumber,
-
-                    day:
-                        sourceSlot.day,
-
-                    startTime:
-                        sourceSlot.startTime,
-
-                    endTime:
-                        sourceSlot.endTime,
-
-                    room:
-                        sourceSlot.room,
-
-                    capacity:
-                        sourceSlot.capacity,
-
-                    instructor:
-                        sourceSlot.instructor
-                };
-
-
-                /*
-                 Requirement 24:
-                 Flag room/instructor conflicts.
-                */
-
-                const conflict =
-                    await findConflict(
-                        newOffering,
-                        slotData
-                    );
-
-
-                if (conflict) {
-
-                    conflicts.push({
-
-                        course:
-                            course.courseCode,
-
-                        type:
-                            sourceSlot.type,
-
-                        groupNumber:
-                            sourceSlot.groupNumber,
-
-                        conflict
-                    });
-                }
-
-
-                /*
-                 assignedCount is RESET to zero.
-                */
-
-                const copiedSlot =
-                    await Slot.create({
-
-                        ...slotData,
-
-                        assignedCount:
-                            0
-                    });
-
-
-                newOffering.slots.push(
-                    copiedSlot._id
-                );
-            }
-
-
-            await newOffering.save();
-
-
-            copied.push({
-
-                course:
-                    course.courseCode,
-
-                offeringId:
-                    newOffering._id
+            const newOffering = await CourseOffering.create({
+                course: sourceOffering.course,
+                term: targetTerm._id,
+                instructors: sourceOffering.instructors,
+                eligibleGroups: sourceOffering.eligibleGroups,
+                slots: [],
+                isPublished: false
             });
+            const slotsToCopy = sourceOffering.slots.map(id => slotById.get(String(id))).filter(Boolean);
+            const copies = slotsToCopy.map(slot => {
+                const { type, groupNumber, day, startTime, endTime, room, capacity, instructor } = slot;
+                return { type, groupNumber, day, startTime, endTime, room, capacity, instructor, assignedCount: 0 };
+            });
+            for (const slot of copies) {
+                const conflict = (timetable.get(slot.day) || []).map(existing => {
+                    if (toMinutes(slot.startTime) >= toMinutes(existing.endTime) ||
+                        toMinutes(existing.startTime) >= toMinutes(slot.endTime)) return null;
+                    if (existing.room.toLowerCase() === slot.room.toLowerCase()) {
+                        return `Room ${slot.room} is already occupied during this time.`;
+                    }
+                    if (slot.instructor && existing.instructor && String(slot.instructor) === String(existing.instructor)) {
+                        return 'The instructor already has another slot during this time.';
+                    }
+                    return null;
+                }).find(Boolean);
+                if (conflict) conflicts.push({ course: course.courseCode, type: slot.type, groupNumber: slot.groupNumber, conflict });
+                addToTimetable(slot);
+            }
+            // One insertion for all slots, retaining schema validation and resetting seats.
+            const inserted = copies.length ? await Slot.insertMany(copies) : [];
+            newOffering.slots = inserted.map(slot => slot._id);
+            await newOffering.save();
+            existingCourses.add(String(sourceOffering.course));
+            copied.push({ course: course.courseCode, offeringId: newOffering._id });
         }
-
 
         return res.status(201).json({
 

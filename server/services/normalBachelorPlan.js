@@ -22,8 +22,13 @@ function bachelorSemesterProblem(student) {
 function offeringMatchesStudent(offering, student) {
   const plan = normalBachelorPlan(student)
   const semester = plan?.curriculumSemester ?? student.currentSemester
-  if (plan?.courseworkNow && offering.course?.recommendedSemester !== plan.courseworkSemester) return false
-  return (offering.eligibleGroups || []).some(group => group.major === student.major && group.semester === semester)
+  if (plan?.courseworkNow) return offering.course?.recommendedSemester === plan.courseworkSemester && (offering.eligibleGroups || []).some(group => group.major === student.major && group.semester === semester)
+  const courseSemester = offering.course?.recommendedSemester
+  if (!Number.isInteger(semester) || !Number.isInteger(courseSemester) || courseSemester < 1) return false
+  // Keep explicitly permitted earlier-course retakes; later-course access follows parity.
+  if (courseSemester <= semester && (offering.eligibleGroups || []).some(group => group.major === student.major && group.semester === semester)) return true
+  if (semester % 2 !== courseSemester % 2) return false
+  return (offering.eligibleGroups || []).some(group => group.major === student.major && Number.isInteger(group.semester) && group.semester % 2 === semester % 2)
 }
 
 // Planning and normal draft mutations share this write, so a concurrent plan change cannot use stale eligibility.

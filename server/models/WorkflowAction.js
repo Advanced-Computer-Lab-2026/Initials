@@ -36,6 +36,8 @@ const workflowActionSchema = new mongoose.Schema(
 workflowActionSchema.index({ student: 1, completedAt: -1 });
 // Serves the schedule history list, newest first.
 workflowActionSchema.index({ action: 1, completedAt: -1 });
+// Latest-action dashboards sort all actions, with the id breaking timestamp ties.
+workflowActionSchema.index({ completedAt: -1, _id: -1 });
 // A schedule version can be processed once and reopened once. This also stops two staff members
 // recording the same version at the same moment. Entries without a version are not covered.
 workflowActionSchema.index(

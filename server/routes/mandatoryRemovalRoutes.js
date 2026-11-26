@@ -4,6 +4,7 @@ const { protect, authorizeRoles } = require('../middleware/authMiddleware');
 const requireAdvisor = require('../middleware/requireAdvisor');
 const {
 createRemovalRequest,
+getRemovalEligibility,
 listRemovalRequests,
 getRemovalRequest,
 decideRemovalRequest,
@@ -14,6 +15,7 @@ const coordinatorOnly = [protect, authorizeRoles('coordinator')];
 
 // Req 64: advisors.
 router.post('/', protect, requireAdvisor, createRemovalRequest);
+router.get('/eligibility/:studentId', protect, requireAdvisor, getRemovalEligibility);
 
 // Reqs 65-67: coordinators list, search and filter.
 router.get('/', coordinatorOnly, listRemovalRequests);

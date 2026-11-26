@@ -12,13 +12,11 @@ const Progress = lazy(() => import('../features/academic/AcademicHistory'))
 const Transcript = lazy(() => import('../features/academic/AcademicTranscript'))
 const Schedule = lazy(() => import('../features/student-details/StudentScheduleSection'))
 import { API_BASE_URL, authHeader } from '../api/axios'
-import { demoStudents } from '../demoData'
 import DataTable from '../components/DataTable'
 import FilterBar from '../components/FilterBar'
 import Pagination from '../components/Pagination'
 import Icon from '../components/Icon'
-import { Badge, EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../components/ui'
-import AdvisingStudentRecords from '../features/student-details/AdvisingStudentRecords'
+import { Badge, EmptyState, ErrorNotice, Loading, PageHeader } from '../components/ui'
 
 const emptyFilters = { advisor: '', major: '', advisingReason: '', scheduleStatus: '', pendingRequestType: '' }
 const emptyOptions = { advisors: [], majors: [], advisingReasons: [], scheduleStatuses: [], pendingRequestTypes: [] }
@@ -31,30 +29,18 @@ const studentSections = [
   { id: 'schedule-overview', title: 'Schedule', icon: 'grid' },
 ]
 
-function getDemoFilterOptions() {
-  const unique = (values) => [...new Set(values.filter(Boolean))].sort()
-  return {
-    advisors: [...new Map(demoStudents.filter((student) => student.assignedAdvisor).map((student) => [student.assignedAdvisor.email, student.assignedAdvisor])).values()],
-    majors: unique(demoStudents.map((student) => student.major)),
-    advisingReasons: unique(demoStudents.map((student) => student.advisingReason)),
-    scheduleStatuses: unique(demoStudents.map((student) => student.scheduleStatus)),
-    pendingRequestTypes: unique(demoStudents.map((student) => student.pendingRequestType)),
-  }
-}
-
 function formatUpdatedAt(value) {
   if (!value) return '—'
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? '—' : dateFormat.format(date)
 }
 
-function StudentView({ studentId, demoMode, section }) {
+function StudentView({ studentId, section }) {
   const location = useLocation()
   const { setBreadcrumbs } = useOutletContext() || {}
   const pageRef = useRef(null)
   const activeSection = studentSections.find(item => item.id === section)
   const studentUrl = `/advisor/students/${encodeURIComponent(studentId)}`
-  const demoQuery = demoMode ? '?demo=1' : ''
   const [student, setStudent] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -63,12 +49,12 @@ function StudentView({ studentId, demoMode, section }) {
   useEffect(() => {
     if (!student || !setBreadcrumbs) return undefined
     setBreadcrumbs({ pathname: location.pathname, items: [
-      { label: 'Advising students', to: `/advisor/students${demoQuery}` },
-      { label: student.fullName, to: `${studentUrl}${demoQuery}` },
+      { label: 'Advising students', to: `/advisor/students` },
+      { label: student.fullName, to: `${studentUrl}` },
       ...(section ? [{ label: activeSection?.title || 'Student section', to: location.pathname }] : []),
     ] })
     return () => setBreadcrumbs(null)
-  }, [student, section, activeSection, studentUrl, demoQuery, location.pathname, setBreadcrumbs])
+  }, [student, section, activeSection, studentUrl, location.pathname, setBreadcrumbs])
 
   useEffect(() => {
     window.scrollTo({ top: 0 })
@@ -82,10 +68,6 @@ function StudentView({ studentId, demoMode, section }) {
     async function loadDetails() {
       setLoading(true); setError(''); setStudent(null)
       try {
-        if (demoMode) {
-          setStudent(demoStudents.find((item) => item.studentId === studentId) || null)
-          return
-        }
         const response = await fetch(`${API_BASE_URL}/advisor/students/${encodeURIComponent(studentId)}`, { headers: authHeader(), signal: controller.signal })
         const data = await response.json().catch(() => ({}))
         if (!response.ok) throw new Error(data.message || 'Check your connection and try again.')
@@ -98,11 +80,11 @@ function StudentView({ studentId, demoMode, section }) {
     }
     loadDetails()
     return () => controller.abort()
-  }, [studentId, demoMode, reload])
+  }, [studentId, reload])
 
   return (
     <div className="page advisor-portal" ref={pageRef}>
-      <Link className="back-link" to={`${section ? studentUrl : '/advisor/students'}${demoQuery}`} state={location.state}>
+      <Link className="back-link" to={`${section ? studentUrl : '/advisor/students'}`} state={location.state}>
         <Icon name="arrow-left" />{section ? `Back to ${student?.fullName || 'student'}` : 'Back to advising students'}
       </Link>
       <PageHeader
@@ -143,11 +125,10 @@ function StudentView({ studentId, demoMode, section }) {
                 </dl>
               </div>
             </section>
-            {!demoMode && student._id && <AdvisingInfoCard studentId={student._id} overviewOnly />}
-            {!demoMode && student._id && <>
+            {student._id && <AdvisingInfoCard studentId={student._id} overviewOnly />}
+            {student._id && <>
               <nav className="student-section-tiles" aria-label="Student sections" style={{'--student-tile-columns':3}}>{studentSections.map(item => <Link key={item.id} className="student-section-tile" to={`${studentUrl}/${item.id}`} state={location.state}><span className="student-section-tile__icon"><Icon name={item.icon}/></span><span className="student-section-tile__text"><strong>{item.title}</strong></span><Icon name="chevron-right" className="student-section-tile__arrow"/></Link>)}</nav>
             </>}
-            {demoMode && student._id && <AdvisingStudentRecords studentId={student._id} />}
           </div>
         )}
     </div>
@@ -158,14 +139,13 @@ function AdvisingStudents() {
   const { studentId, section } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
-  const demoMode = new URLSearchParams(window.location.search).get('demo') === '1'
   const [students, setStudents] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState(emptyFilters)
-  const [filterOptions, setFilterOptions] = useState(() => demoMode ? getDemoFilterOptions() : emptyOptions)
+  const [filterOptions, setFilterOptions] = useState(emptyOptions)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
 
@@ -179,20 +159,6 @@ function AdvisingStudents() {
     async function loadStudents() {
       setLoading(true); setError('')
       try {
-        if (demoMode) {
-          const query = search.trim().toLowerCase()
-          const includes = (value, wanted) => !wanted.trim() || value.toLowerCase().includes(wanted.trim().toLowerCase())
-          const advisor = filters.advisor.trim().toLowerCase()
-          setFilterOptions(getDemoFilterOptions())
-          setStudents(demoStudents.filter((student) =>
-            (!query || [student.studentId, student.fullName, student.email].some((value) => value.toLowerCase().includes(query)))
-            && (!advisor || (advisor === 'me' ? student.assignedAdvisor?.email === 'mohamed.sayed@guc.edu.eg' : student.assignedAdvisor?.email.toLowerCase().includes(advisor)))
-            && includes(student.major, filters.major)
-            && includes(student.advisingReason, filters.advisingReason)
-            && includes(student.scheduleStatus, filters.scheduleStatus)
-            && includes(student.pendingRequestType, filters.pendingRequestType)))
-          return
-        }
         const suffix = params.size ? `?${params.toString()}` : ''
         const response = await fetch(`${API_BASE_URL}/advisor/students${suffix}`, { headers: authHeader(), signal: controller.signal })
         const data = await response.json().catch(() => ({}))
@@ -207,11 +173,11 @@ function AdvisingStudents() {
     }
     loadStudents()
     return () => controller.abort()
-  }, [search, filters, demoMode, reload, studentId])
+  }, [search, filters, reload, studentId])
 
   useEffect(() => { setPage(1) }, [search, filters])
 
-  if (studentId) return <StudentView key={studentId} studentId={studentId} demoMode={demoMode} section={section} />
+  if (studentId) return <StudentView key={studentId} studentId={studentId} section={section} />
 
   const plain = (values) => values.map((value) => ({ value, text: value }))
   const fields = [
@@ -228,7 +194,6 @@ function AdvisingStudents() {
     <div className="page advisor-portal">
       <PageHeader title="Advising students" description="View all advising students, including other advisors’ students." />
 
-      {demoMode && <div style={{ marginBottom: 16 }}><Notice title="Sample data">You’re previewing this page with made-up students. Remove ?demo=1 from the address to see real ones.</Notice></div>}
 
       <FilterBar
         search={search}
@@ -254,11 +219,11 @@ function AdvisingStudents() {
                 className="is-clickable"
                 tabIndex={0}
                 aria-label={`Open ${student.fullName}`}
-                onClick={() => navigate(`/advisor/students/${encodeURIComponent(student.studentId)}${demoMode ? '?demo=1' : ''}`, { state: location.state })}
+                onClick={() => navigate(`/advisor/students/${encodeURIComponent(student.studentId)}`, { state: location.state })}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault()
-                    navigate(`/advisor/students/${encodeURIComponent(student.studentId)}${demoMode ? '?demo=1' : ''}`, { state: location.state })
+                    navigate(`/advisor/students/${encodeURIComponent(student.studentId)}`, { state: location.state })
                   }
                 }}
               >

@@ -1,3 +1,5 @@
+const { PROBATION_GPA } = require('../config/extraHours')
+
 // Req. 59: calculate allowances on the server so every staff view uses the same rules.
 function calculateAllowance(student) {
   const semester = student.currentSemester
@@ -17,7 +19,7 @@ function calculateAllowance(student) {
   let explanation = 'Standard semester allowance.'
 
   if (validGpa) {
-    probation = student.gpa >= 3.7
+    probation = student.gpa >= PROBATION_GPA
     increaseAllowed = !probation
   }
 

@@ -6,6 +6,7 @@
 // The dedupeKey (student + term) means the warning goes out once per term.
 
 const { pickCurrentTerm, SUMMER_ROUNDS } = require('../utils/termRules');
+const { PROBATION_GPA } = require('../config/extraHours');
 
 const PROBATION = 'Probation';
 const GOOD = 'Good Academic Standing';
@@ -39,7 +40,7 @@ async function runProbationCheck({ now = new Date(), dryRun = false } = {}, over
   if (!term) return { skipped: 'no current term' };
   if (!isSemesterTerm(term)) return { skipped: 'current term is a summer round' };
 
-  const onProbation = await d.Student.find({ isActive: true, academicStanding: PROBATION }).select('fullName').lean();
+  const onProbation = await d.Student.find({ isActive: true, gpa: { $gte: PROBATION_GPA, $lte: 5 } }).select('fullName').lean();
   const ids = onProbation.map((s) => s._id);
 
   // Step 1: keep this term's record up to date (also fixes a student who has since recovered).

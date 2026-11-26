@@ -11,3 +11,6 @@ node_modules/
 # Local-only fictional demo data, runner, and dependent tests
 /server/demo/
 /server/tests/demo.test.js
+
+# Local database backups and evaluation credentials
+/server/.evaluation/

@@ -1,0 +1,10 @@
+{
+  "cases": [
+    { "value": "first-makeup", "text": "First-makeup eligibility" },
+    { "value": "second-makeup", "text": "Second-makeup eligibility" },
+    { "value": "over-157-hours", "text": "Deferral after completing more than 157 credit hours" },
+    { "value": "restricted-pair", "text": "Deferral for a restricted CS, Math or Physics course pair" }
+  ],
+  "restrictedPairs": [],
+  "restrictAllPairsWithinSubjects": ["CS", "Math", "Physics"]
+}

@@ -32,6 +32,7 @@ export default function NotificationCenter({ fullPage = false }) {
   const panelId = useId()
   const wrapperRef = useRef(null)
   const triggerRef = useRef(null)
+  const countPending = useRef(false)
   const [open, setOpen] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
   const [notifications, setNotifications] = useState([])
@@ -46,8 +47,11 @@ export default function NotificationCenter({ fullPage = false }) {
   const inboxPath = user.role === 'administrator' ? '/admin/notifications' : '/notifications'
 
   const fetchCount = useCallback(async () => {
+    if (document.hidden || countPending.current) return
+    countPending.current = true
     try { const { data } = await api.get('/notifications/unread-count'); setUnreadCount(data.count || 0) }
     catch { /* Keep the last count until the next refresh. */ }
+    finally { countPending.current = false }
   }, [])
   const fetchList = useCallback(async () => {
     setLoading(true)
@@ -61,8 +65,10 @@ export default function NotificationCenter({ fullPage = false }) {
     Promise.resolve().then(fetchCount)
     const timer = setInterval(fetchCount, 30000)
     const refresh = () => { fetchCount(); if (fullPage || open) fetchList() }
+    const onVisible = () => { if (!document.hidden) fetchCount() }
+    document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('notifications-updated', refresh)
-    return () => { clearInterval(timer); window.removeEventListener('notifications-updated', refresh) }
+    return () => { clearInterval(timer); window.removeEventListener('notifications-updated', refresh); document.removeEventListener('visibilitychange', onVisible) }
   }, [fetchCount, fetchList, fullPage, open])
   useEffect(() => { if (fullPage || open) Promise.resolve().then(fetchList) }, [fullPage, open, fetchList])
   useEffect(() => {

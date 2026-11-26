@@ -1,6 +1,28 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { eligibleOtherCourses } = require('../services/eligibleCourseService')
+const { offeringProblem } = require('../services/bachelorProjectService')
+
+test('later same-parity courses work in both the optional picker and bachelor validation, with prerequisites enforced', () => {
+  for (const [studentSemester, courseSemester, season] of [[8, 10, 'Spring'], [5, 9, 'Winter']]) {
+    const student = { studentType: 'Advising', major: 'CS', currentSemester: studentSemester }
+    const course = { _id: 'future', name: 'Future core', courseCode: 'CSEN X', courseType: 'core', creditHours: 4, recommendedSemester: courseSemester, prerequisites: [], offeringSeason: [season] }
+    const offering = { _id: 'offering', term: 'term', isPublished: true, course, eligibleGroups: [{ major: 'CS', semester: courseSemester }] }
+    const selection = { offerings: [offering], mandatory: [], completed: new Set() }
+    const term = { _id: 'term', season }
+    assert.equal(eligibleOtherCourses(student, term, selection).length, 1)
+    assert.equal(offeringProblem(offering, student, selection.completed), null)
+    course.prerequisites = ['prerequisite']
+    assert.equal(eligibleOtherCourses(student, term, selection).length, 0)
+    assert.match(offeringProblem(offering, student, selection.completed), /Prerequisites/)
+    selection.completed.add('prerequisite')
+    assert.equal(eligibleOtherCourses(student, term, selection).length, 1)
+    assert.equal(offeringProblem(offering, student, selection.completed), null)
+    course.recommendedSemester--
+    assert.equal(eligibleOtherCourses(student, term, selection).length, 0)
+    assert.match(offeringProblem(offering, student, selection.completed), /major and semester/)
+  }
+})
 
 function fixture() {
   const student = { major: 'CS', currentSemester: 5 }
@@ -13,7 +35,7 @@ function fixture() {
   return { student, term, selection: { offerings, completed: new Set(['course-1', 'prerequisite']), mandatory: [{ id: 'course-2' }] } }
 }
 
-test('Req 70 excludes completed, mandatory, unpublished, unmet prerequisite, wrong-season and future courses', () => {
+test('Req 70 excludes completed, mandatory, unpublished, unmet prerequisite, wrong-season and opposite-parity courses', () => {
   const { student, term, selection } = fixture()
   selection.offerings[3].isPublished = false
   selection.offerings[4].course.prerequisites = ['missing-prerequisite']
@@ -25,7 +47,7 @@ test('Req 70 excludes completed, mandatory, unpublished, unmet prerequisite, wro
   selection.offerings[10].course = null
   selection.offerings[11].course.prerequisites = ['prerequisite']
   const result = eligibleOtherCourses(student, term, selection, null)
-  assert.deepEqual(result.map(course => course.courseId), ['course-0', 'course-11'])
+  assert.deepEqual(result.map(course => course.courseId), ['course-0', 'course-8', 'course-11'])
   assert.equal(result[0].courseType, 'elective')
 })
 

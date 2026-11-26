@@ -45,7 +45,7 @@ function collectScheduleIssues({ student, term, schedule, selection, slots, depe
       if (!offering.isPublished) add('UNPUBLISHED_OFFERING', `${label}: the offering is not published.`, details)
       if (idOf(offering.term) !== idOf(term)) add('WRONG_TERM', `${label}: the offering belongs to another term.`, details)
       if (!(course.offeringSeason || []).includes(term.season)) add('WRONG_SEASON', `${label}: the course is not offered in ${term.season}.`, details)
-      if (!offeringMatchesStudent(offering, student) || !Number.isInteger(course.recommendedSemester) || course.recommendedSemester > student.currentSemester) add('SEMESTER_ELIGIBILITY', `${label}: the course is not eligible for this student's major and semester.`, details)
+      if (!offeringMatchesStudent(offering, student)) add('SEMESTER_ELIGIBILITY', `${label}: the course is not eligible for this student's major and semester parity.`, details)
       if (selection.completed.has(idOf(course))) add('COMPLETED_COURSE', `${label}: this course is already completed.`, details)
       if (!Array.isArray(course.prerequisites) || course.prerequisites.some(id => !selection.completed.has(idOf(id)))) add('PREREQUISITES', `${label}: prerequisites are incomplete or missing from the catalogue.`, details)
       if (!Number.isFinite(course.creditHours) || course.creditHours <= 0) add('INVALID_CREDITS', `${label}: catalogue credit hours are invalid.`, details)

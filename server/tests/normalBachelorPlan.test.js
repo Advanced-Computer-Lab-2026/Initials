@@ -40,8 +40,8 @@ test('Exchanged semester-10 coursework includes electives but still requires pre
   offerings[6].course.recommendedSemester = 9
   const selection = { mandatory: [], offerings, completed: new Set(['passed']), allowance: { allowedHours: 24 }, approvals: [] }
   assert.deepEqual(eligibleOtherCourses(student, term, selection).map(course => course.offeringId), ['offering-0'])
-  assert.deepEqual(eligibleOtherCourses({ ...student, bachelorSemester: 8 }, term, selection), [])
-  assert.deepEqual(eligibleOtherCourses({ ...student, studentType: 'Advising' }, term, selection), [])
+  assert.deepEqual(eligibleOtherCourses({ ...student, bachelorSemester: 8 }, term, selection).map(course => course.offeringId), ['offering-0'])
+  assert.deepEqual(eligibleOtherCourses({ ...student, studentType: 'Advising' }, term, selection).map(course => course.offeringId), ['offering-0'])
   // Coursework is a regular semester; the project semester keeps the four-course/category limits.
   const courses = Array.from({ length: 5 }, (_, index) => ({ _id: String(index), name: 'Core course', courseType: 'core', creditHours: 4 }))
   assert.equal(validateMandatoryPriority(selection, courses), null)

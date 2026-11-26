@@ -30,7 +30,7 @@ export function TermPicker() {
 export default function ScheduleLayout() {
   const { pathname } = useLocation()
   return (
-    <ScheduleSessionProvider>
+    <ScheduleSessionProvider loadStudents={false}>
       <div className="page scheduling-workspace">
         {!/^\/student\/courses(?:\/|$)/.test(pathname) && !pathname.startsWith('/coordinator/groups') && !pathname.startsWith('/coordinator/tutorials') && !['/coordinator/assign', '/student/schedule', '/student/slot-change-requests', '/student/my-swap-requests', '/student/swap-requests', '/student/swap-request', '/student/swap-groups'].includes(pathname.replace(/\/$/, '')) && <div className="mb-4"><TermPicker /></div>}
         <Outlet />

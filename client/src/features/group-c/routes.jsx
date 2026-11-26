@@ -1,13 +1,14 @@
+import { lazy } from 'react'
 import { Navigate, Route } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
-import AdvisorRequestsPage from './AdvisorRequestsPage'
-import GraduationPlansPage from './GraduationPlansPage'
-import PlanEditorPage from './PlanEditorPage'
-import RemovalRequestsPage from './RemovalRequestsPage'
-import PlanReviewsPage from './PlanReviewsPage'
-import ExitExamReviewsPage from './ExitExamReviewsPage'
-import MyGraduationPage from './MyGraduationPage'
 
+const AdvisorRequestsPage = lazy(() => import('./AdvisorRequestsPage'))
+const GraduationPlansPage = lazy(() => import('./GraduationPlansPage'))
+const PlanEditorPage = lazy(() => import('./PlanEditorPage'))
+const RemovalRequestsPage = lazy(() => import('./RemovalRequestsPage'))
+const PlanReviewsPage = lazy(() => import('./PlanReviewsPage'))
+const ExitExamReviewsPage = lazy(() => import('./ExitExamReviewsPage'))
+const MyGraduationPage = lazy(() => import('./MyGraduationPage'))
 
 function AdvisorOnly({ children }) {
   const { user } = useAuth()
