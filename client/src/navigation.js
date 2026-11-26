@@ -119,10 +119,7 @@ export function navigationFor(user) {
       groups.push({
         label: 'Tutorial swaps',
         items: [
-          { name: 'Swap groups', path: '/student/swap-groups', icon: 'swap', description: 'Find tutorials you could swap your whole schedule into.' },
-          { name: 'Request a swap', path: '/student/swap-request', icon: 'assign', description: 'Ask to swap your whole schedule into one or more tutorials.' },
-          { name: 'Open swap requests', path: '/student/swap-requests', icon: 'search', description: 'Anonymous requests to swap into your tutorial that you could complete.' },
-          { name: 'My swap requests', path: '/student/my-swap-requests', icon: 'records', description: 'Your submitted and completed swap requests, their statuses, and withdrawing an open one.' },
+          { name: 'Tutorial swaps', path: '/student/swap-request', icon: 'swap', description: 'Compare tutorials, request a swap and track your requests.' },
         ],
       })
     }
@@ -174,8 +171,7 @@ export function navigationFor(user) {
     ['Studies & advising', ['/academic-records', '/graduation-plan', '/my-advisor']],
     ['Extra hours & payments', ['/student/extra-hours', '/payments', '/wallet']],
   ] : [
-    ['My classes', ['/student/schedule', '/student/courses']],
-    ['Tutorial swaps', ['/student/swap-groups', '/student/swap-request', '/student/swap-requests', '/student/my-swap-requests']],
+    ['My classes', ['/student/schedule', '/student/courses', '/student/swap-request']],
   ])
 
   return {

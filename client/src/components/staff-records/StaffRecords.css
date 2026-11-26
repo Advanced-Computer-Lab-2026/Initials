@@ -63,3 +63,29 @@
 @media (max-width: 800px) {
   .staff-review-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.transaction-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 4fr) minmax(0, 1.35fr);
+  align-items: start;
+  gap: 1rem;
+}
+.transaction-row__facts {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.4fr);
+  gap: 1rem;
+  margin: 0;
+}
+.transaction-row__facts > div:first-child dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+.transaction-row__status { display: grid; justify-items: start; gap: 2px; }
+.transaction-row__status > span:first-child { color: var(--text-muted); font-size: .75rem; }
+@container (max-width: 900px) {
+  .transaction-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .transaction-row__status { grid-column: 2; grid-row: 1; }
+  .transaction-row__facts { grid-column: 1 / -1; grid-row: 2; }
+}
+@container (max-width: 520px) {
+  .transaction-row { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+  .transaction-row__status { grid-column: 1; grid-row: auto; }
+  .transaction-row__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+}

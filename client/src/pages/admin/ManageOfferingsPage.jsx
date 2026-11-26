@@ -1,5 +1,5 @@
 import DataTable from '../../components/DataTable'
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyFeedback } from '../../utils/feedback'
 import Icon from '../../components/Icon'
 import axios from 'axios';
@@ -161,8 +161,6 @@ export default function ManageOfferingsPage() {
   const [offeringError, setOfferingError] = useState('');
   const [savingOffering, setSavingOffering] = useState(false);
   const [instructorInput, setInstructorInput] = useState('');
-  const [groupMajor, setGroupMajor] = useState('');
-  const [groupSemester, setGroupSemester] = useState('1');
 
   const [slotPanel, setSlotPanel] = useState(null);
   const [slotOfferingId, setSlotOfferingId] = useState(null);
@@ -177,6 +175,32 @@ export default function ManageOfferingsPage() {
   const [duplicateResult, setDuplicateResult] = useState(null);
   const [duplicateError, setDuplicateError] = useState('');
   const [duplicating, setDuplicating] = useState(false);
+
+  const duplicatePanel = useRef(null);
+  const duplicateTrigger = useRef(null);
+  const offeringTrigger = useRef(null);
+
+  function closeDuplicate() {
+    setDuplicateOpen(false);
+    duplicateTrigger.current?.focus();
+  }
+
+  useEffect(() => {
+    if (!duplicateOpen || duplicating) return;
+    function dismiss(event) {
+      if (event.type === 'keydown') {
+        if (event.key === 'Escape') closeDuplicate();
+      } else if (!duplicatePanel.current?.contains(event.target) && !duplicateTrigger.current?.contains(event.target)) {
+        setDuplicateOpen(false);
+      }
+    }
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('keydown', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('keydown', dismiss);
+    };
+  }, [duplicateOpen, duplicating]);
 
   useEffect(() => {
     loadAll();
@@ -239,18 +263,18 @@ export default function ManageOfferingsPage() {
   const selectedTerm = termFilter === 'all' ? null : terms.find((t) => t._id === termFilter);
 
   const openCreateOffering = () => {
+    offeringTrigger.current = document.activeElement;
+    setDuplicateOpen(false);
     setEditingOfferingId(null);
     setOfferingPanel({ ...EMPTY_OFFERING, term: termFilter === 'all' ? '' : termFilter });
     setOfferingErrors({});
     setOfferingError('');
     setInstructorInput('');
-    setGroupMajor('');
-    setGroupSemester('1');
   };
 
   const openEditOffering = (offering) => {
-    setGroupMajor('');
-    setGroupSemester('1');
+    offeringTrigger.current = document.activeElement;
+    setDuplicateOpen(false);
     setEditingOfferingId(offering._id);
     setOfferingPanel({
       course: getId(offering.course),
@@ -264,6 +288,7 @@ export default function ManageOfferingsPage() {
   };
 
   const closeOfferingPanel = () => {
+    offeringTrigger.current?.focus();
     setOfferingPanel(null);
     setEditingOfferingId(null);
     setOfferingErrors({});
@@ -271,7 +296,7 @@ export default function ManageOfferingsPage() {
   };
 
   const selectedInstructorIds = [...(offeringPanel?.instructors || []), ...(instructorInput ? [instructorInput] : [])];
-  const selectedMajors = [...new Set([...(offeringPanel?.eligibleGroups || []).map((group) => group.major), ...(groupMajor ? [groupMajor] : [])])];
+  const selectedMajors = [...new Set((offeringPanel?.eligibleGroups || []).map((group) => group.major))];
   const availableMajors = MAJORS.filter((major) => selectedInstructorIds.every((id) =>
     teachesMajor(instructors.find((instructor) => instructor._id === id), major)
   ));
@@ -298,21 +323,6 @@ export default function ManageOfferingsPage() {
       setOfferingPanel((prev) => ({ ...prev, instructors: [...prev.instructors, id] }));
     }
     setInstructorInput('');
-  };
-
-  const addEligibleGroup = () => {
-    const major = groupMajor.trim();
-    const semester = Number(groupSemester);
-    if (!availableMajors.includes(major) || !semester) return;
-    const exists = offeringPanel.eligibleGroups.some(
-      (g) => g.major.toLowerCase() === major.toLowerCase() && Number(g.semester) === semester
-    );
-    if (!exists) {
-      setOfferingPanel((prev) => ({
-        ...prev,
-        eligibleGroups: [...prev.eligibleGroups, { major, semester }],
-      }));
-    }
   };
 
   const submitOffering = async (e) => {
@@ -522,10 +532,14 @@ export default function ManageOfferingsPage() {
             Add sessions to a course, then publish it for scheduling.
           </p>
         </div>
-        <div className="flex gap-3">
+        <div className="relative flex gap-3">
           <button
+            ref={duplicateTrigger}
+            aria-expanded={duplicateOpen}
+            aria-controls="duplicate-term-panel"
+            disabled={duplicating}
             onClick={() => {
-              setDuplicateOpen(true);
+              setDuplicateOpen(!duplicateOpen);
               setDuplicateResult(null);
               setDuplicateError('');
             }}
@@ -541,6 +555,7 @@ export default function ManageOfferingsPage() {
           </button>
         </div>
       </div>
+
 
       {error && (
         <div className="bg-danger-soft text-danger border border-danger p-3 mb-4 rounded-lg flex justify-between gap-3">
@@ -807,21 +822,103 @@ export default function ManageOfferingsPage() {
         </div>
       )}
 
-      {offeringPanel && (
-        <Overlay onClose={closeOfferingPanel} label={editingOfferingId ? 'Edit course offering' : 'New course offering'} side>
-          <form onSubmit={submitOffering} noValidate className="of-slide relative w-full max-w-xl h-full bg-surface shadow-2xl flex flex-col">
-            <div className="border-b border-line bg-surface text-ink px-6 py-4 flex items-start justify-between">
+      {duplicateOpen && (
+        <aside id="duplicate-term-panel" ref={duplicatePanel} aria-label="Duplicate course offerings" className="of-slide fixed inset-y-0 right-0 z-50 w-full max-w-lg border-l border-line bg-page shadow-xl">
+          <form onSubmit={runDuplicate} className="flex h-full flex-col">
+            <div className="border-b border-line bg-paper text-ink shrink-0 px-6 py-5 flex items-start justify-between">
               <div>
-                <h2 className="text-xl font-bold">{editingOfferingId ? 'Edit course offering' : 'New course offering'}</h2>
+                <h2 className="text-xl font-bold">Duplicate course offerings</h2>
               </div>
-              <button type="button" onClick={closeOfferingPanel} className="grid size-9 place-items-center rounded-md text-muted hover:bg-brand-soft hover:text-ink" aria-label="Close"><Icon name="close" className="size-4" /></button>
+              <button type="button" disabled={duplicating} onClick={closeDuplicate} className="grid size-9 place-items-center rounded-md text-muted hover:bg-brand-soft hover:text-ink" aria-label="Close"><Icon name="close" className="size-4" /></button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-5">
+            <div className="grid min-h-0 gap-3 sm:grid-cols-2 overflow-y-auto px-6 py-5 [&>div]:col-span-full [&>p]:col-span-full">
+              {duplicateError && <div className="bg-danger-soft text-danger border border-danger p-3 rounded-lg text-sm">{duplicateError}</div>}
+
+              <Field label="Source term">
+                <select
+                  autoFocus
+                  value={duplicateForm.sourceTermId}
+                  onChange={(e) => setDuplicateForm({ ...duplicateForm, sourceTermId: e.target.value })}
+                  className={inputCls()}
+                >
+                  <option value="">Choose source…</option>
+                  {terms.map((t) => <option key={t._id} value={t._id}>{termLabel(t)}</option>)}
+                </select>
+              </Field>
+
+              <Field label="Target term">
+                <select
+                  value={duplicateForm.targetTermId}
+                  onChange={(e) => setDuplicateForm({ ...duplicateForm, targetTermId: e.target.value })}
+                  className={inputCls()}
+                >
+                  <option value="">Choose target…</option>
+                  {terms.map((t) => <option key={t._id} value={t._id}>{termLabel(t)}</option>)}
+                </select>
+              </Field>
+
+              <p className="text-sm text-muted">Copies are saved as drafts without students. Existing offerings are skipped; conflicts are reported.</p>
+
+              {duplicateResult && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-3 gap-3 text-center">
+                    {[
+                      ['Copied', duplicateResult.copiedCount ?? 0],
+                      ['Skipped', duplicateResult.skippedCount ?? 0],
+                      ['Conflicts', duplicateResult.conflictCount ?? 0],
+                    ].map(([label, value]) => (
+                      <div key={label} className="bg-surface rounded-xl border border-line py-3">
+                        <div className="text-2xl font-bold text-ink">{value}</div>
+                        <div className="text-xs text-muted">{label}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {(duplicateResult.conflicts || []).length > 0 && (
+                    <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 text-sm text-amber-900 max-h-36 overflow-y-auto">
+                      <p className="font-semibold mb-1">Conflicts to review</p>
+                      {duplicateResult.conflicts.map((c, i) => (
+                        <p key={i}>{c.course} · {c.type} {c.groupNumber}: {c.conflict}</p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="shrink-0 px-6 py-4 border-t border-line flex gap-3">
+              <button type="button" disabled={duplicating} onClick={closeDuplicate} className="btn btn-secondary">Close</button>
+              <button type="submit" disabled={duplicating} className="btn btn-primary flex-1">
+                {duplicating ? 'Duplicating…' : 'Duplicate offerings'}
+              </button>
+            </div>
+          </form>
+        </aside>
+      )}
+
+      {offeringPanel && (
+        <aside onKeyDown={event => { if (event.key === 'Escape' && !savingOffering) closeOfferingPanel(); }} className="of-slide fixed inset-y-0 right-0 z-50 w-full max-w-lg" aria-label={editingOfferingId ? 'Edit course offering' : 'New course offering'}>
+          <form onSubmit={submitOffering} noValidate className="relative h-full w-full overflow-hidden border-l border-line bg-page shadow-xl flex flex-col">
+            <div className="border-b border-line bg-paper text-ink shrink-0 px-6 py-5 flex items-start justify-between">
+              <div>
+                <h2 className="text-xl font-bold">{editingOfferingId ? 'Edit course offering' : 'New course offering'}</h2>
+                {editingOfferingId && (
+                  <p className="mt-1 text-sm text-muted">
+                    {courseLabel(courses.find(course => course._id === offeringPanel.course))}
+                    {' \u00b7 '}
+                    {termLabel(terms.find(term => term._id === offeringPanel.term))}
+                  </p>
+                )}
+              </div>
+              <button type="button" autoFocus onClick={closeOfferingPanel} className="grid size-9 place-items-center rounded-md text-muted hover:bg-brand-soft hover:text-ink" aria-label="Close"><Icon name="close" className="size-4" /></button>
+            </div>
+
+            <div className="min-h-0 overflow-y-auto px-6 py-5 space-y-4">
               {offeringError && <div className="bg-danger-soft text-danger border border-danger p-3 rounded-lg text-sm">{offeringError}</div>}
 
               {!editingOfferingId && (
-                <section className="grid md:grid-cols-2 gap-3">
+                <section className="grid gap-3 sm:grid-cols-2">
                   <Field label="Course" error={offeringErrors.course}>
                     <select
                       value={offeringPanel.course}
@@ -875,7 +972,7 @@ export default function ManageOfferingsPage() {
 
                 <div className="flex flex-wrap gap-2 mt-3">
                   {offeringPanel.instructors.map((id) => (
-                    <span key={id} className="of-pop inline-flex items-center gap-2 pl-3 pr-2 py-1 rounded-full bg-surface border border-line text-xs text-ink max-w-full">
+                    <span key={id} className="of-pop inline-flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-paper border border-line text-sm text-ink max-w-full">
                       <span className="truncate max-w-[280px]">{displayInstructor(id)}</span>
                       <button
                         type="button"
@@ -890,54 +987,72 @@ export default function ManageOfferingsPage() {
 
               <section>
                 <h3 className="font-semibold text-ink mb-2">Eligible groups</h3>
-                <div className="grid grid-cols-[1fr_1fr_auto] gap-2 items-end">
-                  <Field label="Major">
-                    <select value={groupMajor} onChange={(e) => setGroupMajor(e.target.value)} className={inputCls()} aria-label="Eligible major"><option value="">Choose a major</option>{availableMajors.map((major) => <option key={major} value={major}>{major}</option>)}</select>
-                  </Field>
-                  <Field label="Semester">
-                    <select value={groupSemester} onChange={(e) => setGroupSemester(e.target.value)} className={inputCls()}>
-                      {SEMESTERS.map((s) => <option key={s} value={s}>Semester {s}</option>)}
-                    </select>
-                  </Field>
-                  <button type="button" onClick={addEligibleGroup} className="btn btn-primary">
-                    Add
-                  </button>
-                </div>
-                {offeringErrors.eligibleGroups && <p className="text-xs text-danger mt-1">{offeringErrors.eligibleGroups}</p>}
-
-                <div className="flex flex-wrap gap-2 mt-3">
-                  {offeringPanel.eligibleGroups.map((g, idx) => (
-                    <span key={`${g.major}-${g.semester}-${idx}`} className="of-pop inline-flex items-center gap-2 pl-3 pr-2 py-1 rounded-full bg-surface border border-line text-sm text-ink">
-                      {g.major} · Semester {g.semester}
-                      <button
-                        type="button"
-                        onClick={() => setOfferingPanel((prev) => ({
-                          ...prev,
-                          eligibleGroups: prev.eligibleGroups.filter((_, i) => i !== idx),
-                        }))}
-                        className="text-lg leading-none hover:text-danger"
-                        aria-label="Remove eligible group"
-                      ><Icon name="close" className="size-4" /></button>
-                    </span>
-                  ))}
+                {offeringErrors.eligibleGroups && <p className="text-xs text-danger mb-2">{offeringErrors.eligibleGroups}</p>}
+                <div className="divide-y divide-line rounded-lg border border-line bg-surface">
+                  {MAJORS.map(major => {
+                    const selected = offeringPanel.eligibleGroups
+                      .filter(group => group.major === major)
+                      .map(group => Number(group.semester))
+                      .sort((a, b) => a - b);
+                    const allowed = availableMajors.includes(major);
+                    function setSemesters(semesters) {
+                      setOfferingPanel(prev => ({
+                        ...prev,
+                        eligibleGroups: [
+                          ...prev.eligibleGroups.filter(group => group.major !== major),
+                          ...semesters.map(semester => ({ major, semester })),
+                        ],
+                      }));
+                    }
+                    return (
+                      <div key={major}>
+                        <div className="flex items-center gap-3 px-4 py-3 text-sm">
+                          <strong className="w-12">{major}</strong>
+                          <span className="flex-1 text-muted">{selected.length ? `Semesters ${selected.join(', ')}` : 'Choose semesters'}</span>
+                        </div>
+                        <fieldset className="mx-4 mb-3 border-t border-line pt-2">
+                          <legend className="sr-only">Eligible semesters for {major}</legend>
+                          <div className="flex items-center justify-between text-sm">
+                            <span>Semester</span>
+                            <button type="button" className="font-semibold text-brand" disabled={!allowed && selected.length === 0}
+                              onClick={() => setSemesters(selected.length === SEMESTERS.length || !allowed ? [] : SEMESTERS)}>
+                              {selected.length === SEMESTERS.length || !allowed ? 'Clear all' : 'Select all'}
+                            </button>
+                          </div>
+                          <div className="mt-2 grid grid-cols-5 gap-1">
+                            {SEMESTERS.map(semester => (
+                              <label key={semester} className="flex items-center gap-1.5 py-2 text-sm">
+                                <input type="checkbox" checked={selected.includes(semester)}
+                                  aria-label={`${major}, semester ${semester}`}
+                                  disabled={!allowed && !selected.includes(semester)}
+                                  onChange={event => setSemesters(event.target.checked ? [...selected, semester] : selected.filter(value => value !== semester))} />
+                                {semester}
+                              </label>
+                            ))}
+                          </div>
+                          {!allowed && <p className="text-xs text-muted">Unavailable for the selected teaching team.</p>}
+                        </fieldset>
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
 
             </div>
 
-            <div className="px-6 py-4 border-t border-line flex gap-3">
+            <div className="shrink-0 px-6 py-4 border-t border-line flex gap-3">
               <button type="button" onClick={closeOfferingPanel} className="btn btn-secondary">Cancel</button>
               <button type="submit" disabled={savingOffering} className="btn btn-primary flex-1">
                 {savingOffering ? 'Saving…' : editingOfferingId ? 'Update offering' : 'Create offering'}
               </button>
             </div>
           </form>
-        </Overlay>
+        </aside>
       )}
 
       {slotPanel && (
-        <Overlay onClose={closeSlotPanel} label={editingSlotId ? 'Edit slot' : 'Add slot'} side>
-          <form onSubmit={submitSlot} noValidate className="of-slide relative w-full max-w-lg h-full bg-surface shadow-2xl flex flex-col">
+        <Overlay onClose={closeSlotPanel} label={editingSlotId ? 'Edit slot' : 'Add slot'}>
+          <form onSubmit={submitSlot} noValidate className="relative w-full max-w-lg max-h-full overflow-hidden rounded-xl border border-line bg-page shadow-xl flex flex-col">
             <div className="border-b border-line bg-surface text-ink px-6 py-4 flex items-start justify-between">
               <div>
                 <h2 className="text-xl font-bold">{editingSlotId ? 'Edit slot' : 'Add slot'}</h2>
@@ -976,6 +1091,8 @@ export default function ManageOfferingsPage() {
                   />
                 </Field>
               </div>
+
+              {!editingSlotId && slotPanel.type !== 'lecture' && panelGroup && <p role="status" className="flex items-start gap-2 border-l-2 border-brand pl-2 text-sm font-semibold text-ink"><Icon name="info" className="size-4 shrink-0 mt-0.5 text-brand" /><span>{panelSection ? <>Group {panelGroup}: {panelSection.seats} of {panelSection.students} seats covered; {plural(panelSection.toAdd, `more ${slotPanel.type} group`)} recommended.</> : <>Add a lecture for group {panelGroup} to see how many {slotPanel.type} groups are needed.</>}</span></p>}
 
               {editingSlotId ? (
                 <>
@@ -1032,13 +1149,6 @@ export default function ManageOfferingsPage() {
                 <input type="number" min="1" value={slotPanel.capacity} onChange={(e) => setSlotPanel({ ...slotPanel, capacity: e.target.value })} className={inputCls(slotErrors.capacity)} />
               </Field>
 
-              {!editingSlotId && slotPanel.type !== 'lecture' && (
-                <div className="rounded-xl border border-line bg-surface p-4 text-sm text-ink" role="status">
-                  {panelSection
-                    ? <>Lecture group {panelGroup}: {panelSection.seats} of {panelSection.students} seats covered. <strong>{plural(panelSection.toAdd, `more ${slotPanel.type} group`)}</strong> recommended.</>
-                    : <>{slotPanel.type[0].toUpperCase() + slotPanel.type.slice(1)} {slotPanel.groupNumber || '…'} belongs to lecture group {panelGroup || '…'}, which has no lecture yet. Add that lecture first to see how many {slotPanel.type} groups it needs.</>}
-                </div>
-              )}
 
               <Field
                 label={STAFF_LABEL[slotStaffType]}
@@ -1084,82 +1194,7 @@ export default function ManageOfferingsPage() {
         </Overlay>
       )}
 
-      {duplicateOpen && (
-        <Overlay onClose={() => !duplicating && setDuplicateOpen(false)} label="Duplicate course offerings">
-          <form onSubmit={runDuplicate} className="of-pop relative bg-page rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
-            <div className="border-b border-line bg-surface text-ink px-6 py-4 flex items-start justify-between">
-              <div>
-                <h2 className="text-xl font-bold">Duplicate course offerings</h2>
-                <p className="text-sm text-muted">Copy published and draft offerings between terms</p>
-              </div>
-              <button type="button" onClick={() => setDuplicateOpen(false)} className="grid size-9 place-items-center rounded-md text-muted hover:bg-brand-soft hover:text-ink" aria-label="Close"><Icon name="close" className="size-4" /></button>
-            </div>
 
-            <div className="px-6 py-5 space-y-4">
-              {duplicateError && <div className="bg-danger-soft text-danger border border-danger p-3 rounded-lg text-sm">{duplicateError}</div>}
-
-              <Field label="Source term">
-                <select
-                  value={duplicateForm.sourceTermId}
-                  onChange={(e) => setDuplicateForm({ ...duplicateForm, sourceTermId: e.target.value })}
-                  className={inputCls()}
-                >
-                  <option value="">Choose source…</option>
-                  {terms.map((t) => <option key={t._id} value={t._id}>{termLabel(t)}</option>)}
-                </select>
-              </Field>
-
-              <Field label="Target term">
-                <select
-                  value={duplicateForm.targetTermId}
-                  onChange={(e) => setDuplicateForm({ ...duplicateForm, targetTermId: e.target.value })}
-                  className={inputCls()}
-                >
-                  <option value="">Choose target…</option>
-                  {terms.map((t) => <option key={t._id} value={t._id}>{termLabel(t)}</option>)}
-                </select>
-              </Field>
-
-              <div className="rounded-xl border border-line bg-surface p-4 text-sm text-ink">
-                Copies are created as unpublished drafts. Assigned students/counts are reset, existing target offerings are skipped, and room/instructor conflicts are reported.
-              </div>
-
-              {duplicateResult && (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-3 gap-3 text-center">
-                    {[
-                      ['Copied', duplicateResult.copiedCount ?? 0],
-                      ['Skipped', duplicateResult.skippedCount ?? 0],
-                      ['Conflicts', duplicateResult.conflictCount ?? 0],
-                    ].map(([label, value]) => (
-                      <div key={label} className="bg-surface rounded-xl border border-line py-3">
-                        <div className="text-2xl font-bold text-ink">{value}</div>
-                        <div className="text-xs text-muted">{label}</div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {(duplicateResult.conflicts || []).length > 0 && (
-                    <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 text-sm text-amber-900 max-h-36 overflow-y-auto">
-                      <p className="font-semibold mb-1">Conflicts to review</p>
-                      {duplicateResult.conflicts.map((c, i) => (
-                        <p key={i}>{c.course} · {c.type} {c.groupNumber}: {c.conflict}</p>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="px-6 py-4 border-t border-line flex gap-3">
-              <button type="button" onClick={() => setDuplicateOpen(false)} className="btn btn-secondary">Close</button>
-              <button type="submit" disabled={duplicating} className="btn btn-primary flex-1">
-                {duplicating ? 'Duplicating…' : 'Duplicate offerings'}
-              </button>
-            </div>
-          </form>
-        </Overlay>
-      )}
 
     </div>
   );

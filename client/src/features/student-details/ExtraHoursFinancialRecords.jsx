@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import api from '../../api/axios'
-import DataTable from '../../components/DataTable'
+import '../student-workflow/StudentCards.css'
 import FilterBar from '../../components/FilterBar'
 import Pagination from '../../components/Pagination'
 import { Badge, EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../../components/ui'
 import Icon from '../../components/Icon'
-import { ReviewPanel, StudentCell } from '../../components/staff-records/RecordControls'
+import { ReviewPanel } from '../../components/staff-records/RecordControls'
 import { formatDate } from '../student-workflow/studentFormat'
 
 const optionLabel = option => ({ wallet: 'Wallet', gateway: 'Sandbox gateway', installment: 'Next installment', 'not selected': 'Not selected' }[option] || option)
@@ -27,7 +27,6 @@ export default function ExtraHoursFinancialRecords() {
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const { chargeId } = useParams()
   const { pathname } = useLocation()
-  const navigate = useNavigate()
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
 
@@ -87,18 +86,32 @@ export default function ExtraHoursFinancialRecords() {
     {records === null && !error && <Loading label="Loading financial records…" />}
     {error && <ErrorNotice title="Financial records could not be loaded" error={error} onRetry={() => setReload(value => value + 1)} />}
     {visibleRecords?.length === 0 && <EmptyState boxed={false} title={hasCriteria ? 'No matching financial records' : 'No extra-hours financial records'}>{hasCriteria ? 'Try a different search or remove a filter.' : 'Payment and deferred-charge records will appear here.'}</EmptyState>}
-    {visibleRecords?.length > 0 && <DataTable layout="list" paginate={false} flush>
-      <thead><tr><th>Student</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
-      <tbody>{pagedRecords.map(record => {
-        const detailPath = `${pathname.replace(/\/+$/, '')}/${encodeURIComponent(record.charge._id)}`
-        return <tr key={record.charge._id} className="is-clickable" onClick={() => navigate(detailPath)}>
-        <StudentCell student={record.charge.student} label={`Open financial record ${record.charge._id}`} to={detailPath} />
-        <td><strong>{amount(record.charge)}</strong><span className="cell-sub">{optionLabel(record.settlementOption)}</span></td>
-        <td><Badge tone={record.status === 'paid' ? 'success' : ['failed', 'cancelled'].includes(record.status) ? 'danger' : ['pending', 'unpaid'].includes(record.status) ? 'warning' : 'neutral'}>{statusLabel(record.status)}</Badge></td>
-        <td>{formatDate(record.date)}</td>
-      </tr>
-      })}</tbody>
-    </DataTable>}
+    {visibleRecords?.length > 0 && <div className="student-records">
+      {pagedRecords.map(record => {
+        const { charge } = record
+        const student = charge.student
+        const detailPath = `${pathname.replace(/\/+$/, '')}/${encodeURIComponent(charge._id)}`
+        return <article className="student-record" key={charge._id}>
+          <header className="transaction-row">
+            <div className="student-record__identity">
+              <h2 className="student-record__name">
+                <Link className="student-record__link" to={detailPath} aria-label={`Open financial record ${charge._id} for ${student?.fullName || student?.email || 'unknown student'}`}>
+                  {student?.fullName || student?.email || 'Unknown student'}
+                </Link>
+              </h2>
+              <p className="student-record__email">{student?.studentId}</p>
+            </div>
+            <dl className="transaction-row__facts">
+              <div><dt>Amount</dt><dd>{amount(charge)}</dd></div>
+              <div><dt>Payment method</dt><dd>{optionLabel(record.settlementOption)}</dd></div>
+              <div><dt>Date</dt><dd>{formatDate(record.date)}</dd></div>
+              <div><dt>Payment reference</dt><dd>{record.reference || 'Unassigned'}</dd></div>
+            </dl>
+            <div className="transaction-row__status"><span>Status</span><Badge tone={record.status === 'paid' ? 'success' : ['failed', 'cancelled'].includes(record.status) ? 'danger' : ['pending', 'unpaid'].includes(record.status) ? 'warning' : 'neutral'}>{statusLabel(record.status)}</Badge></div>
+          </header>
+        </article>
+      })}
+    </div>}
     {visibleRecords?.length > 0 && <Pagination page={page} pageSize={pageSize} totalItems={visibleRecords.length} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1) }} noun="financial records" />}
   </>
 }

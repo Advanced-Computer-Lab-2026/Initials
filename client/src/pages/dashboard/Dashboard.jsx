@@ -173,7 +173,7 @@ function StudentDashboard({ user, groups }) {
 
   return (
     <div className="dash-grid">
-      <DashPanel index={0} className="span-8" title="Your week" action={<Link className="btn btn-secondary btn-sm" to="/student/schedule">Open schedule</Link>}>
+      <DashPanel index={0} className="span-8 teaching-height-panel" title="Your week" action={<Link className="btn btn-secondary btn-sm" to="/student/schedule">Open schedule</Link>}>
         <Loadable result={week} rows={2}>
           {({ term, sessions }) => !term
             ? <Empty icon="calendar" title="No current term">Your schedule appears once the term is set up.</Empty>
@@ -183,7 +183,7 @@ function StudentDashboard({ user, groups }) {
         </Loadable>
       </DashPanel>
 
-      <DashPanel index={1} className="span-4" title="Today">
+      <DashPanel index={1} className="span-4 teaching-height-panel" title="Today">
         <Loadable result={week} rows={3}>
           {({ sessions }) => <Agenda sessions={sessions.filter((session) => session.day === todayName()).sort(byTime)} emptyText="No classes scheduled today." />}
         </Loadable>
@@ -191,7 +191,7 @@ function StudentDashboard({ user, groups }) {
 
       {advising ? <AdvisingStudentPanels userId={userId} /> : (
         <DashPanel index={2} className="span-12" title="Manage your classes">
-          <ShortcutList items={pick(groups, 'Registered courses', 'Request a swap', 'Open swap requests', 'My swap requests')} />
+          <ShortcutList items={pick(groups, 'Registered courses', 'Tutorial swaps')} />
         </DashPanel>
       )}
     </div>

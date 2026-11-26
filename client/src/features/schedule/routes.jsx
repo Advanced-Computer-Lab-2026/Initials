@@ -2,7 +2,7 @@ import { Navigate, Route } from 'react-router-dom'
 import ScheduleLayout from './components/ScheduleLayout'
 import MySchedulePage from './pages/MySchedulePage'
 import RegisteredCoursesPage from './pages/RegisteredCoursesPage'
-import SwapGroupsPage from './pages/SwapGroupsPage'
+import SwapLayout from './components/SwapLayout'
 import RequestSwapPage from './pages/RequestSwapPage'
 import OpenSwapRequestsPage from './pages/OpenSwapRequestsPage'
 import MySwapRequestsPage from './pages/MySwapRequestsPage'
@@ -32,13 +32,12 @@ export const studentScheduleRoutes = (
     {/* Req 32 + Req 33 (selected course) */}
     <Route path="/student/courses" element={<RegisteredCoursesPage />} />
     <Route path="/student/courses/:offeringId" element={<RegisteredCoursesPage />} />
-    <Route path="/student/swap-groups" element={<NormalStudentOnly><SwapGroupsPage /></NormalStudentOnly>} />
-    {/* Req 35 */}
-    <Route path="/student/swap-request" element={<NormalStudentOnly><RequestSwapPage /></NormalStudentOnly>} />
-    {/* Req 36 */}
-    <Route path="/student/swap-requests" element={<NormalStudentOnly><OpenSwapRequestsPage /></NormalStudentOnly>} />
-    {/* Req 38 + Req 39 (withdraw) */}
-    <Route path="/student/my-swap-requests" element={<NormalStudentOnly><MySwapRequestsPage /></NormalStudentOnly>} />
+    <Route path="/student/swap-groups" element={<Navigate to="/student/swap-request" replace />} />
+    <Route element={<NormalStudentOnly><SwapLayout /></NormalStudentOnly>}>
+      <Route path="/student/swap-request" element={<RequestSwapPage />} />
+      <Route path="/student/swap-requests" element={<OpenSwapRequestsPage />} />
+      <Route path="/student/my-swap-requests" element={<MySwapRequestsPage />} />
+    </Route>
   </Route>
 );
 

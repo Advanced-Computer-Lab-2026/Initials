@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useApiQuery } from '../hooks/useApiQuery'
-import { EmptyState, ErrorNotice, LoadingBlock, PageHeader } from '../components/ui'
+import { EmptyState, ErrorNotice, LoadingBlock } from '../components/ui'
 import { Badge } from '../../../components/ui'
 import { placementLabel } from '../utils/groups'
 
@@ -40,50 +40,26 @@ function RequestCard({ request, onWithdrawn }) {
   }
 
   return (
-    <article className="space-y-3 rounded-lg border border-line bg-surface p-4" aria-label={`Swap request in ${request.term?.name ?? 'an unknown term'}`}>
+    <article className="grid items-start gap-3 rounded-lg border border-line bg-surface p-4 lg:grid-cols-[minmax(12rem,1fr)_minmax(0,3fr)]" aria-label={`Swap request in ${request.term?.name ?? 'an unknown term'}`}>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-lg font-bold">{request.term?.name ?? 'Unknown term'}</h2>
         <Badge tone={STATUS_TONE[request.status]}>{request.status}</Badge>
         <Badge plain>{submitted ? 'You submitted' : 'You completed'}</Badge>
       </div>
 
-      <dl className="grid grid-cols-[11rem_minmax(0,1fr)] gap-y-1 text-sm">
-        {submitted ? (
-          <>
-            <dt className="text-muted">Your group</dt>
-            <dd className="font-medium">{placementLabel(request.currentGroup)}</dd>
-            <dt className="text-muted">Desired groups</dt>
-            <dd className="font-medium">{tutorials(request.desiredGroups)}</dd>
-            {request.completedGroup && (
-              <>
-                <dt className="text-muted">Swapped into</dt>
-                <dd className="font-medium">{placementLabel(request.completedGroup)}</dd>
-              </>
-            )}
-          </>
-        ) : (
-          <>
-            <dt className="text-muted">Your group before</dt>
-            <dd className="font-medium">{request.completedGroup ? placementLabel(request.completedGroup) : '—'}</dd>
-            <dt className="text-muted">Swapped into</dt>
-            <dd className="font-medium">{placementLabel(request.currentGroup)}</dd>
-          </>
-        )}
-        <dt className="text-muted">Submitted</dt>
-        <dd className="font-medium">{formatDate(request.submittedAt)}</dd>
-        {STATUS_DATE_LABEL[request.status] && (
-          <>
-            <dt className="text-muted">{STATUS_DATE_LABEL[request.status]}</dt>
-            <dd className="font-medium">{formatDate(request.statusChangedAt)}</dd>
-          </>
-        )}
+      <dl className="grid gap-x-5 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <div><dt className="text-muted">Original tutorial</dt><dd className="font-semibold">{placementLabel(submitted ? request.currentGroup : request.completedGroup)}</dd></div>
+        <div><dt className="text-muted">{submitted ? 'Requested tutorials' : 'Swapped into'}</dt><dd className="font-semibold">{submitted ? tutorials(request.desiredGroups) : placementLabel(request.currentGroup)}</dd></div>
+        <div><dt className="text-muted">Submitted</dt><dd>{formatDate(request.submittedAt)}</dd></div>
+        {STATUS_DATE_LABEL[request.status] && <div><dt className="text-muted">{STATUS_DATE_LABEL[request.status]}</dt><dd>{formatDate(request.statusChangedAt)}</dd></div>}
+        {submitted && request.completedGroup && <div><dt className="text-muted">Swapped into</dt><dd>{placementLabel(request.completedGroup)}</dd></div>}
       </dl>
 
       {error && <ErrorNotice error={error} />}
 
       {request.canWithdraw && (
         confirming ? (
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Confirm withdrawal">
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3 lg:col-span-full" role="group" aria-label="Confirm withdrawal">
             <span className="text-sm font-medium">Withdraw this request? This can't be undone.</span>
             <button type="button" className="btn btn-danger btn-sm" onClick={withdraw} disabled={withdrawing}>
               {withdrawing ? 'Withdrawing…' : 'Yes, withdraw'}
@@ -93,7 +69,7 @@ function RequestCard({ request, onWithdrawn }) {
             </button>
           </div>
         ) : (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirming(true)}>
+          <button type="button" className="btn btn-secondary btn-sm justify-self-start lg:col-start-2" onClick={() => setConfirming(true)}>
             Withdraw request
           </button>
         )
@@ -112,7 +88,7 @@ export default function MySwapRequestsPage() {
   if (query.error?.status === 403) {
     return (
       <>
-        <PageHeader title="My swap requests" />
+
         <EmptyState title="Swaps aren't available for your account">{query.error.message}</EmptyState>
       </>
     )
@@ -123,10 +99,7 @@ export default function MySwapRequestsPage() {
 
   return (
     <>
-      <PageHeader
-        title="My swap requests"
-        description="Track your swaps across terms or withdraw an open request."
-      />
+
 
       {requests.length === 0 ? (
         <EmptyState

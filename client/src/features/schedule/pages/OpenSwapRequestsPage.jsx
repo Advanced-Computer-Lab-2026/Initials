@@ -2,7 +2,7 @@ import PaginatedList from '../../../components/PaginatedList'
 import { useScheduleSession } from '../ScheduleSessionContext'
 import { useApiQuery } from '../hooks/useApiQuery'
 import WeeklySchedule, { DaysOffSummary } from '../components/WeeklySchedule'
-import { EmptyState, ErrorNotice, LoadingBlock, NeedsTerm, Notice, PageHeader } from '../components/ui'
+import { EmptyState, ErrorNotice, LoadingBlock, NeedsTerm, Notice } from '../components/ui'
 import { placementLabel } from '../utils/groups'
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
@@ -21,7 +21,7 @@ export default function OpenSwapRequestsPage() {
   if (query.error?.status === 404) {
     return (
       <>
-        <PageHeader title="Open swap requests" />
+
         <EmptyState title="No schedule yet">
           You need a processed schedule in {term?.name ?? 'this term'} to see swap requests you could complete.
         </EmptyState>
@@ -31,7 +31,7 @@ export default function OpenSwapRequestsPage() {
   if (query.error?.status === 403) {
     return (
       <>
-        <PageHeader title="Open swap requests" />
+
         <EmptyState title="Swaps aren't available for your account">{query.error.message}</EmptyState>
       </>
     )
@@ -43,10 +43,7 @@ export default function OpenSwapRequestsPage() {
 
   return (
     <>
-      <PageHeader
-        title="Open swap requests"
-        description={`Students who want to swap into your tutorial (${placementLabel(data.myGroup).toLowerCase()}) in ${data.term.name}, with exactly your courses. Requesters stay anonymous.`}
-      />
+
 
       {data.term.deadlinePassed ? (
         <Notice tone="info" title="The swap deadline has passed">
@@ -59,7 +56,7 @@ export default function OpenSwapRequestsPage() {
       ) : (
         <div className="space-y-5">
           <p className="text-sm text-muted">
-            {data.requests.length} open {data.requests.length === 1 ? 'request' : 'requests'}
+            {data.requests.length} {data.requests.length === 1 ? 'student wants' : 'students want'} to swap into your tutorial ({placementLabel(data.myGroup)}).
           </p>
           <PaginatedList>{data.requests.map((request, index) => (
             <article key={request.id} className="space-y-3 rounded-lg border border-line bg-surface p-4" aria-label={`Swap request ${index + 1}`}>

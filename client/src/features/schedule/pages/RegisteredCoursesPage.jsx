@@ -1,3 +1,4 @@
+import { TermPicker } from '../components/ScheduleLayout'
 import DataTable from '../../../components/DataTable'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useScheduleSession } from '../ScheduleSessionContext'
@@ -78,34 +79,26 @@ export default function RegisteredCoursesPage() {
   const path = studentId && termId ? `/students/${studentId}/registered-courses?termId=${termId}` : null;
   const { data, error, loading, reload } = useApiQuery(path);
 
-  if (!studentId || !termId) return <NeedsTerm />;
-  if (loading && !data) return <LoadingBlock label="Loading registered courses" />;
-
-  if (error?.status === 404) {
-    return (
-      <>
-        <PageHeader title="Registered courses" />
-        <EmptyState title="No registered courses this term">
-          You don't have a processed schedule for {term?.name ?? 'this term'} yet, so there are no
-          registered courses to show.
-        </EmptyState>
-      </>
-    );
-  }
-
-  if (error) return <ErrorNotice error={error} onRetry={reload} />;
-
   const registered = data?.registeredCourses;
-  if (!registered) return null;
+  const header = <>
+    <PageHeader title="Registered courses" description={registered
+      ? `${placementLabel(registered.studyGroup)}. Select a course to view its sessions.`
+      : 'View your courses and their scheduled sessions.'} />
+    <div className="mb-4"><TermPicker /></div>
+  </>;
+
+  if (!studentId || !termId) return <>{header}<NeedsTerm /></>;
+  if (loading && !data) return <>{header}<LoadingBlock label="Loading registered courses" /></>;
+  if (error?.status === 404) return <>{header}<EmptyState title="No registered courses this term">
+    Your courses will appear here once your schedule for {term?.name ?? 'this term'} is processed.
+  </EmptyState></>;
+  if (error) return <>{header}<ErrorNotice error={error} onRetry={reload} /></>;
+  if (!registered) return header;
 
   return (
     <>
-      <PageHeader
-        title="Registered courses"
-        description={`${registered.term.name}, ${placementLabel(registered.studyGroup)}. Select a course to see its sessions.`}
-      />
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      {header}
+      <div className={`grid gap-4 ${offeringId ? 'lg:grid-cols-2 lg:items-stretch' : ''}`}>
         <div className="overflow-hidden rounded-lg border border-line bg-surface">
           <DataTable flush>
             <thead className="bg-paper/60 text-muted">
@@ -152,15 +145,7 @@ export default function RegisteredCoursesPage() {
           </DataTable>
         </div>
 
-        <div>
-          {offeringId ? (
-            <CourseDetails key={offeringId} offeringId={offeringId} />
-          ) : (
-            <EmptyState title="No course selected">
-              Choose a course from the list to see its lecture, tutorial and lab times and locations.
-            </EmptyState>
-          )}
-        </div>
+        {offeringId && <CourseDetails key={offeringId} offeringId={offeringId} />}
       </div>
     </>
   );

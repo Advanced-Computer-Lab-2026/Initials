@@ -32,7 +32,7 @@ export default function ScheduleLayout() {
   return (
     <ScheduleSessionProvider>
       <div className="page scheduling-workspace">
-        {!pathname.startsWith('/coordinator/groups') && !pathname.startsWith('/coordinator/tutorials') && !['/coordinator/assign', '/student/my-swap-requests'].includes(pathname.replace(/\/$/, '')) && <div className="mb-4"><TermPicker /></div>}
+        {!/^\/student\/courses(?:\/|$)/.test(pathname) && !pathname.startsWith('/coordinator/groups') && !pathname.startsWith('/coordinator/tutorials') && !['/coordinator/assign', '/student/my-swap-requests', '/student/swap-requests', '/student/swap-request', '/student/swap-groups'].includes(pathname.replace(/\/$/, '')) && <div className="mb-4"><TermPicker /></div>}
         <Outlet />
       </div>
     </ScheduleSessionProvider>

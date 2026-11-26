@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useScheduleSession } from '../ScheduleSessionContext'
 import { useApiQuery } from '../hooks/useApiQuery'
 import WeeklySchedule, { DaysOffSummary } from '../components/WeeklySchedule'
-import { EmptyState, ErrorNotice, LoadingBlock, NeedsTerm, Notice, PageHeader, buttonPrimary } from '../components/ui'
+import { EmptyState, ErrorNotice, LoadingBlock, NeedsTerm, buttonPrimary } from '../components/ui'
 import { Badge } from '../../../components/ui'
-import { placementLabel } from '../utils/groups'
+import { groupForTutorial, placementLabel } from '../utils/groups'
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -16,25 +16,16 @@ function formatDate(value) {
 
 function ActiveRequest({ request }) {
   return (
-    <section className="space-y-3 rounded-lg border border-line bg-surface p-4" aria-label="Your active swap request">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-bold">Your swap request</h2>
-        <Badge tone="success">{request.status}</Badge>
+    <section aria-label="Your active swap request">
+      <div className="panel-body space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-semibold">Swap request submitted</h2>
+          <Badge tone="warning">{request.status}</Badge>
+        </div>
+        <p><strong>{placementLabel(request.currentGroup)}</strong> to {request.desiredGroups.map(group => `Tutorial ${group}`).join(', ')}</p>
+        <p className="text-sm text-muted">{request.term.name} &middot; Submitted {formatDate(request.submittedAt)}</p>
+        <Link to="/student/my-swap-requests" className="btn btn-secondary btn-sm">View my request</Link>
       </div>
-      <dl className="grid grid-cols-[10rem_minmax(0,1fr)] gap-y-1 text-sm">
-        <dt className="text-muted">Term</dt>
-        <dd className="font-medium">{request.term.name}</dd>
-        <dt className="text-muted">From</dt>
-        <dd className="font-medium">{placementLabel(request.currentGroup)}</dd>
-        <dt className="text-muted">Desired groups</dt>
-        <dd className="font-medium">{request.desiredGroups.map((group) => `Tutorial ${group}`).join(', ')}</dd>
-        <dt className="text-muted">Submitted</dt>
-        <dd className="font-medium">{formatDate(request.submittedAt)}</dd>
-      </dl>
-      <p className="text-sm text-muted">
-        You can only have one active swap request at a time. To make a different one, withdraw this one in{' '}
-        <Link to="/student/my-swap-requests" className="font-medium text-brand underline">My swap requests</Link>.
-      </p>
     </section>
   )
 }
@@ -46,7 +37,9 @@ export default function RequestSwapPage() {
 }
 
 function TermSwapForm({ studentId, termId, term }) {
+  const navigate = useNavigate()
   const [selected, setSelected] = useState([])
+  const [reviewing, setReviewing] = useState(false)
   const [previewGroup, setPreviewGroup] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState(null)
@@ -60,7 +53,7 @@ function TermSwapForm({ studentId, termId, term }) {
   if (query.error?.status === 404) {
     return (
       <>
-        <PageHeader title="Request a swap" />
+
         <EmptyState title="No schedule to swap">
           You need a processed schedule in {term?.name ?? 'this term'} before you can request a swap.
         </EmptyState>
@@ -70,7 +63,7 @@ function TermSwapForm({ studentId, termId, term }) {
   if (query.error?.status === 403) {
     return (
       <>
-        <PageHeader title="Request a swap" />
+
         <EmptyState title="Swaps aren't available for your account">{query.error.message}</EmptyState>
       </>
     )
@@ -81,7 +74,8 @@ function TermSwapForm({ studentId, termId, term }) {
   if (!data) return null
 
   const groups = data.eligibleGroups
-  const preview = groups.find((group) => group.studyGroup === previewGroup) ?? null
+  const browseOnly = data.term.deadlinePassed || Boolean(data.activeRequest)
+  const TutorialList = browseOnly ? 'details' : 'section'
   const canSubmit = !data.term.deadlinePassed && !data.activeRequest && groups.length > 0
 
   function toggle(group) {
@@ -90,13 +84,12 @@ function TermSwapForm({ studentId, termId, term }) {
 
   async function submit(event) {
     event.preventDefault()
-    if (selected.length === 0) return
+    if (!reviewing || !canSubmit || submitting || selected.length === 0) return
     setSubmitting(true)
     setSubmitError(null)
     try {
       await api('/swap-requests', { method: 'POST', body: { termId, desiredGroups: selected } })
-      setSelected([])
-      query.reload()
+      navigate('/student/my-swap-requests')
     } catch (error) {
       setSubmitError(error)
     } finally {
@@ -105,90 +98,78 @@ function TermSwapForm({ studentId, termId, term }) {
   }
 
   return (
-    <>
-      <PageHeader
-        title="Request a swap"
-        description={`Choose tutorials with the same courses in ${data.term.name}.`}
-      />
-
-      <div className="space-y-5">
-        <Notice tone={data.term.deadlinePassed ? 'error' : 'info'} title={data.term.deadlinePassed ? 'The swap deadline has passed' : 'Swap deadline'}>
-          {data.term.deadlinePassed
-            ? `Swap requests for ${data.term.name} closed on ${formatDate(data.term.scheduleSwapDeadline)}.`
-            : `Submit your request before ${formatDate(data.term.scheduleSwapDeadline)}.`}
-        </Notice>
-
-        {data.activeRequest && <ActiveRequest request={data.activeRequest} />}
-
-        <details className="panel task-disclosure">
-          <summary>Your current schedule</summary>
-          <div className="panel-body space-y-3">
-
-          <dl className="grid grid-cols-[10rem_minmax(0,1fr)] gap-y-1 text-sm">
-            <dt className="text-muted">Current group</dt>
-            <dd className="font-medium">{placementLabel(data.currentGroup)}</dd>
-          </dl>
+    <div className="panel mx-auto w-full max-w-5xl divide-y divide-line">
+      {data.activeRequest && <ActiveRequest request={data.activeRequest} />}
+      <section aria-label="Your tutorial and swap deadline">
+        <div className="panel-body flex flex-wrap items-start gap-x-8 gap-y-2">
+          <div>
+            <p className="text-sm text-muted">Your current tutorial</p>
+            <h2 className="font-semibold">{placementLabel(data.currentGroup)}</h2>
+          </div>
+          <div>
+            <Badge tone={data.term.deadlinePassed ? 'neutral' : 'success'}>
+              {data.term.deadlinePassed ? 'Requests closed' : 'Accepting requests'}
+            </Badge>
+            <p className="mt-1 text-sm text-muted">{data.term.deadlinePassed ? 'Closed' : 'Apply by'} {formatDate(data.term.scheduleSwapDeadline)}</p>
+          </div>
+        </div>
+        <details className="px-4 pb-3">
+          <summary className="cursor-pointer text-sm font-semibold text-brand">View my timetable</summary>
           <DaysOffSummary daysOff={data.currentSchedule.daysOff} />
           <WeeklySchedule sessions={data.currentSchedule.sessions} />
-          </div>
         </details>
+      </section>
 
-        {canSubmit && (
-          <form onSubmit={submit} className="space-y-4 rounded-lg border border-line bg-surface p-4">
-            <fieldset>
-              <legend className="mb-2 text-lg font-bold">Desired groups</legend>
-              <p className="mb-3 text-sm text-muted">Choose one or more tutorials you'd swap into. Only tutorials with exactly your courses are listed.</p>
-              <div className="flex flex-wrap gap-2">
-                {groups.map((group) => {
-                  const checked = selected.includes(group.studyGroup)
-                  return (
-                    <label
-                      key={group.studyGroup}
-                      className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm ${checked ? 'border-brand' : 'border-line'}`}
-                    >
-                      <input
-                        type="checkbox"
-                        className="accent-brand"
-                        checked={checked}
-                        onChange={() => toggle(group.studyGroup)}
-                      />
-                      <span className="font-semibold">{placementLabel(group.studyGroup)}</span>
+
+      {data.term.deadlinePassed && <p className="px-4 py-2 text-sm text-muted">
+        You can still compare tutorials or <Link to="/student/my-swap-requests" className="font-semibold text-brand underline">view your past requests</Link>.
+      </p>}
+        {groups.length > 0 && (!reviewing || browseOnly) && (
+          <TutorialList>
+            {browseOnly && <summary className="cursor-pointer px-4 py-3 font-semibold">Compare matching tutorials ({groups.length})</summary>}
+
+            {canSubmit && <div className="panel-header"><h2>1. Choose tutorials</h2></div>}
+            <div className="panel-body">
+              <p className="mb-2 text-sm text-muted">{canSubmit && 'Select one or more tutorials. '}Matching courses: {data.courseCodes.join(', ')}.</p>
+              {groups.map(group => (
+                <div key={group.studyGroup} className="border-t border-line py-2">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <label className="flex items-center gap-2">
+                      {canSubmit && <input type="checkbox" className="accent-brand" checked={selected.includes(group.studyGroup)} onChange={() => toggle(group.studyGroup)} />}
+                      <strong>{placementLabel(group.studyGroup)}</strong>
                     </label>
-                  )
-                })}
-              </div>
-            </fieldset>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-muted">Preview a group's schedule:</span>
-              {groups.map((group) => (
-                <button
-                  key={group.studyGroup}
-                  type="button"
-                  className={`btn btn-sm ${previewGroup === group.studyGroup ? 'btn-primary' : 'btn-secondary'}`}
-                  aria-pressed={previewGroup === group.studyGroup}
-                  onClick={() => setPreviewGroup(previewGroup === group.studyGroup ? null : group.studyGroup)}
-                >
-                  T{group.studyGroup}
-                </button>
+                    <button type="button" className="btn btn-secondary btn-sm" aria-expanded={previewGroup === group.studyGroup}
+                      onClick={() => setPreviewGroup(previewGroup === group.studyGroup ? null : group.studyGroup)}>
+                      {previewGroup === group.studyGroup ? 'Hide timetable' : 'View timetable'}
+                    </button>
+                  </div>
+                  {previewGroup === group.studyGroup && <div className="mt-3 space-y-2">
+                    <p>{groupForTutorial(group.studyGroup) === groupForTutorial(data.currentGroup) ? 'Same lecture group' : 'Different lecture group'}</p>
+                    <DaysOffSummary daysOff={group.daysOff} />
+                    <WeeklySchedule sessions={group.sessions} />
+                  </div>}
+                </div>
               ))}
+              {canSubmit && <button type="button" className={buttonPrimary} disabled={!selected.length}
+                onClick={() => { setSubmitError(null); setReviewing(true) }}>
+                Review selection
+              </button>}
             </div>
-
-            {preview && (
-              <section className="space-y-3" aria-label={`Tutorial ${preview.studyGroup} schedule`}>
-                <h3 className="font-bold">{placementLabel(preview.studyGroup)}: weekly schedule</h3>
-                <DaysOffSummary daysOff={preview.daysOff} />
-                <WeeklySchedule sessions={preview.sessions} showLegend={false} />
-              </section>
-            )}
-
-            {submitError && <ErrorNotice error={submitError} />}
-
-            <button type="submit" className={buttonPrimary} disabled={submitting || selected.length === 0}>
-              {submitting ? 'Submitting…' : `Submit swap request${selected.length ? ` (${selected.length})` : ''}`}
-            </button>
-          </form>
+          </TutorialList>
         )}
+
+        {reviewing && canSubmit && <form className="panel-body space-y-3" onSubmit={submit}>
+          <h2 className="font-semibold">2. Review your request</h2>
+          <dl className="space-y-1 text-sm">
+            <dt className="text-muted">Tutorials you would switch to</dt>
+            {selected.map(group => <dd key={group} className="font-semibold">{placementLabel(group)}</dd>)}
+          </dl>
+          {submitError && <ErrorNotice error={submitError} />}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-secondary" disabled={submitting} onClick={() => setReviewing(false)}>Change selection</button>
+            <button type="submit" className={buttonPrimary} disabled={submitting}>{submitting ? 'Submitting...' : 'Submit swap request'}</button>
+          </div>
+        </form>}
 
         {!data.activeRequest && !data.term.deadlinePassed && groups.length === 0 && (
           <EmptyState title="No tutorial matches your courses">
@@ -196,10 +177,7 @@ function TermSwapForm({ studentId, termId, term }) {
           </EmptyState>
         )}
 
-        <p className="text-sm text-muted">
-          Looking to help someone else? See <Link to="/student/swap-requests" className="font-medium text-brand underline">open swap requests</Link> you could complete.
-        </p>
-      </div>
-    </>
+
+    </div>
   )
 }

@@ -203,8 +203,6 @@ export default function ManageCatalogPage() {
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [prereqPick, setPrereqPick] = useState('');
-  const [majorInput, setMajorInput] = useState('');
   const [toDelete, setToDelete] = useState(null);
 
   const [imp, setImp] = useState(null);
@@ -262,8 +260,6 @@ export default function ManageCatalogPage() {
     );
     setErrors({});
     setFormError('');
-    setPrereqPick('');
-    setMajorInput('');
   };
   const closeForm = () => { setForm(null); setEditingId(null); };
 
@@ -288,21 +284,6 @@ export default function ManageCatalogPage() {
     const next = { ...form, [k]: v };
     setForm(next);
     if (Object.keys(errors).length) setErrors(check(next));
-  };
-
-  const addMajor = () => {
-    const major = majorInput.trim();
-    if (!major) return;
-
-    const exists = form.facultyMajor.some(
-      (m) => m.toLowerCase() === major.toLowerCase()
-    );
-
-    if (!exists) {
-      setField('facultyMajor', [...form.facultyMajor, major]);
-    }
-
-    setMajorInput('');
   };
 
   const toggleSeason = (season) => {
@@ -525,91 +506,62 @@ export default function ManageCatalogPage() {
               <Field label="Course name" error={errors.name}>
                 <input value={form.name} onChange={(e) => setField('name', e.target.value)} className={inputCls(errors.name)} />
               </Field>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Course type">
                   <select value={form.courseType} onChange={(e) => setField('courseType', e.target.value)} className={inputCls()}>
                     {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                   </select>
                 </Field>
-                <Field label="Faculty / majors" error={errors.facultyMajor}>
-                  <div className="space-y-2">
-                    <div className="flex gap-2">
-                      <select value={majorInput} onChange={(event) => setMajorInput(event.target.value)} className={inputCls(errors.facultyMajor)} aria-label="Faculty or major">
-                        <option value="">Choose a major</option>
-                        {majors.filter((major) => !form.facultyMajor.includes(major)).map((major) => <option key={major} value={major}>{major}</option>)}
-                      </select>
-                      <button
-                        type="button"
-                        onClick={addMajor}
-                        className="btn btn-primary"
-                      >
-                        Add
-                      </button>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      {form.facultyMajor.length === 0 && (
-                        <span className="text-sm text-muted">No majors selected</span>
-                      )}
-                      {form.facultyMajor.map((major) => (
-                        <span
-                          key={major}
-                          className="cm-pop inline-flex items-center gap-1.5 pl-3 pr-2 py-1 rounded-full bg-surface border border-line text-sm text-ink"
-                        >
-                          {major}
-                          <button
-                            type="button"
-                            aria-label={`Remove ${major}`}
-                            onClick={() =>
-                              setField(
-                                'facultyMajor',
-                                form.facultyMajor.filter((m) => m !== major)
-                              )
-                            }
-                            className="text-muted hover:text-danger text-lg leading-none"
-                          ><Icon name="close" className="size-4" /></button>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </Field>
-
                 <Field label="Recommended semester">
                   <select value={form.recommendedSemester} onChange={(e) => setField('recommendedSemester', e.target.value)} className={inputCls()}>
                     {SEMESTERS.map((s) => <option key={s} value={s}>Semester {s}</option>)}
                   </select>
                 </Field>
 
-                <Field label="Offering seasons" error={errors.offeringSeason}>
-                  <div className="rounded-lg border border-line bg-surface px-3 py-2 space-y-2">
-                    {SEASONS.map((season) => (
-                      <label key={season} className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={form.offeringSeason.includes(season)}
-                          onChange={() => toggleSeason(season)}
-                          className="accent-brand"
-                        />
-                        <span className="text-sm text-ink">{season}</span>
-                      </label>
-                    ))}
-                  </div>
-                </Field>
               </div>
 
-              <div>
-                <span className="block text-sm font-medium text-ink mb-1">Prerequisites</span>
-                <div className="flex gap-2">
-                  <select value={prereqPick} onChange={(e) => setPrereqPick(e.target.value)} className={inputCls()}>
-                    <option value="">Select a course…</option>
-                    {prereqOptions.map((c) => <option key={c._id} value={c._id}>{c.courseCode} – {c.name}</option>)}
-                  </select>
-                  <button type="button" disabled={!prereqPick}
-                    onClick={() => { setField('prerequisites', [...form.prerequisites, prereqPick]); setPrereqPick(''); }}
-                    className="btn btn-primary">Add</button>
+              <fieldset>
+                <legend className="mb-1 text-sm font-semibold text-ink">Majors that take this course</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {[...form.facultyMajor, ...majors.filter(major =>
+                    !form.facultyMajor.some(selected => selected.toLowerCase() === major.toLowerCase())
+                  )].sort().map(major => (
+                    <label key={major} className="flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm has-checked:border-brand has-checked:bg-brand-soft">
+                      <input type="checkbox" className="accent-brand" checked={form.facultyMajor.includes(major)}
+                        onChange={event => setField('facultyMajor', event.target.checked
+                          ? [...form.facultyMajor, major]
+                          : form.facultyMajor.filter(selected => selected !== major))} />
+                      {major}
+                    </label>
+                  ))}
                 </div>
-                <div className="flex flex-wrap gap-2 mt-3">
-                  {form.prerequisites.length === 0 && <span className="text-sm text-muted">No prerequisites</span>}
+                {errors.facultyMajor && <p className="mt-1 text-xs text-danger">{errors.facultyMajor}</p>}
+              </fieldset>
+
+              <fieldset>
+                <legend className="mb-1 text-sm font-semibold text-ink">Seasons offered</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {SEASONS.map(season => (
+                    <label key={season} className="flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm has-checked:border-brand has-checked:bg-brand-soft">
+                      <input type="checkbox" className="accent-brand" checked={form.offeringSeason.includes(season)}
+                        onChange={() => toggleSeason(season)} />
+                      {season}
+                    </label>
+                  ))}
+                </div>
+                {errors.offeringSeason && <p className="mt-1 text-xs text-danger">{errors.offeringSeason}</p>}
+              </fieldset>
+
+              <div className="border-t border-line pt-3">
+                <Field label="Prerequisite courses (optional)">
+                  <select value="" onChange={event => {
+                    if (event.target.value) setField('prerequisites', [...form.prerequisites, event.target.value]);
+                  }} className={inputCls()}>
+                    <option value="">Choose a prerequisite to add</option>
+                    {prereqOptions.map(course => <option key={course._id} value={course._id}>{course.courseCode} &ndash; {course.name}</option>)}
+                  </select>
+                </Field>
+                <div className="flex flex-wrap gap-2 empty:hidden mt-2">
                   {form.prerequisites.map((p) => (
                     <span key={p} className="cm-pop inline-flex items-center gap-1.5 pl-3 pr-2 py-1 rounded-full bg-surface border border-line text-sm text-ink">
                       {byId.get(p)?.courseCode || p}
