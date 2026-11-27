@@ -1,4 +1,5 @@
 import AdvisingInfoCard from '../features/student-details/AdvisingInfoCard'
+import { useAuth } from '../context/AuthContext'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import '../features/student-details/StudentSections.css'
@@ -136,6 +137,7 @@ function StudentView({ studentId, section }) {
 }
 
 function AdvisingStudents() {
+  const { user } = useAuth()
   const { studentId, section } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
@@ -181,7 +183,7 @@ function AdvisingStudents() {
 
   const plain = (values) => values.map((value) => ({ value, text: value }))
   const fields = [
-    { key: 'advisor', label: 'Advisor', all: 'All advisors', options: [{ value: 'me', text: 'My students' }, ...filterOptions.advisors.map((advisor) => ({ value: advisor.email, text: advisor.fullName || advisor.email }))] },
+    { key: 'advisor', label: 'Advisor', all: 'All advisors', options: [{ value: 'me', text: user?.fullName ? `My students (${user.fullName})` : 'My students' }, ...filterOptions.advisors.filter(advisor => advisor.email?.toLowerCase() !== user?.email?.toLowerCase()).map((advisor) => ({ value: advisor.email, text: advisor.fullName || advisor.email }))] },
     { key: 'major', label: 'Major', all: 'All majors', options: plain(filterOptions.majors) },
     { key: 'advisingReason', label: 'Advising reason', all: 'All reasons', options: plain(filterOptions.advisingReasons) },
     { key: 'scheduleStatus', label: 'Schedule status', all: 'All statuses', options: plain(filterOptions.scheduleStatuses) },

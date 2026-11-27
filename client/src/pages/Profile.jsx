@@ -29,18 +29,35 @@ export default function Profile() {
     return () => controller.abort()
   }, [reload])
 
+  const isAdministrator = profile?.role === 'administrator'
+
   const studentRows = profile?.role === 'student'
     ? STUDENT_ROWS.map(([label, get]) => [label, get(profile)]).filter(([, value]) => value !== undefined && value !== null && value !== '')
     : []
 
   return (
-    <div className="page profile-page">
+    <div className={`page profile-page${isAdministrator ? ' profile-page--admin' : ''}`}>
       <PageHeader title="My profile" />
 
       {loading ? <Loading label="Loading your profile…" />
         : error ? <ErrorNotice error={error} title="Your profile could not be loaded" onRetry={() => { setLoading(true); setReload((value) => value + 1) }} />
         : profile && (
         <div className="profile-sections">
+          {isAdministrator ? <section className="panel admin-profile-account" aria-label="Account information">
+            <div className="admin-profile-identity">
+              <span className="avatar" aria-hidden="true">{initialsOf(profile.fullName)}</span>
+              <div>
+                <h2>{profile.fullName}</h2>
+                <a className="admin-profile-email" href={`mailto:${profile.email}`}>
+                  <Icon name="mail" /><span>{profile.email}</span>
+                </a>
+              </div>
+            </div>
+            <dl className="admin-profile-details">
+              <div><dt>Role</dt><dd>{ROLE_LABELS[profile.role]}</dd></div>
+              <div><dt>Account status</dt><dd><AccountStatus active={profile.isActive} /></dd></div>
+            </dl>
+          </section> : (
           <section className="panel profile-summary" aria-label="Account information">
             <div className="profile-summary-head">
               <div className="profile-identity">
@@ -53,7 +70,7 @@ export default function Profile() {
               <div><dt>GUC email</dt><dd><a href={`mailto:${profile.email}`}><Icon name="mail" />{profile.email}</a></dd></div>
               {profile.role === 'ta' && <div><dt>Advising access</dt><dd>{profile.inAdvisingSystem ? 'Advisor in the advising system' : 'Not enrolled in the advising system'}</dd></div>}
             </dl>
-          </section>
+          </section>)}
 
           {profile.role === 'student' && <div className="profile-student-layout">
             <div className="profile-sections">
@@ -98,7 +115,7 @@ export default function Profile() {
               <AdvisorHistoryTable history={profile.advisingHistory || []} emptyText="You haven’t been assigned any students yet." />
             </section>
           )}
-          <p className="profile-help"><Icon name="info" />Contact an administrator to correct your details.</p>
+          {!isAdministrator && <p className="profile-help"><Icon name="info" />Contact an administrator to correct your details.</p>}
         </div>
       )}
     </div>

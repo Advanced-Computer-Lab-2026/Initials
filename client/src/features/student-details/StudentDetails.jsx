@@ -136,7 +136,9 @@ function StudentDetails() {
           <AdvisingInfoCard key={studentId} studentId={studentId} overviewOnly hideScheduleStatus initialTermId={term?.id} />
         </Suspense>}
       </section>
-      {currentStudent.studentType === 'Normal' && user?.role === 'coordinator' ? <Suspense fallback={<Loading label="Loading student scheduling..." />}>
+      {user?.role === 'administrator' ? <Suspense fallback={<Loading label="Loading student schedule..." />}>
+        <StudentScheduleSection key={studentId} studentId={studentId} studentType={currentStudent.studentType} initialTerm={term} />
+      </Suspense> : currentStudent.studentType === 'Normal' && user?.role === 'coordinator' ? <Suspense fallback={<Loading label="Loading student scheduling..." />}>
         <NormalStudentTabs key={studentId} student={currentStudent} term={term} onSaved={() => setReload(value => value + 1)} />
       </Suspense> : <nav className={`student-section-tiles${currentStudent.studentType === 'Normal' ? ' student-section-tiles--compact' : ''}`} aria-label="Student sections" style={{ '--student-tile-columns': Math.min(3, tiles.length) }}>
       {tiles.map(item => <Link key={item.id} to={`${homeUrl}/${item.id}`} state={returnState} className="student-section-tile">

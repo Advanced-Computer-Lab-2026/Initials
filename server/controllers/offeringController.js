@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { offeringConflicts } = require('../services/offeringConflicts');
 const Instructor = require('../models/Instructor');
 
 const Course = require('../models/Course');
@@ -1195,7 +1196,9 @@ const listOfferings = async (
                         -1
                 }).lean();
 
+        const conflicts = offeringConflicts(offerings);
         for (const offering of offerings) {
+            offering.conflicts = conflicts.get(String(offering._id)) || [];
             for (const slot of offering.slots || []) {
                 slot.remainingCapacity = slot.capacity - slot.assignedCount;
             }
@@ -1281,10 +1284,17 @@ const getOffering = async (
         }
 
 
+        const termOfferings = await CourseOffering.find({ term: offering.term._id })
+            .populate('course', 'courseCode')
+            .populate({ path: 'slots', populate: { path: 'instructor', select: 'fullName' } })
+            .lean();
+        const result = offering.toObject();
+        result.conflicts = offeringConflicts(termOfferings).get(String(offering._id)) || [];
+
         return res
             .status(200)
             .json(
-                offering
+                result
             );
 
 
@@ -1469,14 +1479,6 @@ const duplicateOfferings = async (
                 skipped.push({ course: course.courseCode, reason: 'Course offering already exists in target term.' });
                 continue;
             }
-            const newOffering = await CourseOffering.create({
-                course: sourceOffering.course,
-                term: targetTerm._id,
-                instructors: sourceOffering.instructors,
-                eligibleGroups: sourceOffering.eligibleGroups,
-                slots: [],
-                isPublished: false
-            });
             const slotsToCopy = sourceOffering.slots.map(id => slotById.get(String(id))).filter(Boolean);
             const copies = slotsToCopy.map(slot => {
                 const { type, groupNumber, day, startTime, endTime, room, capacity, instructor } = slot;
@@ -1499,8 +1501,22 @@ const duplicateOfferings = async (
             }
             // One insertion for all slots, retaining schema validation and resetting seats.
             const inserted = copies.length ? await Slot.insertMany(copies) : [];
-            newOffering.slots = inserted.map(slot => slot._id);
-            await newOffering.save();
+            let newOffering;
+            try {
+                newOffering = await CourseOffering.create({
+                    course: sourceOffering.course,
+                    term: targetTerm._id,
+                    instructors: sourceOffering.instructors,
+                    eligibleGroups: sourceOffering.eligibleGroups,
+                    slots: inserted.map(slot => slot._id),
+                    isPublished: false
+                });
+            } catch (error) {
+                if (inserted.length) {
+                    await Slot.deleteMany({ _id: { $in: inserted.map(slot => slot._id) } });
+                }
+                throw error;
+            }
             existingCourses.add(String(sourceOffering.course));
             copied.push({ course: course.courseCode, offeringId: newOffering._id });
         }
@@ -2405,6 +2421,21 @@ const setPublication = async (
             });
         }
 
+
+        if (isPublished) {
+            const termOfferings = await CourseOffering.find({ term: { $in: offerings.map(offering => offering.term) } })
+                .populate('course', 'courseCode')
+                .populate({ path: 'slots', populate: { path: 'instructor', select: 'fullName' } })
+                .lean();
+            const conflicts = offeringConflicts(termOfferings);
+            const blocking = offerings.flatMap(offering => conflicts.get(String(offering._id)) || []);
+            if (blocking.length) {
+                return res.status(400).json({
+                    message: 'Resolve room and instructor conflicts before publishing. ' + blocking[0].message,
+                    conflicts: blocking,
+                });
+            }
+        }
 
         /* =====================================================
            VALIDATE EACH OFFERING BEFORE CHANGING ANYTHING

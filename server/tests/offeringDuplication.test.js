@@ -28,7 +28,8 @@ test('duplication batches slot reads/writes while preserving conflicts, drafts, 
     ]);
   };
   Offering.create = async data => {
-    const doc = { ...data, _id: 'copy', async save() { saved.push(this); } };
+    const doc = { ...data, _id: 'copy' };
+    saved.push(doc);
     assert.equal(data.isPublished, false);
     return doc;
   };

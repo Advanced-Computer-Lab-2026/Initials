@@ -392,14 +392,11 @@ export default function ManageTermsPage() {
                 </div>
               </section>
 
-              <section className="bg-surface rounded-xl border border-line p-4">
-                <h3 className="font-semibold text-ink mb-1">Preview</h3>
-                {formData.termStart && formData.termEnd && ts(formData.termEnd) > ts(formData.termStart) ? (
+              {formData.termStart && formData.termEnd && ts(formData.termEnd) > ts(formData.termStart) && (
+                <section className="bg-surface rounded-xl border border-line p-4" aria-label="Term timeline">
                   <TermTimeline term={formData} animate={false} />
-                ) : (
-                  <p className="text-sm text-muted">Pick the term start and end to see the timeline take shape.</p>
-                )}
-              </section>
+                </section>
+              )}
             </div>
 
             <div className="px-6 py-4 border-t border-line bg-page flex gap-3">

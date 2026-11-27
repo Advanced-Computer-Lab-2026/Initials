@@ -148,6 +148,9 @@ export default function ManageOfferingsPage() {
   const [instructors, setInstructors] = useState([]);
   const displayInstructor = (value) => instructorLabel(instructors.find((item) => item._id === getId(value)) || value);
   const [loading, setLoading] = useState(true);
+  const [publishingId, setPublishingId] = useState(null);
+  const [publicationError, setPublicationError] = useState(null);
+  const publicationInFlight = useRef(false);
   const [error, setError] = useState('');
   const setToast = (message) => notifyFeedback({ type: 'success', title: 'Done', message });
 
@@ -448,15 +451,32 @@ export default function ManageOfferingsPage() {
   };
 
   const togglePublication = async (offering) => {
+    if (publicationInFlight.current) return;
+    publicationInFlight.current = true;
+    setPublishingId(offering._id);
+    setPublicationError(null);
     try {
       await axios.patch(`${API}/publish`, {
         offeringIds: [offering._id],
         isPublished: !offering.isPublished,
-      });
+      }, { feedback: false });
       setToast(offering.isPublished ? 'Offering unpublished' : 'Offering published');
-      refreshOfferings();
+      setOfferings(current => current.map(item => item._id === offering._id
+        ? { ...item, isPublished: !offering.isPublished } : item));
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to change publication status.');
+      const conflicts = err.response?.data?.conflicts;
+      const message = conflicts?.length
+        ? 'Cannot publish. Resolve the timetable conflicts shown below.'
+        : (err.response?.data?.message || 'Publication status could not be changed. Try again.');
+      setPublicationError({ offeringId: offering._id, message });
+      setExpanded(offering._id);
+      if (conflicts?.length) {
+        setOfferings(current => current.map(item => item._id === offering._id
+          ? { ...item, conflicts } : item));
+      }
+    } finally {
+      publicationInFlight.current = false;
+      setPublishingId(null);
     }
   };
 
@@ -663,6 +683,7 @@ export default function ManageOfferingsPage() {
                         }`}>
                           {offering.isPublished ? 'Published' : 'Draft'}
                         </span>
+                        {offering.conflicts?.length > 0 && <span className="font-semibold text-sm text-red-700">{offering.conflicts.length} timetable {offering.conflicts.length === 1 ? 'conflict' : 'conflicts'}</span>}
                       </div>
                       <p className="text-sm text-muted">{termLabel(offering.term)}</p>
                     </button>
@@ -670,9 +691,13 @@ export default function ManageOfferingsPage() {
                     <div className="flex flex-wrap gap-2">
                       <button
                         onClick={() => togglePublication(offering)}
+                        disabled={publishingId !== null}
+                        aria-busy={publishingId === offering._id}
                         className="btn btn-secondary btn-sm"
                       >
-                        {offering.isPublished ? 'Unpublish' : 'Publish'}
+                        {publishingId === offering._id
+                          ? (offering.isPublished ? 'Unpublishing...' : 'Publishing...')
+                          : (offering.isPublished ? 'Unpublish' : 'Publish')}
                       </button>
                       <button
                         onClick={() => openEditOffering(offering)}
@@ -709,8 +734,41 @@ export default function ManageOfferingsPage() {
                   </div>
                 </div>
 
+                {publicationError?.offeringId === offering._id && !offering.conflicts?.length && (
+                  <div role="alert" className="mx-5 mb-4 flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
+                    <Icon name="alert" className="mt-0.5 size-4 shrink-0" />
+                    <p>{publicationError.message}</p>
+                  </div>
+                )}
+
                 {isOpen && (
                   <div className="of-pop border-t border-line bg-paper p-5 space-y-5">
+                    {offering.conflicts?.length > 0 && <section aria-label="Timetable conflicts">
+                      <div className="mb-3 flex flex-wrap items-center gap-2">
+                        <Icon name="alert" className="size-4 text-brand" />
+                        <h3 className="font-semibold text-ink">Resolve before publishing</h3>
+                        <span className="rounded-full border border-brand/30 bg-brand-soft px-2.5 py-0.5 text-sm font-semibold text-brand">{offering.conflicts.length} {offering.conflicts.length === 1 ? 'conflict' : 'conflicts'}</span>
+                      </div>
+                      <div className="grid items-start gap-3 xl:grid-cols-2">
+                        {offering.conflicts.map((conflict, index) => (
+                          <article key={conflict.id || index} className="overflow-hidden rounded-lg border border-brand/40 border-l-4 border-l-brand bg-surface text-sm">
+                            {conflict.sessions ? <>
+                              <header className="border-b border-brand/20 bg-brand-soft px-4 py-2">
+                                <h4 className="font-bold text-ink">{conflict.resources.join(' and ')}</h4>
+                              </header>
+                              <ul className="divide-y divide-line px-4">
+                                {conflict.sessions.map(session => (
+                                  <li key={session.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
+                                    <p><strong>{session.courseCode}</strong> <span className="capitalize">{session.type} {session.groupNumber}</span></p>
+                                    <p className="font-medium text-ink tabular-nums">{session.day} {session.startTime}&ndash;{session.endTime}</p>
+                                  </li>
+                                ))}
+                              </ul>
+                            </> : <p className="px-4 py-3">{conflict.message}</p>}
+                          </article>
+                        ))}
+                      </div>
+                    </section>}
                     <div className="grid md:grid-cols-2 gap-5">
                       <section>
                         <h3 className="font-semibold text-ink mb-2">Teaching team</h3>

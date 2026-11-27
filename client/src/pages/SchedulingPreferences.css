@@ -38,8 +38,9 @@
 .preference-subheading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .preference-subheading h3 { display: flex; align-items: center; gap: 5px; font-size: .78rem; font-weight: 500; }
 .preference-subheading h3 svg { width: 14px; height: 14px; color: var(--text-muted); }
-.preference-add { display: flex; align-items: center; gap: 3px; padding: 6px; border: 0; border-radius: 5px; background: transparent; color: var(--accent); font-size: .69rem; font-weight: 500; }
-.preference-add:hover { background: var(--accent-soft); }
+.preference-add { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; gap: 5px; min-height: 38px; padding: 6px 10px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: .75rem; font-weight: 600; }
+.preference-add:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.preference-add:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .preference-add svg { width: 14px; height: 14px; }
 .preference-time-empty { padding: 13px 10px; color: var(--text-muted); background: var(--bg-page); border-radius: 7px; font-size: .71rem; }
 .preference-time-list { display: grid; gap: 10px; }
