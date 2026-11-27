@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Icon from '../Icon'
 import { ReviewPanel } from '../staff-records/RecordControls'
-import { PageHeader } from '../ui'
+import { Notice, PageHeader } from '../ui'
 import DecisionDialog from './DecisionDialog'
 import ExtraHoursHistory from './ExtraHoursHistory'
 import WithdrawDialog from './WithdrawDialog'
@@ -41,10 +41,18 @@ export default function ExtraHoursDetails({
   canWithdraw = false,
   viewerRole = 'coordinator',
   fullPage = false,
+  feedback,
 }) {
   const [pendingDecision, setPendingDecision] = useState(null)
   const [withdrawing, setWithdrawing] = useState(false)
+  const feedbackRef = useRef(null)
   const dialogOpen = Boolean(pendingDecision) || withdrawing
+
+  useEffect(() => {
+    if (!feedback) return
+    feedbackRef.current?.focus({ preventScroll: true })
+    feedbackRef.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [feedback])
 
   useEffect(() => {
     if (canDecide || fullPage) return
@@ -98,32 +106,52 @@ export default function ExtraHoursDetails({
     </Section>
   </>
 
-  if (canDecide && pendingDecision) {
-    return <DecisionDialog request={request} decision={pendingDecision} onCancel={() => setPendingDecision(null)}
-      onDone={(updated, message) => {
-        setPendingDecision(null)
-        onDecided(updated, message)
-      }}
-      onConflict={onConflict} />
-  }
-
-  if (canDecide) return <>
+  if (canDecide || fullPage) return <div className="eh-request-details">
     <button type="button" className="back-link" onClick={onClose}><Icon name="arrow-left" />Back to extra-hours requests</button>
     <PageHeader title="Extra-hours request" description={[personLabel(student), student?.studentId].filter(Boolean).join(' · ')} actions={<DecisionBadge decision={request.decision} />} />
-    <div className="staff-review-grid">{facts}</div>
-    {request.decision === 'Pending' && <div className="form-actions">
-      <button type="button" className="btn btn-primary" onClick={() => setPendingDecision('Approved')}>Approve</button>
-      <button type="button" className="btn btn-danger" onClick={() => setPendingDecision('Rejected')}>Reject</button>
-    </div>}
-  </>
-
-  if (fullPage) return <>
-    <button type="button" className="back-link" onClick={onClose}><Icon name="arrow-left" />Back to extra-hours requests</button>
-    <PageHeader title="Extra-hours request" description={[personLabel(student), student?.studentId].filter(Boolean).join(' · ')} actions={<DecisionBadge decision={request.decision} />} />
-    <div className="staff-review-grid">{facts}</div>
-    {canWithdraw && request.decision === 'Pending' && <div className="form-actions"><button type="button" className="btn btn-danger" onClick={() => setWithdrawing(true)}>Withdraw request</button></div>}
+    {feedback && <div ref={feedbackRef} tabIndex={-1} className="eh-details-feedback"><Notice tone="success">{feedback}</Notice></div>}
+    <ReviewPanel title="Request details">
+      <dl className="eh-details-facts">
+        <div><dt>Student ID</dt><dd>{student?.studentId || '—'}</dd></div>
+        <div><dt>Student email</dt><dd>{student?.email || '—'}</dd></div>
+        <div><dt>Advisor</dt><dd>{personLabel(request.advisor)}</dd></div>
+        <div><dt>Academic term</dt><dd>{termLabel(request.term) || 'Not set'}</dd></div>
+        <div><dt>Submitted</dt><dd>{formatDate(request.createdAt)}</dd></div>
+      </dl>
+    </ReviewPanel>
+    <div className="eh-details-columns">
+      <div className="eh-details-main">
+        <ReviewPanel title="Course costs"><CostTable courses={request.courses} totalHours={request.totalHours} totalCost={request.totalCost} /></ReviewPanel>
+        <ReviewPanel title="Eligibility summary"><EligibilitySummary eligibility={request.eligibility} /></ReviewPanel>
+        <ReviewPanel title="History"><ExtraHoursHistory requestId={request.id} viewerRole={viewerRole} refreshKey={`${request.decision}|${request.settlementOption}|${request.settlementStatus}`} /></ReviewPanel>
+      </div>
+      <div className="eh-details-aside">
+        <ReviewPanel title={canDecide && request.decision === 'Pending' ? 'Your decision' : 'Decision'}>
+          {canDecide && request.decision === 'Pending' ? pendingDecision ? (
+            <DecisionDialog embedded key={pendingDecision} request={request} decision={pendingDecision}
+              onCancel={() => setPendingDecision(null)} onConflict={onConflict}
+              onDone={(updated, message) => { setPendingDecision(null); onDecided(updated, message) }} />
+          ) : <div className="eh-decision-choices">
+            <button type="button" className="btn btn-primary" onClick={() => setPendingDecision('Approved')}><Icon name="check" />Approve</button>
+            <button type="button" className="btn btn-danger" onClick={() => setPendingDecision('Rejected')}><Icon name="close" />Reject</button>
+          </div> : <dl className="eh-details-decision">
+            <div><dt>Status</dt><dd><DecisionBadge decision={request.decision} /></dd></div>
+            <div><dt>Response note</dt><dd>{request.decisionNote || '—'}</dd></div>
+            <div><dt>Decided by</dt><dd>{personLabel(request.decidedBy)}</dd></div>
+            <div><dt>Decided on</dt><dd>{formatDate(request.decidedAt)}</dd></div>
+          </dl>}
+          {canWithdraw && request.decision === 'Pending' && <div className="eh-decision-choices"><button type="button" className="btn btn-danger" onClick={() => setWithdrawing(true)}>Withdraw request</button></div>}
+        </ReviewPanel>
+        <ReviewPanel title="Payment">
+          <dl className="eh-details-decision">
+            <div><dt>Payment option</dt><dd>{optionLabel(request.settlementOption)}</dd></div>
+            <div><dt>Payment status</dt><dd><SettlementBadge status={request.settlementStatus} /></dd></div>
+          </dl>
+        </ReviewPanel>
+      </div>
+    </div>
     {withdrawing && <WithdrawDialog request={request} onCancel={() => setWithdrawing(false)} onDone={(updated, message) => { setWithdrawing(false); onDecided(updated, message) }} onConflict={onConflict} />}
-  </>
+  </div>
 
   return (
     <div

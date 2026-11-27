@@ -31,23 +31,25 @@ export function CostTable({ courses = [], totalHours, totalCost }) {
         <caption>Cost of the requested courses</caption>
         <thead>
           <tr>
-            <th>Course</th>
+            <th className="extra-cost-course">Course</th>
             <th className="num">Credit hours</th>
-            <th className="num">Requested extra hours</th>
-            <th>Repeat or new</th>
-            <th className="num">Price per hour (EGP)</th>
+            <th className="num">Extra hours</th>
+            <th>Type</th>
+            <th className="num">Rate (EGP/h)</th>
             <th className="num">Subtotal (EGP)</th>
           </tr>
         </thead>
         <tbody>
           {courses.map((row, index) => (
             <tr key={`${row.courseId ?? row.course?.id ?? 'course'}-${index}`}>
-              <td>{courseLabel(row)}</td>
-              <td className="num">{formatNumber(row.creditHours)}</td>
-              <td className="num">{formatNumber(row.requestedHours ?? row.creditHours)}</td>
-              <td>{row.isRepeat ? 'Repeat' : 'New'}</td>
-              <td className="num">{formatNumber(row.pricePerHour)}</td>
-              <td className="num">{formatNumber(row.subtotal)}</td>
+              <td className="extra-cost-course"><strong>{row.courseCode ?? row.course?.courseCode ?? courseLabel(row)}</strong>
+                {(row.name ?? row.course?.name) && <span>{row.name ?? row.course?.name}</span>}
+              </td>
+              <td className="num" data-label="Credit hours">{formatNumber(row.creditHours)}</td>
+              <td className="num" data-label="Extra hours">{formatNumber(row.requestedHours ?? row.creditHours)}</td>
+              <td data-label="Type">{row.isRepeat ? 'Repeat' : 'New'}</td>
+              <td className="num" data-label="Rate (EGP/h)">{formatNumber(row.pricePerHour)}</td>
+              <td className="num" data-label="Subtotal (EGP)">{formatNumber(row.subtotal)}</td>
             </tr>
           ))}
         </tbody>
@@ -55,10 +57,10 @@ export function CostTable({ courses = [], totalHours, totalCost }) {
           <tr>
             <th scope="row">Total</th>
             <td />
-            <td className="num">{formatNumber(totalHours)}</td>
+            <td className="num" data-label="Extra hours">{formatNumber(totalHours)}</td>
             <td />
             <td />
-            <td className="num"><strong>{formatEGP(totalCost)}</strong></td>
+            <td className="num" data-label="Total cost"><strong>{formatEGP(totalCost)}</strong></td>
           </tr>
         </tfoot>
       </table>

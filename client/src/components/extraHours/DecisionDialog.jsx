@@ -1,21 +1,29 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ReviewPanel } from '../staff-records/RecordControls'
-import { PageHeader } from '../ui'
+import { Notice, PageHeader } from '../ui'
 import api from '../../api/axios'
 import { CostTable, EligibilitySummary } from './ExtraHoursUi'
 import { MAX_NOTE_LENGTH, apiErrorMessage, formatEGP } from './extraHoursFormat'
 
 const CONFLICT_MESSAGE = 'Already decided by another coordinator. The list has been reloaded.'
 
-export default function DecisionDialog({ request, decision, onCancel, onDone, onConflict }) {
+export default function DecisionDialog({ request, decision, onCancel, onDone, onConflict, embedded = false }) {
   const [note, setNote] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState(null)
   const [conflict, setConflict] = useState(false)
+  const noteId = useId()
+  const feedback = useRef(null)
 
   const approving = decision === 'Approved'
   const trimmedLength = note.trim().length
   const canConfirm = !sending && !conflict && trimmedLength > 0 && trimmedLength <= MAX_NOTE_LENGTH
+
+  useEffect(() => {
+    if (!error) return
+    feedback.current?.focus({ preventScroll: true })
+    feedback.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [error])
 
   useEffect(() => {
     function onKeyDown(event) {
@@ -30,7 +38,7 @@ export default function DecisionDialog({ request, decision, onCancel, onDone, on
     setSending(true)
     setError(null)
     try {
-      const { data } = await api.patch(`/extra-hours/${request.id}/decision`, { decision, note: note.trim() })
+      const { data } = await api.patch(`/extra-hours/${request.id}/decision`, { decision, note: note.trim() }, { feedback: false })
       onDone(data.request, data.message)
     } catch (err) {
       const status = err.response?.status
@@ -48,58 +56,47 @@ export default function DecisionDialog({ request, decision, onCancel, onDone, on
     }
   }
 
-  return (
-    <>
-      <PageHeader title={approving ? 'Approve extra hours' : 'Reject extra hours'} description={request.student?.fullName} />
-      <div className="staff-review-grid">
-        <ReviewPanel title="Itemized cost">
-          <CostTable courses={request.courses} totalHours={request.totalHours} totalCost={request.totalCost} />
-        </ReviewPanel>
-        <ReviewPanel title="Eligibility summary">
-          <EligibilitySummary eligibility={request.eligibility} />
-          {approving && (
-            <p className="muted" style={{ margin: '8px 0 0', fontSize: 14 }}>
-              When you confirm, the server re-checks eligibility with the student&apos;s current data.
-            </p>
-          )}
-        </ReviewPanel>
-      </div>
-      <ReviewPanel title="Confirm your decision">
-        <p className="section-note">{approving
-          ? `The student can use the extra hours after paying ${formatEGP(request.totalCost)} or deferring the charge.`
-          : 'The student will receive your reason for rejecting this request.'}</p>
-        <label className="field">
-          Note to the student (required)
+  const form = <form className="eh-decision-form" aria-busy={sending} onSubmit={event => { event.preventDefault(); handleConfirm() }}>
+        <p className="eh-decision-context">{approving
+          ? `${formatEGP(request.totalCost)} — payment or confirmed deferral is required before using the hours.`
+          : 'Your response will be sent to the student.'}</p>
+        <label className="field" htmlFor={noteId}>
+          <span className="eh-note-heading">{approving ? 'Approval note' : 'Reason for rejection'} <span>(required)</span></span>
           <textarea
+            id={noteId}
+            aria-describedby={`${noteId}-count`}
             rows={3}
             value={note}
             maxLength={MAX_NOTE_LENGTH}
             onChange={(e) => setNote(e.target.value)}
             disabled={sending || conflict}
             autoFocus
+            placeholder={approving ? 'Explain your approval' : 'Explain why this request is rejected'}
           />
           <span
-            className="muted" style={{ alignSelf: 'flex-end', fontSize: 13, fontWeight: 400 }}
-            aria-live="polite"
+            id={`${noteId}-count`}
+            className="eh-note-count"
           >
             {note.length} / {MAX_NOTE_LENGTH}
           </span>
         </label>
 
         {error && (
-          <div role="alert" className="text-danger" style={{ fontSize: 14 }}>
-            <strong>{error.message}</strong>
+          <div ref={feedback} tabIndex={-1} className="eh-decision-feedback">
+            <Notice tone="error" title="Decision could not be saved">
+            <p>{error.message}</p>
             {error.reasons?.length > 0 && (
-              <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
+              <ul>
                 {error.reasons.map((reason) => (
                   <li key={reason}>{reason}</li>
                 ))}
               </ul>
             )}
+            </Notice>
           </div>
         )}
 
-        <div className="form-actions">
+        <div className="eh-decision-actions">
           <button
             type="button"
             className="btn btn-secondary"
@@ -119,7 +116,17 @@ export default function DecisionDialog({ request, decision, onCancel, onDone, on
             </button>
           )}
         </div>
-      </ReviewPanel>
+      </form>
+
+  if (embedded) return form
+  return (
+    <>
+      <PageHeader title={approving ? 'Approve extra hours' : 'Reject extra hours'} description={request.student?.fullName} />
+      <div className="staff-review-grid">
+        <ReviewPanel title="Itemized cost"><CostTable courses={request.courses} totalHours={request.totalHours} totalCost={request.totalCost} /></ReviewPanel>
+        <ReviewPanel title="Eligibility summary"><EligibilitySummary eligibility={request.eligibility} /></ReviewPanel>
+      </div>
+      <ReviewPanel title="Confirm your decision">{form}</ReviewPanel>
     </>
   )
 }

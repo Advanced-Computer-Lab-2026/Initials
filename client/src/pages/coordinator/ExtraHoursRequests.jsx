@@ -32,18 +32,11 @@ export default function ExtraHoursRequests() {
   const [advisorsStatus, setAdvisorsStatus] = useState('loading')
   const [selectedId, setSelectedId] = useState(null)
   const [notice, setNotice] = useState('')
-  const [studentIdInput, setStudentIdInput] = useState(searchParams.get('studentId') ?? '')
   const [studentIdError, setStudentIdError] = useState('')
 
   const values = Object.fromEntries(FILTER_KEYS.map((key) => [key, searchParams.get(key) ?? '']))
   const studentId = searchParams.get('studentId') ?? ''
   const anyFilter = Boolean(studentId) || FILTER_KEYS.some((key) => values[key])
-
-  const [syncedStudentId, setSyncedStudentId] = useState(studentId)
-  if (syncedStudentId !== studentId) {
-    setSyncedStudentId(studentId)
-    setStudentIdInput(studentId)
-  }
 
   useEffect(() => {
     if (!isCoordinator) return undefined
@@ -102,11 +95,10 @@ export default function ExtraHoursRequests() {
     setSearchParams(next)
   }
 
-  function handleSearch(event) {
-    event.preventDefault()
-    const trimmed = studentIdInput.trim()
+  function handleSearch(value) {
+    const trimmed = value.trim()
     if (trimmed && !STUDENT_ID_PATTERN.test(trimmed)) {
-      setStudentIdError('Student ID must look like 64-12345.')
+      setStudentIdError('Enter a complete student ID, such as 66-2011.')
       return
     }
     setStudentIdError('')
@@ -114,7 +106,6 @@ export default function ExtraHoursRequests() {
   }
 
   function clearAll() {
-    setStudentIdInput('')
     setStudentIdError('')
     setNotice('')
     setSearchParams(new URLSearchParams())
@@ -131,6 +122,10 @@ export default function ExtraHoursRequests() {
 
   const handleConflict = useCallback(() => setReloadKey((key) => key + 1), [])
   const closeDetails = useCallback(() => setSelectedId(null), [])
+  function openDetails(id) {
+    setNotice('')
+    setSelectedId(id)
+  }
 
   if (!isCoordinator) {
     return (
@@ -142,8 +137,7 @@ export default function ExtraHoursRequests() {
 
   const selected = result?.requests.find((r) => String(r.id) === String(selectedId)) ?? null
   if (selected) return <div className="page oversight-page staff-records">
-    {notice && <Notice tone="success">{notice}</Notice>}
-    <ExtraHoursDetails request={selected} canDecide onClose={closeDetails} onDecided={handleDecided} onConflict={handleConflict} />
+    <ExtraHoursDetails request={selected} feedback={notice} canDecide onClose={closeDetails} onDecided={handleDecided} onConflict={handleConflict} />
   </div>
   const total = result?.total ?? 0
   const page = result?.page ?? 1
@@ -161,23 +155,10 @@ export default function ExtraHoursRequests() {
   return (
     <div className="page oversight-page staff-records">
       <PageHeader title="Extra-hours requests" description="Select a request to review the hours, cost and payment status." />
-      <FilterBar search={studentId} fields={fields} onChange={(key, value) => updateParams({ [key]: value })} onClear={clearAll} toolbarContent={
-        <form className="staff-search" onSubmit={handleSearch}>
-            <input
-              aria-label="Student ID"
-              value={studentIdInput}
-              onChange={(e) => setStudentIdInput(e.target.value)}
-              placeholder="Student ID (e.g. 64-12345)"
-              type="search"
-              aria-invalid={Boolean(studentIdError)}
-              aria-describedby={studentIdError ? 'student-id-error' : undefined}
-            />
-          <button type="submit" className="btn btn-primary">
-            Search
-          </button>
-        </form>
-      } />
-      {studentIdError && <p id="student-id-error" role="alert" className="text-danger">{studentIdError}</p>}
+      <FilterBar search={studentId} onSearch={handleSearch} searchDelay={350} searchLabel="Student ID"
+        placeholder="Search by student ID (e.g. 66-2011)" fields={fields}
+        onChange={(key, value) => updateParams({ [key]: value })} onClear={clearAll} />
+      {studentIdError && <p role="status" className="section-note" style={{ marginBottom: 12 }}>{studentIdError}</p>}
       {advisorsStatus === 'error' && <Notice tone="error">The advisor filter could not be loaded.</Notice>}
 
       {notice && (
@@ -236,8 +217,8 @@ export default function ExtraHoursRequests() {
               </thead>
               <tbody>
                 {result.requests.map((request) => (
-                  <tr key={request.id} className="is-clickable" onClick={() => setSelectedId(request.id)}>
-                    <StudentCell student={request.student} label={`Open extra-hours request for ${request.student?.studentId}`} onOpen={() => setSelectedId(request.id)} />
+                  <tr key={request.id} className="is-clickable" onClick={() => openDetails(request.id)}>
+                    <StudentCell student={request.student} label={`Open extra-hours request for ${request.student?.studentId}`} onOpen={() => openDetails(request.id)} />
                     <td><strong>{request.totalHours} h</strong><span className="cell-sub">{formatEGP(request.totalCost)}</span></td>
                     <td><DecisionBadge decision={request.decision} /><span className="cell-sub">{formatDate(request.createdAt)}</span></td>
                     <td><SettlementBadge status={request.settlementStatus} /></td>

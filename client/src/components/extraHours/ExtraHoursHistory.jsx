@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import api from '../../api/axios'
-import { Loading } from '../ui'
+import { ErrorNotice, Loading } from '../ui'
 import { DecisionBadge, SettlementBadge } from './ExtraHoursUi'
 import { apiErrorMessage, formatDateTime, historyActorLabel, historyEventLabel } from './extraHoursFormat'
 
@@ -33,14 +33,7 @@ export default function ExtraHoursHistory({ requestId, viewerRole, refreshKey = 
     return <Loading label="Loading history..." />
   }
   if (status === 'error') {
-    return (
-      <div role="alert" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-        <span className="text-danger">{loaded.error}</span>
-        <button type="button" className="btn btn-secondary" onClick={() => setRetry((n) => n + 1)}>
-          Try again
-        </button>
-      </div>
-    )
+    return <ErrorNotice error={loaded.error} title="History could not be loaded" onRetry={() => setRetry(n => n + 1)} />
   }
   if (history.length === 0) {
     return <p className="muted" style={{ margin: 0 }}>No history yet.</p>
