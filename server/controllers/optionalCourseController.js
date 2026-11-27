@@ -5,7 +5,7 @@ const { Slot } = require('../models/Slot')
 const { getLatestActions } = require('../services/studentWorkflow')
 const { getWorkflowState } = require('../services/workflowStatus')
 const { eligibleOtherCourses } = require('../services/eligibleCourseService')
-const { validateMandatoryPriority, approvedHoursFor } = require('../services/mandatorySelectionService')
+const { validateMandatoryPriority, approvedHoursFor, courseAdditionMessage } = require('../services/mandatorySelectionService')
 const { validateBachelorCourses, extraHoursFor } = require('../services/bachelorProjectService')
 
 const conflict = message => Object.assign(new Error(message), { status: 409 })
@@ -44,6 +44,8 @@ async function changeOptionalCourse(req, res, next) {
         const bachelor = Boolean(schedule.bachelorProject?.season)
 
         if (!removing) {
+          const pendingPayment = student.studentType === 'Advising' ? courseAdditionMessage(selection, schedule, offering.course) : ''
+          if (pendingPayment) throw conflict(pendingPayment)
           if (!eligibleOtherCourses(student, term, selection, schedule).some(course => course.offeringId === id)) {
             throw conflict('This course is no longer eligible. Refresh the list to check its prerequisites, semester and published offering.')
           }

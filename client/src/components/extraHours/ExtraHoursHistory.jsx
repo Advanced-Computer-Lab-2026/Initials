@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import api from '../../api/axios'
+import { Loading } from '../ui'
 import { DecisionBadge, SettlementBadge } from './ExtraHoursUi'
 import { apiErrorMessage, formatDateTime, historyActorLabel, historyEventLabel } from './extraHoursFormat'
 
@@ -29,11 +30,7 @@ export default function ExtraHoursHistory({ requestId, viewerRole, refreshKey = 
   }, [requestId, refreshKey, retry])
 
   if (status === 'loading') {
-    return (
-      <p role="status" className="muted" style={{ margin: 0 }}>
-        Loading history…
-      </p>
-    )
+    return <Loading label="Loading history..." />
   }
   if (status === 'error') {
     return (
@@ -49,53 +46,16 @@ export default function ExtraHoursHistory({ requestId, viewerRole, refreshKey = 
     return <p className="muted" style={{ margin: 0 }}>No history yet.</p>
   }
 
-  return (
-    <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
-      {history.map((entry, index) => {
-        const actor = historyActorLabel(entry.by, viewerRole)
-        const last = index === history.length - 1
-        return (
-          <li
-            key={`${entry.at}-${entry.event}-${index}`}
-            style={{
-              position: 'relative',
-              padding: '0 0 16px 20px',
-              borderLeft: last ? '2px solid transparent' : '2px solid var(--border)',
-              marginLeft: 5,
-            }}
-          >
-            <span
-              aria-hidden="true"
-              style={{
-                position: 'absolute',
-                left: -7,
-                top: 3,
-                width: 12,
-                height: 12,
-                borderRadius: '50%',
-                backgroundColor: last ? 'var(--accent)' : 'var(--bg-input)',
-                border: '2px solid var(--accent)',
-              }}
-            />
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-              <strong>{historyEventLabel(entry)}</strong>
-              <DecisionBadge decision={entry.decision} />
-              <SettlementBadge status={entry.settlementStatus} />
-            </div>
-            <div className="muted" style={{ fontSize: 14, marginTop: 4 }}>
-              {formatDateTime(entry.at)}
-              {actor ? ` · by ${actor}` : ''}
-              {entry.reconstructed ? ' · rebuilt from saved dates' : ''}
-            </div>
-            {entry.note && (
-              <p style={{ margin: '6px 0 0', overflowWrap: 'anywhere' }}>
-                <span className="muted">Note: </span>
-                {entry.note}
-              </p>
-            )}
-          </li>
-        )
-      })}
-    </ol>
-  )
+  return <ol className="eh-history">
+    {history.map((entry, index) => {
+      const actor = historyActorLabel(entry.by, viewerRole)
+      return <li key={`${entry.at}-${entry.event}-${index}`}>
+        <div className="eh-history-heading"><strong>{historyEventLabel(entry)}</strong>
+          {entry.decision === 'Approved' && entry.settlementStatus !== 'NotApplicable' ? <SettlementBadge status={entry.settlementStatus} /> : <DecisionBadge decision={entry.decision} />}
+        </div>
+        <div className="eh-history-meta"><time dateTime={entry.at}>{formatDateTime(entry.at)}</time><span>{actor ? `By ${actor}` : ''}{entry.reconstructed ? ' (reconstructed from saved dates)' : ''}</span></div>
+        {entry.note && <p className="eh-history-note">{entry.note}</p>}
+      </li>
+    })}
+  </ol>
 }

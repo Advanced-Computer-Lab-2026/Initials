@@ -26,13 +26,21 @@ const withDetails = (text, p) => (p.details ? `${text} ${p.details}` : text);
 const who = (p) => p.studentName || 'A student';
 
 const EVENTS = {
+  PLAN_EXTRA_HOURS_PENDING: {
+    audience: 'coordinator', title: 'Graduation-plan extra hours',
+    message: p => withDetails(`${who(p)}'s plan needs your approval.`, p),
+  },
+  PLAN_EXTRA_HOURS_DECIDED: {
+    audience: 'advisor', title: 'Graduation-plan extra-hours decision',
+    message: p => withDetails(`${who(p)}'s graduation-plan extra hours were reviewed.`, p),
+  },
   // ---- Student notifications (Req. 117) ----
   SWAP_OPENED: {
     audience: 'student',
     studentTypes: NORMAL,
     title: 'Schedule swap request opened',
     message: (p) => withDetails('Your group-based schedule swap request is open.', p),
-    link: '/student/schedule',
+    link: '/student/swap-request',
   },
   SWAP_COMPLETED: {
     audience: 'student',
@@ -45,7 +53,7 @@ const EVENTS = {
     audience: 'student',
     studentTypes: ADVISING,
     title: 'Schedule ready for your review',
-    message: (p) => withDetails('Your advisor sent your schedule for review.', p),
+    message: (p) => withDetails('Your schedule is ready for review.', p),
     link: '/student/schedule',
   },
   SLOT_CHANGE_DECIDED: {
@@ -53,7 +61,7 @@ const EVENTS = {
     studentTypes: ADVISING,
     title: 'Slot-change request decided',
     message: (p) => withDetails('Your slot-change request has a decision.', p),
-    link: '/student/schedule',
+    link: '/student/slot-change-requests',
   },
   SCHEDULE_PROCESSED: {
     audience: 'student',
@@ -74,20 +82,27 @@ const EVENTS = {
     studentTypes: ADVISING,
     title: 'Extra-hours request decided',
     message: (p) => withDetails('Your extra-hours request has a decision.', p),
+    link: '/student/extra-hours',
   },
   PAYMENT_UPDATED: {
     audience: 'student',
     studentTypes: ADVISING,
     title: 'Payment update',
     message: (p) => withDetails('There is an update on your payment.', p),
-    link: '/wallet',
+    link: '/payments?view=history',
+  },
+  FINANCIAL_RECORD_UPDATED: {
+    audience: 'coordinator',
+    title: 'Financial record updated',
+    message: (p) => withDetails(`${who(p)}: extra-hours financial update.`, p),
+    link: '/extra-hours-financial-records',
   },
   CHARGE_DEFERRED: {
     audience: 'student',
     studentTypes: ADVISING,
     title: 'Charge deferred',
     message: (p) => withDetails('A charge was deferred to the next installment.', p),
-    link: '/wallet',
+    link: '/payments?view=history',
   },
   REFUND_ISSUED: {
     audience: 'student',
@@ -101,12 +116,14 @@ const EVENTS = {
     studentTypes: ADVISING,
     title: 'Graduation plan decision',
     message: (p) => withDetails('Your graduation plan has a decision.', p),
+    link: '/graduation-plan',
   },
   EXIT_EXAM_DECIDED: {
     audience: 'student',
     studentTypes: ADVISING,
     title: 'Exit-exam decision',
     message: (p) => withDetails('Your exit-exam request has a decision.', p),
+    link: '/graduation-plan',
   },
 
   // ---- Probation warning (Req. 118): in-app and email ----
@@ -131,13 +148,13 @@ const EVENTS = {
     audience: 'advisor',
     title: 'Slot-change request submitted',
     message: (p) => `${who(p)} submitted a slot-change request.`,
-    link: '/advisor/students',
+    link: '/advisor/slot-change-requests',
   },
   SLOT_CHANGE_WITHDRAWN: {
     audience: 'advisor',
     title: 'Slot-change request withdrawn',
     message: (p) => `${who(p)} withdrew a slot-change request.`,
-    link: '/advisor/students',
+    link: '/advisor/slot-change-requests',
   },
 
   // ---- Coordinator notifications (Req. 120) ----
@@ -145,25 +162,25 @@ const EVENTS = {
     audience: 'coordinator',
     title: 'Graduation plan submitted',
     message: (p) => withDetails(`${who(p)}'s graduation plan was submitted.`, p),
-    link: '/students',
+    link: '/coordinator/graduation-plans',
   },
   EXIT_EXAM_REQUESTED: {
     audience: 'coordinator',
     title: 'Exit-exam request needs action',
     message: (p) => withDetails(`${who(p)}'s exit-exam request needs your action.`, p),
-    link: '/students',
+    link: '/coordinator/exit-exams',
   },
   MANDATORY_REMOVAL_REQUESTED: {
     audience: 'coordinator',
     title: 'Mandatory-course removal needs action',
     message: (p) => withDetails(`${who(p)}'s mandatory-course removal request needs your action.`, p),
-    link: '/students',
+    link: '/coordinator/mandatory-removals',
   },
   EXTRA_HOURS_REQUESTED: {
     audience: 'coordinator',
     title: 'Extra-hours request needs action',
     message: (p) => withDetails(`${who(p)}'s extra-hours request needs your action.`, p),
-    link: '/students',
+    link: '/coordinator/extra-hours',
   },
   FINANCIAL_REVERSAL_REQUESTED: {
     audience: 'coordinator',
@@ -173,14 +190,15 @@ const EVENTS = {
   },
 
   // ---- Advisor / Coordinator reminder (Req. 121): in-app and email ----
-  // payload.advisorId targets the advisor of the open schedule; send it once per
-  // schedule with dedupeKey, e.g. `${studentId}:${deadlineISO}`.
+  // Summaries target one advisor or all coordinators, with a key per deadline window.
   ADVISING_DEADLINE_REMINDER: {
     audience: 'advisor',
     alsoNotify: 'coordinator',
     email: true,
     title: 'Advising deadline approaching',
-    message: (p) => withDetails(`${who(p)}'s schedule is still open before the advising deadline.`, p),
+    message: (p) => withDetails(Number.isInteger(p.openCount)
+      ? `${p.openCount} advising schedule${p.openCount === 1 ? '' : 's'} remain${p.openCount === 1 ? 's' : ''} open.`
+      : `${who(p)}'s schedule is still open before the advising deadline.`, p),
     link: '/advisor/students',
   },
 };

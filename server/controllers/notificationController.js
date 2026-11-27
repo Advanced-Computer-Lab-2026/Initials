@@ -8,7 +8,8 @@ async function getNotifications(req, res) {
       filter.isRead = false;
     }
 
-    const notifications = await Notification.find(filter).sort({ createdAt: -1 });
+    const rows = await Notification.find(filter).sort({ createdAt: -1 });
+    const notifications = await require('../services/planHoursNotifications').addReviewStatus(rows);
     return res.status(200).json({ notifications });
   } catch (error) {
     console.error(`Get notifications error: ${error.message}`);

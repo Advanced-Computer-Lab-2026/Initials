@@ -31,8 +31,9 @@ export const optionLabel = (option) => SETTLEMENT_OPTION_LABELS[option ?? 'none'
 export const statusLabel = (status) => SETTLEMENT_STATUS_LABELS[status] ?? status
 
 const numberFormat = new Intl.NumberFormat('en-US')
+const currencyFormat = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 export const formatNumber = (value) => (typeof value === 'number' ? numberFormat.format(value) : '—')
-export const formatEGP = (value) => (typeof value === 'number' ? `EGP ${numberFormat.format(value)}` : '—')
+export const formatEGP = (value) => (typeof value === 'number' ? `EGP ${currencyFormat.format(value)}` : '—')
 
 export function formatDate(value) {
   if (!value) return '—'

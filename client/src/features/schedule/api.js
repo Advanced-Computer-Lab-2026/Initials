@@ -51,6 +51,10 @@ export async function api(path, { method = 'GET', body, signal, feedback = true 
     throw requestError;
   }
 
+  if (data === null && response.status !== 204) {
+    throw new ApiError(502, 'The server returned an incomplete response. Refresh to check the latest information.', null);
+  }
+
   if (feedback && requestMethod !== 'GET') {
     notifyFeedback({
       type: 'success',

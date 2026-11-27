@@ -1,6 +1,7 @@
-import { notifyFeedback } from '../../utils/feedback'
+import { getErrorMessage, notifyFeedback } from '../../utils/feedback'
 import Icon from '../../components/Icon'
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useId } from 'react';
+import { EmptyState, ErrorNotice, Loading } from '../../components/ui';
 import axios from 'axios';
 
 import academicOptions from '../../../../shared/academicOptions.json';
@@ -70,7 +71,8 @@ function TermTimeline({ term, animate = true }) {
           pin.p === null ? null : (
             <div key={pin.label} className="absolute -top-1 -translate-x-1/2 group/pin" style={{ left: `${pin.p}%` }}>
               <div className={`w-2 h-5 rounded-sm border border-surface ${animate ? 'tm-drop' : ''}`} style={{ background: pin.color }} />
-              <span className="pointer-events-none absolute bottom-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-ink text-page text-[11px] px-2 py-1 opacity-0 group-hover/pin:opacity-100 transition-opacity">
+              <span className="pointer-events-none absolute bottom-7 whitespace-nowrap rounded bg-ink text-page text-[11px] px-2 py-1 opacity-0 group-hover/pin:opacity-100 transition-opacity"
+                style={pin.p >= 70 ? { right: 0 } : pin.p <= 30 ? { left: 0 } : { left: '50%', transform: 'translateX(-50%)' }}>
                 {pin.label}
               </span>
             </div>
@@ -96,11 +98,12 @@ function Legend() {
 }
 
 function Field({ label, error, children }) {
+  const errorId = useId();
   return (
     <label className="block">
       <span className="block text-sm font-medium text-ink mb-1">{label}</span>
-      {children}
-      {error && <span className="block text-xs text-danger mt-1">{error}</span>}
+      {React.cloneElement(children, { 'aria-invalid': Boolean(error), 'aria-describedby': error ? errorId : undefined })}
+      {error && <span id={errorId} className="block text-xs text-danger mt-1">{error}</span>}
     </label>
   );
 }
@@ -139,17 +142,18 @@ export default function ManageTermsPage() {
     }
   };
 
-  const fetchTerms = async () => {
+  async function fetchTerms() {
+    setLoading(true);
     try {
       const res = await axios.get('/api/terms');
       setTerms(res.data);
       setError('');
-    } catch {
-      setError('Failed to fetch terms.');
+    } catch (err) {
+      setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   const sorted = useMemo(() => {
     const list = [...terms].sort((a, b) => ts(b.termStart) - ts(a.termStart));
@@ -184,7 +188,11 @@ export default function ManageTermsPage() {
     setTouched(true);
     const v = validate(formData);
     setErrors(v);
-    if (Object.keys(v).length) return;
+    if (Object.keys(v).length) {
+      const form = e.currentTarget;
+      requestAnimationFrame(() => form.querySelector('[aria-invalid="true"]')?.focus());
+      return;
+    }
     setSaving(true);
     try {
       if (editingId) await axios.put(`/api/terms/${editingId}`, formData);
@@ -232,14 +240,11 @@ export default function ManageTermsPage() {
       </div>
 
       {error && !panelOpen && (
-        <div className="bg-danger-soft text-danger border border-danger p-3 mb-4 rounded-lg flex justify-between">
-          <span>{error}</span>
-          <button onClick={() => setError('')} aria-label="Dismiss" className="font-bold"><Icon name="close" className="size-4" /></button>
-        </div>
+        <div className="mb-4"><ErrorNotice error={error} title="Academic terms could not be updated" onRetry={fetchTerms} /></div>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-        <div className="flex gap-2" role="group" aria-label="Filter by season">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by season">
           {['All', ...SEASONS].map((s) => (
             <button
               key={s}
@@ -258,17 +263,13 @@ export default function ManageTermsPage() {
       </div>
 
       {loading ? (
-        <div className="grid md:grid-cols-2 gap-5">
-          {[0, 1].map((i) => <div key={i} className="h-56 rounded-xl bg-surface animate-pulse" />)}
-        </div>
-      ) : sorted.length === 0 ? (
-        <div className="bg-surface border border-dashed border-line rounded-xl p-12 text-center">
-          <p className="text-xl font-semibold text-ink">No academic terms yet</p>
-          <p className="text-muted mt-1 mb-5">Create the first term to start building offerings and advising seasons.</p>
-          <button onClick={openCreate} className="btn btn-primary">
-            Create a term
+        <Loading label="Loading academic terms…" />
+      ) : error && sorted.length === 0 ? null : sorted.length === 0 ? (
+        <EmptyState title={terms.length ? `No ${filter} terms` : 'No academic terms yet'} action={
+          <button type="button" onClick={terms.length ? () => setFilter('All') : openCreate} className="btn btn-primary">
+            {terms.length ? 'Show all terms' : 'Create a term'}
           </button>
-        </div>
+        } />
       ) : (
         <div className="grid md:grid-cols-2 gap-5">
           {sorted.map((term, i) => {
@@ -345,7 +346,7 @@ export default function ManageTermsPage() {
             </div>
 
             <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
-              {error && <div className="bg-danger-soft text-danger border border-danger p-3 rounded-lg text-sm">{error}</div>}
+              {error && <div role="alert" className="bg-danger-soft text-danger border border-danger p-3 rounded-lg text-sm">{error}</div>}
 
               <section className="space-y-3">
                 <h3 className="font-semibold text-ink">Term</h3>

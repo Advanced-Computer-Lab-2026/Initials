@@ -20,8 +20,8 @@ const {
 // Errors with a statusCode are expected (bad input, not found); anything else is a 500.
 // error.details carries extra fields such as { reasons: [...] }.
 function sendError(res, error, fallbackMessage) {
-  if (error.statusCode) {
-    return res.status(error.statusCode).json({ message: error.message, ...error.details });
+  if (error.statusCode || error.academicError) {
+    return res.status(error.statusCode || error.status || 409).json({ message: error.message, ...error.details });
   }
   console.error(fallbackMessage, error);
   return res.status(500).json({ message: fallbackMessage });
@@ -132,7 +132,7 @@ async function createExtraHoursRequest(req, res) {
 // GET /api/extra-hours/courses (req 83, advisor only)
 async function getCourses(req, res) {
   try {
-    return res.json(await listCourses());
+    return res.json(await listCourses(req.user._id, req.query.student, req.query.term, req.query.graduationPlan));
   } catch (error) {
     return sendError(res, error, 'Failed to load courses');
   }

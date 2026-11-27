@@ -7,7 +7,11 @@ const STATUS_MESSAGES = {
   404: 'The requested information could not be found.',
   409: 'This action conflicts with existing data. Refresh the page and review your selection.',
   422: 'The submitted information could not be processed. Review it and try again.',
+  429: 'Too many attempts. Wait a moment before trying again.',
   500: 'The server could not complete the request. Please try again.',
+  502: 'The service is temporarily unavailable. Please try again shortly.',
+  503: 'The service is temporarily unavailable. Please try again shortly.',
+  504: 'The request took too long. Check its status before trying again.',
 }
 
 function messagesFromBody(body) {
@@ -20,10 +24,17 @@ function messagesFromBody(body) {
 
 export function getErrorMessage(error, fallback = 'The action could not be completed. Please try again.') {
   if (!error) return fallback
+  if (typeof error === 'string') return error
   const bodyMessages = messagesFromBody(error.response?.data ?? error.body)
   if (bodyMessages.length > 0) return [...new Set(bodyMessages)].join(' ')
-  if (!error.response && (error.code === 'ERR_NETWORK' || error.status === 0)) {
+  if (!error.response && (error.code === 'ERR_NETWORK' || error.status === 0 || /^(Failed to fetch|NetworkError)/i.test(error.message || ''))) {
     return 'Could not reach the server. Check that the backend is running and try again.'
+  }
+  if (['ECONNABORTED', 'ETIMEDOUT'].includes(error.code)) {
+    return 'The request took too long. Check its status before trying again.'
+  }
+  if (error.name === 'SyntaxError' && /json/i.test(error.message || '')) {
+    return 'The server returned an incomplete response. Refresh to check the latest information.'
   }
   const status = error.response?.status ?? error.status
   if (STATUS_MESSAGES[status]) return STATUS_MESSAGES[status]

@@ -51,7 +51,7 @@ export default function MySchedulePage() {
   if (error) return <><PageHeader title="My schedule" actions={<TermPicker />} /><ErrorNotice error={error} onRetry={reload} /></>;
 
   const schedule = data?.schedule;
-  if (!schedule) return null;
+  if (!schedule) return <><PageHeader title="My schedule" actions={<TermPicker />} /><ErrorNotice error="The schedule could not be displayed. Refresh to check the latest information." onRetry={reload} /></>;
 
   if (schedule.visibleToStudent === false) {
     return (

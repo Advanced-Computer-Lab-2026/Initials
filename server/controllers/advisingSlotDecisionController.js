@@ -1,3 +1,4 @@
+const notifications = require('../services/notificationDispatcher');
 const mongoose = require('mongoose')
 const Student = require('../models/Student')
 const StudentSchedule = require('../models/StudentSchedule')
@@ -134,6 +135,7 @@ async function decideRequest(req, res, next) {
       }], { session })
       if (remaining) await WorkflowAction.create([{ student: student._id, term: request.term, action: 'SLOT_CHANGES_PENDING', performedBy }], { session })
     })
+    await notifications.safeEmit('SLOT_CHANGE_DECIDED', { studentId: req.workflowStudent._id, dedupeKey: String(request._id), details: `${request.status}. ${responseNote}` });
     return res.json({ message: decision === 'approve' ? 'Request approved. The slot was changed and the schedule is ready for student review.' : 'Request rejected. The assigned sessions and seat counts are unchanged.', request, schedule })
   } catch (error) { sendError(error, res, next) }
   finally { if (session) await session.endSession() }

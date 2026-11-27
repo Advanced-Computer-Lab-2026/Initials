@@ -1,74 +1,39 @@
 import { useCallback, useEffect, useState } from 'react'
 import api from '../../api/axios'
+import { Link } from 'react-router-dom'
+import Icon from '../../components/Icon'
+import PaginatedList from '../../components/PaginatedList'
+import { Notice, PageHeader } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import { CostTable, SettlementBadge, StateMessage } from '../../components/extraHours/ExtraHoursUi'
 import ExtraHoursHistory from '../../components/extraHours/ExtraHoursHistory'
-import { apiErrorMessage, formatDate, optionLabel, termLabel } from '../../components/extraHours/extraHoursFormat'
+import { apiErrorMessage, formatDate, formatEGP, optionLabel, termLabel } from '../../components/extraHours/extraHoursFormat'
 
 function RequestCard({ request, notice }) {
   const [showHistory, setShowHistory] = useState(false)
-  const awaitingChoice = request.settlementStatus === 'AwaitingPaymentChoice'
-
-  return (
-    <article className="eh-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <header style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-        <div>
-          <h2 style={{ margin: 0, fontSize: 18 }}>{termLabel(request.term) ?? 'Extra-hours request'}</h2>
-          <span className="muted" style={{ fontSize: 14 }}>Approved on {formatDate(request.decidedAt)}</span>
-        </div>
-        <SettlementBadge status={request.settlementStatus} />
-      </header>
-
-      <CostTable courses={request.courses} totalHours={request.totalHours} totalCost={request.totalCost} />
-
-      <div>
-        <h3 style={{ margin: '0 0 4px', fontSize: 15 }}>Coordinator&apos;s note</h3>
-        <p style={{ margin: 0, overflowWrap: 'anywhere' }}>{request.decisionNote || 'No note was added.'}</p>
-      </div>
-
-      {request.settlementOption && (
-        <p style={{ margin: 0 }}>
-          <span className="muted">Your payment choice: </span>
-          <strong>{optionLabel(request.settlementOption)}</strong>
-        </p>
-      )}
-
-      {notice && (
-        <p
-          role="status"
-          style={{ margin: 0, padding: 12, borderRadius: 8, border: '1px solid var(--accent)', backgroundColor: 'var(--bg-input)' }}
-        >
-          {notice}
-        </p>
-      )}
-
-      {awaitingChoice && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <a href="/payments" className="btn btn-primary" style={{ textDecoration: 'none' }}>Choose payment method</a>
-        </div>
-      )}
-
-      <div>
-        <button
-          type="button"
-          className="btn btn-secondary" style={{ minHeight: 36 }}
-          aria-expanded={showHistory}
-          onClick={() => setShowHistory((open) => !open)}
-        >
-          {showHistory ? 'Hide history' : 'Show history'}
-        </button>
-        {showHistory && (
-          <div style={{ marginTop: 12 }}>
-            <ExtraHoursHistory
-              requestId={request.id}
-              viewerRole="student"
-              refreshKey={`${request.settlementOption}|${request.settlementStatus}`}
-            />
-          </div>
-        )}
-      </div>
-    </article>
-  )
+  const canPay = ['AwaitingPaymentChoice', 'Failed'].includes(request.settlementStatus)
+  const historyId = `extra-hours-history-${request.id}`
+  return <article className="eh-record">
+    <header className="eh-record-header">
+      <div className="eh-record-heading"><span className="eh-record-icon"><Icon name="book" /></span><div>
+        <h2>{termLabel(request.term) || 'Extra-hours request'}</h2>
+        <p className="eh-record-subtitle">{request.totalHours} extra credit hours</p>
+      </div></div>
+      <div className="eh-record-total"><strong>{formatEGP(request.totalCost)}</strong><SettlementBadge status={request.settlementStatus} /></div>
+    </header>
+    <div className="eh-record-body">
+      <ul className="eh-request-courses">{request.courses.map((row, index) => <li key={row.courseId || index}><strong>{row.courseCode || row.course?.courseCode}</strong><span>{row.name || row.course?.name}</span><small>{row.requestedHours ?? row.creditHours} extra hours</small></li>)}</ul>
+      <details className="eh-disclosure"><summary><Icon name="chevron-right" />Cost breakdown</summary><CostTable courses={request.courses} totalHours={request.totalHours} totalCost={request.totalCost} /></details>
+      {request.decisionNote && <div className="eh-request-note"><h3>Coordinator note</h3><p>{request.decisionNote}</p></div>}
+      {request.settlementOption && <p className="eh-payment-note"><Icon name="wallet" />Payment choice: {optionLabel(request.settlementOption)}</p>}
+      {notice && <Notice tone="success">{notice}</Notice>}
+    </div>
+    <footer className="eh-record-footer"><span>Approved {formatDate(request.decidedAt)}</span><div className="eh-inline-actions">
+      <button type="button" className="btn btn-secondary btn-sm" aria-expanded={showHistory} aria-controls={historyId} onClick={() => setShowHistory(open => !open)}><Icon name="clock" />{showHistory ? 'Hide history' : 'Request history'}</button>
+      <Link to={canPay ? '/payments' : '/payments?view=history'} className={`btn ${canPay ? 'btn-primary' : 'btn-secondary'} btn-sm`}><Icon name={canPay ? 'wallet' : 'records'} />{canPay ? 'Choose payment method' : 'Payments & receipts'}</Link>
+    </div></footer>
+    {showHistory && <div className="eh-record-body" id={historyId}><ExtraHoursHistory requestId={request.id} viewerRole="student" refreshKey={`${request.settlementOption}|${request.settlementStatus}`} /></div>}
+  </article>
 }
 
 export default function MyExtraHours() {
@@ -103,20 +68,15 @@ export default function MyExtraHours() {
 
   if (!isStudent) {
     return (
-      <div className="page">
+      <div className="page extra-hours-page">
         <StateMessage tone="error" title="This page is only for advising students." />
       </div>
     )
   }
 
   return (
-    <div className="page">
-      <header className="page-header">
-        <div>
-          <h1>My extra hours</h1>
-          <p>Your Coordinator-approved extra-hours requests, what they cost, and how you will pay.</p>
-        </div>
-      </header>
+    <div className="page extra-hours-page">
+      <PageHeader title="My extra hours" actions={<Link className="btn btn-secondary" to="/payments"><Icon name="wallet" />Payments & receipts</Link>} />
 
       {status === 'loading' && <StateMessage title="Loading your requests…" />}
 
@@ -135,11 +95,11 @@ export default function MyExtraHours() {
       {status === 'ready' && requests.length === 0 && <StateMessage title="You have no approved extra-hours requests" />}
 
       {status === 'ready' && requests.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <PaginatedList defaultPageSize={4} showPageSize={false} noun="extra-hours requests" className="extra-hours-list">
           {requests.map((request) => (
             <RequestCard key={request.id} request={request} />
           ))}
-        </div>
+        </PaginatedList>
       )}
 
     </div>

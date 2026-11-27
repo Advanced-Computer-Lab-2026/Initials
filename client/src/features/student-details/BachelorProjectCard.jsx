@@ -97,6 +97,7 @@ export default function BachelorProjectCard({ studentId, onSaved, onEligibilityC
   }
 
   const hasProject = Boolean(data?.schedule?.bachelorProject?.season)
+  const projectOutcome = data?.schedule?.bachelorProject?.outcome
   const eligible = data?.eligibility.eligible
   const normalSemesterBlocked = data?.studentType === 'Normal' && data.normalPlan && ![8, 10].includes(data.normalPlan.currentSemester)
   const canEdit = eligible === true && !data.projectRestriction && ['Not Started', 'Draft', 'Reopened'].includes(data.scheduleStatus) && data.schedule?.status === 'Draft'
@@ -114,7 +115,6 @@ export default function BachelorProjectCard({ studentId, onSaved, onEligibilityC
   const invalidSelection = unavailableIds.length > 0 || selected.some(offering => offering.unavailableReason) || (offeringIds.length > 0 && !data?.extraHoursAllowed)
   return <section className="advising-workflow-section bachelor-panel" aria-label="Bachelor project options">
     <div className="panel-body stack">
-      {data && eligible === true && <div><Badge tone={!data.projectRestriction ? 'success' : 'warning'}>{data.projectRestriction ? 'Cannot add another attempt' : hasProject ? 'Added to draft' : 'Eligible'}</Badge></div>}
       {error && <div ref={errorRef} tabIndex={-1}><ErrorNotice title={data ? 'Changes could not be saved' : 'Bachelor details are unavailable'} error={error} onRetry={!data ? () => setReload(value => value + 1) : undefined} /></div>}
       {message && <Notice tone="success">{message}</Notice>}
       {!data && !error && <Loading label="Loading bachelor project..." />}
@@ -136,7 +136,11 @@ export default function BachelorProjectCard({ studentId, onSaved, onEligibilityC
             {!data.terms.length && <option value="">No terms available</option>}
             {data.terms.map(term => <option key={term._id} value={term._id}>{term.season} {term.academicYear}</option>)}
           </select></label>
-          {hasProject && <p><strong>{data.schedule.bachelorProject.outcome === 'passed' ? 'Project passed' : data.schedule.bachelorProject.outcome === 'failed' ? 'Project failed' : 'Project already added'}</strong><br /><span className="field-hint">{termLabel}</span></p>}
+          <div className="bachelor-term-status"><Badge tone={projectOutcome === 'failed' ? 'danger' : data.projectRestriction ? 'warning' : 'success'}>
+            {hasProject
+              ? projectOutcome === 'passed' ? 'Project passed' : projectOutcome === 'failed' ? 'Project failed' : 'Project added'
+              : data.projectRestriction ? 'Cannot add another attempt' : 'Eligible'}
+          </Badge></div>
         </div>
         {data.schedule && <dl className="bachelor-plan-summary"><div><dt>Core courses</dt><dd>{coreCount}<small> / 2</small></dd></div><div><dt>Humanities</dt><dd>{humanitiesCount}<small> / 2</small></dd></div><div><dt>Accompanying hours</dt><dd>{selected.reduce((total, course) => total + course.creditHours, 0)}<small> extra hours</small></dd></div></dl>}
         {data.projectRestriction && <p className="selection-help" role="status">{data.projectRestriction}</p>}
@@ -144,13 +148,17 @@ export default function BachelorProjectCard({ studentId, onSaved, onEligibilityC
         {!data.projectRestriction && data.schedule && !canEdit && <p className="selection-help">This schedule is read-only. Reopen it before making changes.</p>}
         {canEdit && <>
           {creditIssue && <p className="selection-error" role="alert">{creditIssue}</p>}
-          <details className="bachelor-rules"><summary>Accompanying course rules</summary><p className="field-hint">Adding the project keeps this term's saved courses. You may take up to two core courses and two permitted humanities: German courses, Seminar, Introduction to Management and Project Management.</p></details>
+          <div className="bachelor-policy">
+            <div className="bachelor-policy-heading"><strong>Up to 2 core and 2 humanities</strong><details className="bachelor-humanities"><summary>Permitted humanities</summary><p>German courses, Seminar, Introduction to Management and Project Management.</p></details></div>
+            <p>All accompanying courses are extra hours requiring approval and payment.</p>
+          </div>
           {invalidSelection && <p className="selection-error" role="alert">Some saved courses cannot accompany the project. Review them in {scheduleUrl ? <Link to={scheduleUrl}>Build schedule</Link> : 'Build schedule'} before adding it.</p>}
           {exceedsLimit && <p className="selection-error" role="alert">The draft exceeds the project limit. Keep at most two core courses and two permitted humanities using {scheduleUrl ? <Link to={scheduleUrl}>Build schedule</Link> : 'Build schedule'}.</p>}
-          {!hasProject && <div className="bachelor-footer"><p className="field-hint">All courses taken with the project count as extra hours and require approval and payment through the extra-hours process.</p><button className="btn btn-primary" type="submit" disabled={saving}>{saving ? 'Saving...' : 'Add bachelor project'}</button></div>}
-          {hasProject && <p className="field-hint">The project is included in this term. Accompanying courses require extra-hours approval and payment.</p>}
         </>}
-        {scheduleUrl && <Link className="btn btn-secondary bachelor-schedule-link" to={scheduleUrl}>Manage accompanying courses</Link>}
+        {(canEdit && !hasProject || scheduleUrl) && <div className="bachelor-project-actions">
+          {canEdit && !hasProject && <button className="btn btn-primary" type="submit" disabled={saving}>{saving ? 'Saving...' : 'Add bachelor project'}</button>}
+          {scheduleUrl && <Link className="btn btn-secondary" to={scheduleUrl}>Manage accompanying courses</Link>}
+        </div>}
       </form>}
     </div>
   </section>

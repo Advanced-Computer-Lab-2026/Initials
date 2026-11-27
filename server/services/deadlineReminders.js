@@ -3,8 +3,8 @@
 //
 // A schedule is "open" while the student's workflow status is anything except
 // Processed (see services/workflowStatus.js). The reminder goes out once at
-// 3 days and once at 1 day before Term.advisingDeadline, for every open
-// schedule; the dedupeKey stops a later run from sending the same one again.
+// 3 days and once at 1 day before Term.advisingDeadline. Each recipient gets
+// one summary of open schedules; repeated checks do not duplicate it.
 
 const { pickCurrentTerm } = require('../utils/termRules');
 
@@ -59,11 +59,25 @@ async function runDeadlineReminders({ now = new Date(), dryRun = false } = {}, o
   if (dryRun) return { ...result, students: open.map((s) => s.fullName) };
 
   const deadlineText = dateFormat.format(new Date(term.advisingDeadline));
+  const byAdvisor = new Map();
   for (const student of open) {
+    const advisorId = String(student.advisor);
+    byAdvisor.set(advisorId, (byAdvisor.get(advisorId) || 0) + 1);
+  }
+  const key = `${term._id}:${new Date(term.advisingDeadline).toISOString()}:${window}d`;
+  for (const [advisorId, openCount] of byAdvisor) {
     const sent = await d.safeEmit('ADVISING_DEADLINE_REMINDER', {
-      studentId: student._id,
+      reminderAudience: 'advisor', advisorId, openCount,
       details: `Advising deadline: ${deadlineText}.`,
-      dedupeKey: `${student._id}:${new Date(term.advisingDeadline).toISOString()}:${window}d`,
+      dedupeKey: `summary:advisor:${advisorId}:${key}`,
+    });
+    result.delivered += sent.delivered;
+  }
+  if (open.length) {
+    const sent = await d.safeEmit('ADVISING_DEADLINE_REMINDER', {
+      reminderAudience: 'coordinator', openCount: open.length,
+      details: `Advising deadline: ${deadlineText}.`,
+      dedupeKey: `summary:coordinator:${key}`,
     });
     result.delivered += sent.delivered;
   }
@@ -76,20 +90,29 @@ function startReminderScheduler({ intervalMs = CHECK_EVERY_MS, firstRunDelayMs =
   if (process.env.REMINDERS_ENABLED === 'false') return null;
 
   let running = false;
+  let firstRun = true;
+  const startedAt = new Date();
   const run = async () => {
     if (running) return; // never let two checks overlap
     running = true;
+    const startup = firstRun;
+    firstRun = false;
     try {
-      const result = await runDeadlineReminders();
-      if (result.delivered) console.log(`Deadline reminders sent: ${result.delivered} (${result.window}-day reminder)`);
-
-      const probation = await require('./probationWarnings').runProbationCheck();
-      if (probation.delivered) console.log(`Probation warnings sent: ${probation.delivered}`);
-    } catch (error) {
-      console.error(`Deadline reminders failed: ${error.message}`);
-    } finally {
-      running = false;
-    }
+      try {
+        const result = await runDeadlineReminders();
+        if (result.delivered) console.log(`Deadline reminders sent: ${result.delivered} (${result.window}-day reminder)`);
+      } catch (error) { console.error(`Deadline reminders failed: ${error.message}`); }
+      try {
+        const probation = await require('./probationWarnings').runProbationCheck();
+        if (probation.delivered) console.log(`Probation warnings sent: ${probation.delivered}`);
+      } catch (error) { console.error(`Probation warnings failed: ${error.message}`); }
+      if (startup) {
+        try {
+          const result = await require('./startupProbationEmail').sendStartupProbationEmail({ startedAt });
+          if (result.sent) console.log('Startup probation test email sent.');
+        } catch (error) { console.error(`Startup probation test email failed: ${error.message}`); }
+      }
+    } finally { running = false; }
   };
 
   // unref: these timers must never keep the process alive on their own.

@@ -38,6 +38,7 @@ function StudentDetails() {
   const [reload, setReload] = useState(0)
   const [selectedTerm, setSelectedTerm] = useState(null)
   const heading = useRef(null)
+  const [scheduleActionsTarget, setScheduleActionsTarget] = useState(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -102,7 +103,7 @@ function StudentDetails() {
       case 'profile': return renderProfile()
       case 'advising': return <AdvisingInfoCard key={studentId} studentId={studentId} overviewOnly hideScheduleStatus initialTermId={term?.id} />
       case 'schedule': return <>
-        <section className="panel advising-workspace"><AdvisingDraftCard key={studentId} studentId={studentId} initialTermId={term?.id} projectUrl={`${homeUrl}/bachelor`} preferences={<StudentPreferencesView key={studentId} studentId={studentId} compact />} /></section>
+        <section className="panel advising-workspace"><AdvisingDraftCard key={studentId} actionsTarget={scheduleActionsTarget} studentId={studentId} initialTermId={term?.id} projectUrl={`${homeUrl}/bachelor`} preferences={<StudentPreferencesView key={studentId} studentId={studentId} compact />} /></section>
       </>
       case 'preferences': return <StudentPreferencesView key={studentId} studentId={studentId} />
       case 'bachelor': return currentStudent.studentType === 'Normal'
@@ -151,7 +152,7 @@ function StudentDetails() {
     {currentStudent && section && (activeSection ? <>
       <header className="student-sector-heading"><span><Icon name={activeSection.icon} /></span><div>
         <h2 ref={heading} tabIndex={-1}>{activeSection.title}</h2>
-      </div></header>
+      </div>{section === 'schedule' && <div className="student-sector-actions" ref={setScheduleActionsTarget} />}</header>
       <div className={`student-sector-content student-sector--${section}`}><Suspense fallback={<Loading label={`Loading ${activeSection.title.toLowerCase()}…`} />}>{renderSection()}</Suspense></div>
     </> : <EmptyState title="Section unavailable">This section is not available for this student or your role. <Link to={homeUrl} state={returnState}>View student sections</Link></EmptyState>)}
   </div>

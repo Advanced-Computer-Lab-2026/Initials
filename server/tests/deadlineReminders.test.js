@@ -23,17 +23,17 @@ function makeFakes({ terms, students = [], latest = {} }) {
       getWorkflowState,
       safeEmit: async (type, payload) => {
         calls.emits.push({ type, payload });
-        return { delivered: 2 };
+        return { delivered: payload.reminderAudience === 'coordinator' ? 2 : 1 };
       },
     },
   };
 }
 const term = (days) => ({ _id: 't1', isCurrent: true, advisingDeadline: deadline(days) });
 const students = [
-  { _id: 's1', fullName: 'Open Draft' },
-  { _id: 's2', fullName: 'Processed One' },
-  { _id: 's3', fullName: 'Not Started' },
-  { _id: 's4', fullName: 'Reopened One' },
+  { _id: 's1', fullName: 'Open Draft', advisor: 'a1' },
+  { _id: 's2', fullName: 'Processed One', advisor: 'a1' },
+  { _id: 's3', fullName: 'Not Started', advisor: 'a1' },
+  { _id: 's4', fullName: 'Reopened One', advisor: 'a2' },
 ];
 const latest = { s1: 'DRAFT_SAVED', s2: 'PROCESSED', s4: 'REOPENED' }; // s3 has no action yet
 
@@ -47,13 +47,15 @@ test('reminderWindow: 3-day and 1-day windows, nothing outside them', () => {
   assert.equal(reminderWindow(deadline(-1), now), null);
 });
 
-test('inside the 3-day window every open schedule gets a reminder, processed ones do not', async () => {
+test('one summary per advisor and coordinator covers open schedules and excludes processed schedules', async () => {
   const { overrides, calls } = makeFakes({ terms: [term(2)], students, latest });
   const result = await runDeadlineReminders({ now }, overrides);
-  assert.deepEqual(calls.emits.map((e) => String(e.payload.studentId)), ['s1', 's3', 's4']);
+  assert.deepEqual(calls.emits.map(e => [e.payload.reminderAudience, e.payload.advisorId, e.payload.openCount]), [
+    ['advisor', 'a1', 2], ['advisor', 'a2', 1], ['coordinator', undefined, 3],
+  ]);
   assert.ok(calls.emits.every((e) => e.type === 'ADVISING_DEADLINE_REMINDER'));
   assert.equal(result.openSchedules, 3);
-  assert.equal(result.delivered, 6);
+  assert.equal(result.delivered, 4);
   assert.equal(result.window, 3);
 });
 
@@ -63,7 +65,7 @@ test('only active Advising students that have an advisor are checked', async () 
   assert.deepEqual(calls.studentFilter, { studentType: 'Advising', isActive: true, advisor: { $ne: null } });
 });
 
-test('dedupeKey differs per student, deadline and window, and is stable between runs', async () => {
+test('summary keys differ per advisor and deadline window and remain stable between repeated checks', async () => {
   const a = makeFakes({ terms: [term(2)], students, latest });
   const b = makeFakes({ terms: [term(2)], students, latest });
   await runDeadlineReminders({ now }, a.overrides);
@@ -106,4 +108,19 @@ test('scheduler can be switched off and stopped', () => {
   const stop = startReminderScheduler({ intervalMs: 1e9, firstRunDelayMs: 1e9 });
   assert.equal(typeof stop, 'function');
   stop();
+});
+
+test('one hundred open students with the same advisor produce one advisor summary and one coordinator summary', async () => {
+  const rows = Array.from({ length: 100 }, (_, i) => ({ _id: `student-${i}`, advisor: 'a1', fullName: `Student ${i}` }));
+  const { overrides, calls } = makeFakes({ terms: [term(2)], students: rows });
+  await runDeadlineReminders({ now }, overrides);
+  assert.equal(calls.emits.length, 2);
+  assert.ok(calls.emits.every(call => call.payload.openCount === 100));
+});
+
+test('no reminders are created when all schedules have been processed', async () => {
+  const { overrides, calls } = makeFakes({ terms: [term(2)], students, latest: Object.fromEntries(students.map(student => [student._id, 'PROCESSED'])) });
+  const result = await runDeadlineReminders({ now }, overrides);
+  assert.equal(result.delivered, 0);
+  assert.equal(calls.emits.length, 0);
 });

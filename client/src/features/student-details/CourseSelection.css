@@ -2,9 +2,9 @@
 .advising-workspace .schedule-builder .builder-required-heading h3 { margin: 0; }
 .builder-required-form > div[aria-live]:empty { display: none; }
 .schedule-builder .builder-required-form > .workflow-deferred { border-top: 0; padding-top: 0; }
-.course-selection-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; min-width: 0; }
+.course-selection-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; min-width: 0; }
 .course-selection-rail, .course-catalogue { min-width: 0; padding: 16px 18px; }
-.course-selection-rail { background: color-mix(in srgb, var(--accent-soft) 20%, var(--bg-surface)); }
+.course-selection-rail { display: flex; flex-direction: column; background: color-mix(in srgb, var(--accent-soft) 20%, var(--bg-surface)); }
 .course-catalogue { border-left: 1px solid var(--border-subtle); }
 .course-pane-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 14px; }
 .course-pane-heading > div { display: flex; align-items: center; gap: 9px; min-width: 0; }
@@ -26,7 +26,7 @@
 .course-selection-layout .bachelor-course small { font-size: .74rem; font-weight: 400; margin-top: 3px; }
 .course-selection-layout .builder-required-form { gap: 6px; }
 .course-selection-layout .workflow-deferred summary { font-size: .75rem; font-weight: 500; }
-.selected-course-section { margin-top: 12px; }
+.selected-course-section { display: flex; flex-direction: column; flex: 1; margin-top: 12px; }
 .advising-workspace .schedule-builder .course-selection-layout .selected-course-section > h4 { margin: 0 0 6px; font-size: .875rem; font-weight: 600; color: var(--text); }
 .course-project-allowance h4 { margin: 0 0 6px; font-size: .8rem; font-weight: 500; color: var(--text-muted); }
 .course-selection-layout .builder-course-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
@@ -45,7 +45,7 @@
 .course-selection-layout .builder-course-search input:focus { outline: none; box-shadow: none; }
 .course-availability-note { display: flex; align-items: center; gap: 7px; padding: 8px 0; margin: 0; font-size: .8rem; color: var(--text-muted); }
 .course-availability-note svg { width: 16px; height: 16px; flex-shrink: 0; }
-.course-empty-state { margin: 6px 0; color: var(--text-muted); font-size: .8rem; line-height: 1.5; }
+.course-selection-layout .course-empty-state { display: flex; flex: 1; align-items: center; justify-content: center; width: 100%; min-height: 100px; margin: 0; padding: 16px 12px; text-align: center; color: var(--text-muted); font-size: .85rem; line-height: 1.5; }
 .course-project-allowance { border-top: 1px solid var(--border-subtle); padding-top: 12px; margin-top: 12px; }
 .course-limit-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 8px 16px; }
 .course-limit-heading details { font-size: .73rem; color: var(--text-muted); }

@@ -6,6 +6,14 @@ import { navigationFor } from '../src/navigation.js'
 const coordinator = { role: 'coordinator' }
 const admin = { role: 'administrator' }
 
+test('an invalid address has a named recovery page and a linked role-specific Home', () => {
+  for (const user of [admin, coordinator, { role: 'student', studentType: 'Normal' }]) {
+    const trail = buildBreadcrumbs('/missing-page', user)
+    assert.equal(trail[0].to, navigationFor(user).home.path)
+    assert.equal(trail.at(-1).label, 'Page not found')
+  }
+})
+
 test('every portal navigation page gets a dashboard and a current-page breadcrumb', () => {
   for (const user of [coordinator, admin, { role: 'ta', inAdvisingSystem: true }, { role: 'dr' }, { role: 'student', studentType: 'Advising' }, { role: 'student', studentType: 'Normal' }]) {
     const { home, groups, account } = navigationFor(user)

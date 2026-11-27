@@ -1,7 +1,8 @@
+const notifications = require('../services/notificationDispatcher');
 const mongoose = require('mongoose');
 const GraduationPlan = require('../models/GraduationPlan');
-const CourseResult = require('../models/CourseResult');
-const ExitExamRequest = require('../models/ExitExamRequest');
+const Student = require('../models/Student');
+const planning = require('../services/graduationPlanRules');
 
 // ============================================================
 // Req 107: Submit finalized graduation plan
@@ -27,53 +28,26 @@ exports.submitGraduationPlan = async (req, res) => {
       return res.status(403).json({ message: "You can only submit plans you created" });
     }
 
-    const assignedCourseIds = new Set();
-    plan.terms.forEach(t => {
-      t.courses.forEach(c => assignedCourseIds.add(c.toString()));
-    });
+    const student = await Student.findById(plan.student);
+    if (!student) return res.status(404).json({ message: 'Student not found' });
+    const ctx = await planning.loadPlanningContext(student);
+    const check = planning.checkPlan(ctx, plan.terms.map(entry => ({ termId: String(entry.term), courseIds: entry.courses.map(String) })), { hoursReviews: plan.hoursReviews });
+    if (check.errors.length || !check.complete) return res.status(409).json({ message: check.errors[0] || 'Place every remaining course before submitting the plan.', reasons: check.errors });
 
-    const results = await CourseResult.find({ student: plan.student });
-    
-    const passedCourses = new Set();
-    const failedCourses = new Set();
-    
-    results.forEach(r => {
-      if (r.outcome === 'passed') passedCourses.add(r.course.toString());
-      if (r.outcome === 'failed') failedCourses.add(r.course.toString());
-    });
-    
-    const remainingFailed = [...failedCourses].filter(c => !passedCourses.has(c));
-    const unassignedFailedCourses = remainingFailed.filter(c => !assignedCourseIds.has(c));
+    const submitted = await GraduationPlan.findOneAndUpdate(
+      { _id: planId, advisor: req.user._id, status: 'Draft', updatedAt: plan.updatedAt },
+      { $set: { status: 'Submitted', submittedAt: new Date(), exitExam: check.coveredByExitExam ? { request: ctx.exitExamRequestId, course: ctx.exitExamCourseId } : null } },
+      { returnDocument: 'after', runValidators: true }
+    );
+    if (!submitted) return res.status(409).json({ message: 'The plan changed. Refresh it and check it again before submitting.' });
 
-    if (unassignedFailedCourses.length > 1) {
-      return res.status(400).json({ 
-        message: "Every remaining course must be assigned, except for a single failed course with an approved exit exam." 
-      });
-    }
-
-    if (unassignedFailedCourses.length === 1) {
-      const exitExamRequest = await ExitExamRequest.findOne({
-        student: plan.student,
-        course: unassignedFailedCourses[0],
-        status: "Approved"
-      });
-
-      if (!exitExamRequest) {
-        return res.status(400).json({ 
-          message: "The only unassigned course is a failed course, but it does not have an approved exit exam request." 
-        });
-      }
-    }
-
-    plan.status = 'Submitted';
-    plan.submittedAt = new Date();
-    await plan.save();
-
+    await notifications.safeEmit('GRADUATION_PLAN_SUBMITTED', { studentId: plan.student, dedupeKey: `${plan._id}:${submitted.submittedAt}` });
     return res.status(200).json({
       message: "Graduation plan submitted successfully",
-      plan
+      plan: submitted
     });
   } catch (error) {
+    if (error.status) return res.status(error.status).json({ message: error.message });
     console.error("Submit graduation plan failed:", error);
     return res.status(500).json({ message: "Internal server error" });
   }
@@ -87,7 +61,8 @@ exports.getSubmittedPlans = async (req, res) => {
     const { role, _id } = req.user;
     const { status, advisor, startDate, endDate, q } = req.query;
 
-    let query = { status: { $ne: 'Draft' } };
+    if (status && !['Submitted', 'Accepted'].includes(status)) return res.status(400).json({ message: 'Only submitted or accepted plans can be listed here.' });
+    let query = { status: { $in: ['Submitted', 'Accepted'] } };
 
     if (role === 'ta' || role === 'advisor') {
       query.advisor = _id; 
@@ -173,6 +148,7 @@ exports.reviewGraduationPlan = async (req, res) => {
     }
 
     await plan.save();
+    await notifications.safeEmit('GRADUATION_PLAN_DECIDED', { studentId: plan.student, dedupeKey: `${plan._id}:${plan.submittedAt}`, details: `${status}. ${plan.responseNote}` });
     
     return res.status(200).json({
       message: `Graduation plan ${status.toLowerCase()} successfully`,
@@ -201,7 +177,8 @@ exports.getMyAcceptedPlan = async (req, res) => {
     })
       .populate('advisor', 'fullName email')
       .populate('terms.term', 'academicYear season')
-      .populate('terms.courses', 'courseCode name creditHours');
+      .populate('terms.courses', 'courseCode name creditHours')
+      .populate('exitExam.course', 'courseCode name');
 
     if (!plan) {
       return res.status(404).json({ message: "No accepted graduation plan found for this student" });

@@ -1,3 +1,4 @@
+const notifications = require('../services/notificationDispatcher');
 const mongoose = require('mongoose');
 const MandatoryRemovalRequest = require('../models/MandatoryRemovalRequest');
 const { CASE_TYPES } = require('../models/MandatoryRemovalRequest');
@@ -81,6 +82,7 @@ try {
     reason: reason.trim(),
     });
 
+    await notifications.safeEmit('MANDATORY_REMOVAL_REQUESTED', { studentId: student._id, dedupeKey: String(request._id), details: course.courseCode });
     return res.status(201).json({ message: 'Removal request submitted', request });
 } catch (error) {
     console.error('Create removal request failed:', error.message);

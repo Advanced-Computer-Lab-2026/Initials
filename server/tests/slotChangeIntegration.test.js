@@ -1,3 +1,5 @@
+const notifications = require('../services/notificationDispatcher');
+require('node:test').beforeEach(t => { t.mock.method(notifications, 'safeEmit', async () => ({ delivered: 1 })); });
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const mongoose = require('mongoose')

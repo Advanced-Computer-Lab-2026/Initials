@@ -5,6 +5,8 @@ import ProtectedRoute from './components/ProtectedRoute'
 import AppShell from './components/AppShell'
 import RoleHomeRedirect from './components/RoleHomeRedirect'
 import LegacyStudentRedirect from './components/LegacyStudentRedirect'
+import { Loading } from './components/ui'
+import NotFound from './pages/NotFound'
 
 import { useAuth } from './context/AuthContext'
 import { studentScheduleRoutes, coordinatorScheduleRoutes } from './features/schedule/routes.jsx'
@@ -64,7 +66,7 @@ function AdvisingStudentOnly({ children }) {
 
 function App() {
   return (
-    <Suspense fallback={<div className="state" role="status">Loading page?</div>}>
+    <Suspense fallback={<Loading label="Loading page…" />}>
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -155,7 +157,11 @@ function App() {
       </Route>
 
       <Route path="/" element={<RoleHomeRedirect />} />
-      <Route path="*" element={<RoleHomeRedirect />} />
+      <Route element={<ProtectedRoute />}>
+        <Route element={<AppShell />}>
+          <Route path="*" element={<NotFound />} />
+        </Route>
+      </Route>
     </Routes>
     </Suspense>
   )

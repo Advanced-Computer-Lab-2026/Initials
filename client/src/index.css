@@ -5,6 +5,7 @@
 @import "./styles/Dropdowns.css";
 @import "./styles/Oversight.css";
 @import "./styles/Tabs.css";
+@import "./styles/Usability.css";
 @theme inline {
   --color-page: var(--bg-page);
   --color-surface: var(--bg-surface);

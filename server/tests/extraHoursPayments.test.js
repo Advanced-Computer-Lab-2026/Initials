@@ -1,3 +1,5 @@
+const notifications = require('../services/notificationDispatcher');
+require('node:test').beforeEach(t => { t.mock.method(notifications, 'safeEmit', async () => ({ delivered: 1 })); });
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -14,6 +16,8 @@ const Installment = require('../models/UniversityInstallment');
 const Deferred = require('../models/DeferredCharge');
 const Registration = require('../models/Registration');
 const Student = require('../models/Student');
+const coordinatorNotices = () => notifications.safeEmit.mock.calls
+  .filter(call => call.arguments[0] === 'FINANCIAL_RECORD_UPDATED').map(call => call.arguments[1]);
 
 test('wallet and deferral settlement preserve ownership, amounts and single activation', async t => {
   const student = '670000000000000000000003';
@@ -50,9 +54,16 @@ test('wallet and deferral settlement preserve ownership, amounts and single acti
   await assert.rejects(service.settle(student, id, 'wallet'), /insufficient/);
   assert.equal(approval.activatedAt, undefined);
   assert.equal(deducted, 0);
+  assert.equal(notifications.safeEmit.mock.callCount(), 0, 'failed payments must not notify success');
   balance = 200;
   await service.settle(student, id, 'wallet');
   await service.settle(student, id, 'wallet');
+  assert.equal(notifications.safeEmit.mock.calls[0].arguments[0], 'PAYMENT_UPDATED');
+  assert.equal(notifications.safeEmit.mock.calls[0].arguments[1].studentId, student);
+  assert.equal(coordinatorNotices()[0].dedupeKey, coordinatorNotices()[1].dedupeKey);
+  assert.equal(coordinatorNotices()[0].studentId, student);
+  assert.equal(coordinatorNotices()[0].link, `/extra-hours-financial-records/${id}`);
+  assert.match(coordinatorNotices()[0].details, /Paid with wallet: 125.50 EGP/);
   assert.equal(balance, 74.5);
   assert.equal(deducted, 1);
   assert.equal(registered, 1);
@@ -61,9 +72,18 @@ test('wallet and deferral settlement preserve ownership, amounts and single acti
   reset();
   await service.settle(student, id, 'installment');
   await service.settle(student, id, 'installment');
+  assert.ok(notifications.safeEmit.mock.calls.some(call => call.arguments[0] === 'CHARGE_DEFERRED'));
+  assert.match(coordinatorNotices()[2].details, /Deferred to next installment: 125.50 EGP/);
   assert.equal(deferred, 1);
   assert.equal(deducted, 1);
   assert.equal(charge.status, 'deferred');
+  reset();
+  balance = 200;
+  approval.graduationPlan = 'future-plan';
+  await service.settle(student, id, 'wallet');
+  assert.equal(charge.status, 'paid');
+  assert.ok(approval.activatedAt);
+  assert.equal(registered, 2, 'settling a future plan must not register its planned courses');
   reset(); charge.status = 'pending';
   await assert.rejects(service.settle(student, id, 'wallet'), /pending/);
   await assert.rejects(service.settle(student, id, 'installment'), /pending/);
@@ -86,14 +106,22 @@ test('staff reversal refunds paid charges or removes only unpaid deferrals, once
   t.mock.method(mongoose.connection, 'transaction', async fn => fn({}));
   t.mock.method(Charge, 'findById', () => ({ session: async () => charge }));
   t.mock.method(Approval, 'findOne', () => ({ session: async () => approval }));
-  t.mock.method(Wallet, 'findOneAndUpdate', async () => ({ balance: 225.5, transactions: [], save: async function () { walletCredits += 1; } }));
+  t.mock.method(Wallet, 'findOneAndUpdate', async (_filter, update) => {
+    assert.equal(update.$setOnInsert.balance, undefined, 'balance must only be updated by $inc');
+    assert.equal(update.$inc.balance, 125.5);
+    return { balance: 225.5, transactions: [], save: async function () { walletCredits += 1; } };
+  });
   t.mock.method(Deferred, 'findOne', () => ({ session: async () => ({ _id: 'deferred', status: 'outstanding' }) }));
   t.mock.method(Deferred, 'deleteOne', async () => { deferredDeletes += 1; });
   t.mock.method(Registration, 'deleteMany', async filter => { assert.equal(filter.sourceExtraHoursApproval, 'approval'); registrationDeletes += 1; });
   t.mock.method(require('../models/ExtraHoursRequest'), 'updateOne', async () => { historyUpdates += 1; });
 
   const refunded = await service.reverse(staff, id, 'The course offering was cancelled.');
+  assert.equal(notifications.safeEmit.mock.calls[0].arguments[0], 'REFUND_ISSUED');
+  assert.equal(notifications.safeEmit.mock.calls[0].arguments[1].studentId, charge.student);
   assert.equal(refunded.status, 'refunded');
+  assert.match(coordinatorNotices()[0].details, /Refunded to student wallet.*125.50 EGP/);
+  assert.equal(coordinatorNotices()[0].dedupeKey, refunded.reference);
   assert.equal(charge.status, 'refunded');
   assert.equal(approval.status, 'revoked');
   assert.equal(walletCredits, 1);
@@ -105,10 +133,65 @@ test('staff reversal refunds paid charges or removes only unpaid deferrals, once
   reset('deferred');
   const cancelled = await service.reverse(staff, id, 'The student cancelled the approved request.');
   assert.equal(cancelled.status, 'cancelled');
+  assert.match(coordinatorNotices()[1].details, /Deferred charge cancelled.*125.50 EGP/);
   assert.equal(charge.status, 'cancelled');
   assert.equal(walletCredits, 1);
   assert.equal(deferredDeletes, 1);
 });
+
+test('opening gateway checkout notifies coordinators as pending with a stable retry key', async t => {
+  const Attempt = require('../models/PaymentAttempt');
+  const charge = { _id: '670000000000000000000004', student: 'student', approval: 'approval',
+    amountMinor: 12550, currency: 'EGP', status: 'unpaid', save: async () => {} };
+  const attempt = { _id: 'attempt' };
+  t.mock.method(mongoose.connection, 'transaction', async fn => fn({}));
+  t.mock.method(Charge, 'findOne', () => ({ session: async () => charge }));
+  t.mock.method(Approval, 'findOne', () => ({ session: async () => ({ amountMinor: 12550, currency: 'EGP' }) }));
+  t.mock.method(Attempt, 'create', async () => [attempt]);
+  t.mock.method(Attempt, 'findById', () => ({ session: async () => attempt }));
+  t.mock.method(Attempt, 'updateOne', async (_filter, update) => Object.assign(attempt, update.$set));
+  t.mock.method(gateway, 'configured', () => true);
+  t.mock.method(gateway, 'createCheckout', async () => ({ id: 'checkout', url: 'https://checkout.example', livemode: false }));
+  await service.start('student', charge._id);
+  await service.start('student', charge._id);
+  assert.equal(coordinatorNotices().length, 2);
+  assert.equal(coordinatorNotices()[0].dedupeKey, coordinatorNotices()[1].dedupeKey);
+  assert.match(coordinatorNotices()[0].details, /payment pending/);
+  assert.equal(charge.status, 'pending');
+  assert.equal(gateway.createCheckout.mock.callCount(), 1);
+});
+
+for (const outcome of ['paid', 'expired', 'cancelled', 'open']) {
+  test(`gateway ${outcome} produces only the matching coordinator financial notification`, async t => {
+    const Attempt = require('../models/PaymentAttempt');
+    const charge = { _id: '670000000000000000000004', student: 'student', amountMinor: 12550,
+      currency: 'EGP', status: 'pending', activeAttempt: 'attempt', save: async () => {} };
+    const checkout = { livemode: false, client_reference_id: 'attempt', amount_total: 12550,
+      currency: 'egp', status: outcome === 'expired' ? 'expired' : 'open',
+      payment_status: outcome === 'paid' ? 'paid' : 'unpaid', payment_intent: 'verified-payment' };
+    t.mock.method(mongoose.connection, 'transaction', async fn => fn({}));
+    t.mock.method(Charge, 'findOne', () => ({ session: async () => charge }));
+    t.mock.method(Approval, 'findOne', () => ({ session: async () => ({ amountMinor: 12550,
+      currency: 'EGP', courses: [], save: async () => {} }) }));
+    t.mock.method(Attempt, 'findById', async () => ({ _id: 'attempt', sessionId: 'checkout' }));
+    t.mock.method(Attempt, 'updateOne', async () => {});
+    t.mock.method(gateway, 'retrieve', async () => checkout);
+    t.mock.method(gateway, 'expire', async () => ({ ...checkout, status: 'expired' }));
+    await service.sync('student', charge._id, outcome === 'cancelled');
+    if (outcome === 'open') {
+      assert.equal(coordinatorNotices().length, 0);
+      assert.equal(charge.status, 'pending');
+    } else {
+      assert.equal(coordinatorNotices().length, 1);
+      const expected = { paid: /Paid through sandbox gateway/, expired: /expired; no payment taken/,
+        cancelled: /cancelled; no payment taken/ };
+      assert.match(coordinatorNotices()[0].details, expected[outcome]);
+      assert.equal(charge.status, outcome === 'paid' ? 'paid' : 'unpaid');
+      await service.sync('student', charge._id);
+      assert.equal(coordinatorNotices().length, 1, 'rechecking the completed attempt sends no additional notification');
+    }
+  });
+}
 
 test('gateway signatures reject tampering, stale events and absent signatures', () => {
   const now = Date.now();

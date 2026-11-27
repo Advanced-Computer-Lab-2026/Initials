@@ -505,7 +505,7 @@ input:where(:not([type="checkbox"], [type="radio"], [type="file"])), select, tex
 .advisor-tasks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); align-items: start; gap: 16px; }
 .advisor-tasks > [role="alert"] { grid-column: 1 / -1; }
 .payment-switch { align-self: start; justify-self: start; }
-.wallet-page { max-width: 74rem; }
+.wallet-page { max-width: 100%; }
 .balance-amount small { font-size: .45em; color: var(--text-muted); }
 .task-disclosure summary { padding: 14px 18px; font-weight: 600; cursor: pointer; }
 .teaching-offering summary { cursor: pointer; align-items: center; }

@@ -1,4 +1,4 @@
-import { Badge, EmptyState, ErrorNotice as SharedErrorNotice, Notice, PageHeader } from '../../../components/ui'
+import { Badge, EmptyState, ErrorNotice as SharedErrorNotice, Loading, Notice, PageHeader } from '../../../components/ui'
 
 export { EmptyState, Notice, PageHeader }
 
@@ -22,12 +22,7 @@ export function ErrorNotice({ error, onRetry }) {
 }
 
 export function LoadingBlock({ label = 'Loading' }) {
-  return (
-    <div className="space-y-3" role="status" aria-busy="true" aria-label={label}>
-      <div className="skeleton h-7 w-1/3" />
-      <div className="skeleton h-44" />
-    </div>
-  )
+  return <Loading label={label} />
 }
 
 export function StatusPill({ published }) {

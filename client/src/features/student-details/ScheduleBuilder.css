@@ -49,6 +49,7 @@
 .builder-section { min-width: 0; padding: 14px 16px; border-top: 1px solid var(--border-subtle); }
 .course-times .data-table { min-width: 720px; }
 .course-times { min-width: 0; }
+.advising-workspace .schedule-builder .course-times > h3 { margin: 0 0 16px; color: var(--text); font-family: inherit; font-size: 1.1rem; font-weight: 600; line-height: 1.4; }
 .course-times > .stack { grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .course-times > .stack > div { min-width: 0; }
 .course-times .data-table th, .course-times .data-table td { padding: 9px 12px; font-size: .8rem; }
@@ -78,3 +79,27 @@
 
 .student-sections-page:has(.schedule-builder) > .student-sector-heading { margin-bottom: 14px; }
 .schedule-builder .state { padding: 20px 16px; }
+
+.course-times-feedback { display: inline-flex; align-items: center; gap: 6px; margin: 8px 0 0; color: var(--success); font-size: .8rem; font-weight: 500; }
+.course-times-feedback svg { width: 16px; height: 16px; flex: none; }
+
+.course-times-locked { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-page); color: var(--text); }
+.course-times-locked > svg { width: 17px; height: 17px; color: var(--accent); flex: none; }
+.course-times-locked > p { flex: 1; min-width: 180px; margin: 0; font-size: .85rem; line-height: 1.5; }
+.builder-save-confirmation { display: inline-flex; align-items: center; gap: 6px; color: var(--success); font-size: .8rem; font-weight: 500; }
+.builder-save-confirmation svg { width: 16px; height: 16px; }
+.builder-edit-lock > p { flex: 1; margin: 0; font-size: .85rem; }
+
+.builder-lock-indicator { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: .75rem; font-weight: 600; cursor: pointer; }
+.builder-lock-indicator svg { width: 14px; height: 14px; flex: none; }
+.builder-lock-indicator:hover { border-color: var(--accent); }
+.builder-lock-indicator:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.builder-edit-shortcut { display: flex; justify-content: flex-end; padding: 0 0 10px; }
+.builder-edit-shortcut:empty { display: none; }
+
+.panel.advising-workspace:has(> .schedule-builder-container) { background: transparent; border: 0; box-shadow: none; overflow: visible; }
+.schedule-builder-container > .schedule-builder { overflow: hidden; border: 1px solid var(--border-subtle); border-radius: 14px; background: var(--bg-surface); }
+
+.student-sector-actions { margin-left: auto; }
+.student-sector-actions .builder-edit-shortcut, .page-header-actions .builder-edit-shortcut { padding: 0; }

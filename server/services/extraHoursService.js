@@ -6,8 +6,11 @@ const Student = require('../models/Student');
 const ExtraHoursRequest = require('../models/ExtraHoursRequest');
 const ExtraHoursApproval = require('../models/ExtraHoursApproval');
 const { DECISIONS, SETTLEMENT_STATUSES } = require('../models/ExtraHoursRequest');
-const { checkEligibility, calculateCost, isActive } = require('./extraHoursRules');
-const { createNotification } = require('./notificationService');
+const { checkEligibility, calculateCost } = require('./extraHoursRules');
+const notifications = require('./notificationDispatcher');
+const { loadRequestableCourseContext } = require('./extraHoursCourseSelection');
+const { summarizeDraft } = require('./extraHoursDraftSummary');
+const { loadPlanExtraHours } = require('./graduationPlanExtraHours');
 
 // Same format as Student.studentId (see models/Student.js): 2 digits, a dash, 4 or 5 digits.
 const STUDENT_ID_PATTERN = /^\d{2}-\d{4,5}$/;
@@ -70,9 +73,11 @@ function toRequestView(request) {
     id: request._id,
     advisor: toUserSummary(request.advisor),
     term: toRefSummary(request.term, ['academicYear', 'season']),
+    graduationPlan: request.graduationPlan || null,
     courses: request.courses.map((c) => ({
       course: toRefSummary(c.course, ['courseCode', 'name']),
       creditHours: c.creditHours,
+      requestedHours: c.requestedHours ?? c.creditHours,
       isRepeat: c.isRepeat,
       pricePerHour: c.pricePerHour,
       subtotal: c.subtotal,
@@ -342,86 +347,31 @@ function historyEntry({ at = new Date(), event, decision, settlementOption = nul
   return entry;
 }
 
-// Reqs 83 and 87: hours the student already has from ACTIVE requests (Paid or Deferred, see
-// isActive) in the same term, leaving out excludeId. term: null also matches requests with no term.
-async function activeExtraHours(studentId, term, excludeId) {
-  const filter = { student: studentId, term: term ?? null };
-  if (excludeId) filter._id = { $ne: excludeId };
-  const requests = await ExtraHoursRequest.find(filter).select('settlementStatus totalHours').lean();
-  return requests.filter(isActive).reduce((sum, r) => sum + r.totalHours, 0);
-}
-
 // Req 87: re-runs the req 83 rules with the student's CURRENT data before approving.
 // Returns the fields to save, or throws 400 (with reasons) if the student is no longer eligible.
 async function confirmEligibility(request) {
-  // gpa is not in Student.js on this branch yet, but teammates' data stores it on the
-  // student document, so it is read straight from the database with lean().
-  const student = await Student.findById(request.student).select('currentSemester gpa').lean();
-  if (!student) {
-    throw httpError(409, 'The student on this request no longer exists.');
-  }
-  if (typeof student.gpa !== 'number' || student.gpa < 0.7 || student.gpa > 5) {
-    throw httpError(400, 'This student has no valid GPA on record, so eligibility cannot be confirmed.');
-  }
-
-  // The advisor answers this when creating the request (req 83 decision); it is not stored anywhere else.
-  const graduatingWithinYear = request.eligibility?.graduatingWithinYear;
-  if (typeof graduatingWithinYear !== 'boolean') {
-    throw httpError(400, "This request has no 'graduating within one year' answer from the advisor, so eligibility cannot be confirmed.");
-  }
-
-  const currentExtraHours = await activeExtraHours(request.student, request.term, request._id);
-
-  // Prices always come from config. Course credit hours and repeat flags are the ones saved on the
-  // request, because the Course and CourseResult models are not on this branch yet.
-  const priced = calculateCost(
-    request.courses.map((c) => ({ course: c.course, creditHours: c.creditHours, isRepeat: c.isRepeat }))
-  );
-
-  const result = checkEligibility(
-    { semester: student.currentSemester, gpa: student.gpa, graduatingWithinYear, currentExtraHours },
-    priced.totalHours
-  );
-  if (!result.passed) {
-    throw httpError(400, 'This student is no longer eligible for these extra hours.', { reasons: result.reasons });
-  }
-
+  const draft = await buildRequestDraft(String(request.advisor), {
+    student: String(request.student), term: String(request.term),
+    ...(request.graduationPlan ? { graduationPlan: String(request.graduationPlan) } : {}),
+    courses: request.courses.map(course => String(course.course)),
+    graduatingWithinYear: request.eligibility?.graduatingWithinYear,
+  }, { requireHours: false, excludeId: request._id });
+  if (!draft.eligibility.passed) throw httpError(400, 'This student is no longer eligible for these extra hours.', { reasons: draft.eligibility.reasons });
   return {
-    courses: priced.courses,
-    totalHours: priced.totalHours,
-    totalCost: priced.totalCost,
-    eligibility: {
-      semester: student.currentSemester,
-      gpa: student.gpa,
-      onProbation: result.onProbation,
-      standardAllowance: result.standardAllowance,
-      currentExtraHours,
-      graduatingWithinYear,
-      maxTotalAllowed: result.maxTotalAllowed,
-      passed: true,
-      reasons: [],
-    },
+    courses: draft.priced.courses, totalHours: draft.priced.totalHours,
+    totalCost: draft.priced.totalCost, eligibility: draft.eligibility,
   };
 }
 
 // The decision is already saved, so a failed notification is logged instead of failing the request.
 async function notifyStudentOfDecision(request) {
-  try {
-    const approved = request.decision === 'Approved';
-    await createNotification({
-      recipient: request.student._id ?? request.student,
-      type: 'extra-hours-decision',
-      title: approved ? 'Extra-hours request approved' : 'Extra-hours request rejected',
-      message: approved
-        ? `Your request for ${request.totalHours} extra hours (EGP ${request.totalCost}) was approved. ` +
-          `Choose a payment option to activate the hours. Coordinator note: ${request.decisionNote}`
-        : `Your request for ${request.totalHours} extra hours was rejected. Coordinator note: ${request.decisionNote}`,
-    });
-    return true;
-  } catch (error) {
-    console.error('Failed to notify student of extra-hours decision:', error);
-    return false;
-  }
+  const result = await notifications.safeEmit('EXTRA_HOURS_DECIDED', {
+    studentId: request.student._id ?? request.student,
+    dedupeKey: String(request._id),
+    details: `${request.decision}: ${request.totalHours} extra hours. ${request.decisionNote}` +
+      (request.decision === 'Approved' ? ' Choose a payment option to activate the hours.' : ''),
+  });
+  return result.delivered > 0;
 }
 
 // Req 87: PATCH /api/extra-hours/:id/decision. Approval only makes the request ready to settle;
@@ -480,6 +430,7 @@ async function decideRequest(id, body, coordinatorId) {
       { sourceRequest: saved._id },
       { $setOnInsert: {
         sourceRequest: saved._id,
+        ...(saved.graduationPlan ? { graduationPlan: saved.graduationPlan } : {}),
         student: saved.student?._id ?? saved.student,
         term: saved.term?._id ?? saved.term,
         approvedBy: saved.decidedBy?._id ?? saved.decidedBy,
@@ -518,11 +469,13 @@ function toStudentRequestView(request) {
   return {
     id: request._id,
     term: toRefSummary(request.term, ['academicYear', 'season']),
+    graduationPlan: request.graduationPlan || null,
     courses: request.courses.map((c) => ({
       courseId: c.course?._id ?? c.course,
       courseCode: c.course?.courseCode ?? null,
       name: c.course?.name ?? null,
       creditHours: c.creditHours,
+      requestedHours: c.requestedHours ?? c.creditHours,
       isRepeat: c.isRepeat,
       pricePerHour: c.pricePerHour,
       subtotal: c.subtotal,
@@ -803,9 +756,8 @@ async function getRequestHistory(id, user) {
 // Req 83: an advisor requests extra credit hours for one of their advising students.
 // ---------------------------------------------------------------------------------------------
 
-const CREATE_BODY_FIELDS = ['student', 'courses', 'requestedHours', 'graduatingWithinYear'];
+const CREATE_BODY_FIELDS = ['student', 'term', 'graduationPlan', 'courses', 'requestedHours', 'graduatingWithinYear'];
 const MAX_COURSES_PER_REQUEST = 10;
-const MAX_COURSE_LIST = 500;
 
 // Checks the body. requestedHours is required to create a request, optional for a preview.
 function parseCreateBody(body, { requireHours }) {
@@ -842,31 +794,33 @@ function parseCreateBody(body, { requireHours }) {
       throw httpError(400, 'requestedHours must be a whole number of 1 or more.');
     }
   }
-  return { studentId: student, courseIds, requestedHours, graduatingWithinYear };
+  if (body.term !== undefined && (typeof body.term !== 'string' || !OBJECT_ID_PATTERN.test(body.term))) throw httpError(400, 'Choose a valid academic term.');
+  if (body.graduationPlan !== undefined && (typeof body.graduationPlan !== 'string' || !OBJECT_ID_PATTERN.test(body.graduationPlan))) throw httpError(400, 'Choose a valid graduation plan.');
+  return { studentId: student, termId: body.term, graduationPlan: body.graduationPlan, courseIds, requestedHours, graduatingWithinYear };
 }
 
-// User decision: a request always belongs to the current term (isCurrent: true).
-async function findCurrentTerm() {
+// Schedule requests always use the current term. Graduation plans use their saved plan term.
+async function findRequestTerm(termId, graduationPlan) {
+  if (graduationPlan && !termId) throw httpError(400, 'Choose a term from the graduation-plan draft.');
   const term = await rawCollection('terms').findOne(
-    { isCurrent: true },
+    graduationPlan ? { _id: new mongoose.Types.ObjectId(termId) } : { isCurrent: true },
     { projection: { academicYear: 1, season: 1 } }
   );
   if (!term) {
-    throw httpError(409, 'No current term is set, so extra hours cannot be requested yet.');
+    throw httpError(409, termId ? 'The selected academic term no longer exists. Choose another saved draft.' : 'No current term is set, so extra hours cannot be requested yet.');
   }
+  if (!graduationPlan && termId && String(term._id) !== String(termId)) throw httpError(409, 'Schedule extra-hours requests must use the current academic term. Graduation-plan requests must be opened from the saved plan.');
   return term;
 }
 
 const courseText = (course) => (course.courseCode ? `${course.courseCode} ${course.name ?? ''}`.trim() : String(course._id));
 
-// Runs every req 83 check and prices the request, without saving anything.
-// Returns the draft and the eligibility result; throws for bad input or blocked requests.
-async function buildRequestDraft(advisorId, body, { requireHours }) {
-  const input = parseCreateBody(body, { requireHours });
-
-  // gpa is read straight from the document (it is not in Student.js on this branch yet).
-  const student = await Student.findById(input.studentId)
-    .select('studentId fullName email studentType advisor currentSemester gpa')
+async function requestStudent(advisorId, studentId) {
+  if (typeof studentId !== 'string' || !OBJECT_ID_PATTERN.test(studentId)) {
+    throw httpError(400, 'Choose an advising student first.');
+  }
+  const student = await Student.findById(studentId)
+    .select('studentId fullName email studentType advisor currentSemester gpa major curriculum')
     .lean();
   if (!student) {
     throw httpError(404, 'Student not found.');
@@ -878,13 +832,20 @@ async function buildRequestDraft(advisorId, body, { requireHours }) {
   if (String(student.advisor) !== String(advisorId)) {
     throw httpError(403, "Only the student's assigned advisor can request extra hours for them.");
   }
+  return student;
+}
 
-  const term = await findCurrentTerm();
+async function buildRequestDraft(advisorId, body, { requireHours, excludeId }) {
+  const input = parseCreateBody(body, { requireHours });
+  const student = await requestStudent(advisorId, input.studentId);
+
+  const term = await findRequestTerm(input.termId, input.graduationPlan);
 
   // User decision: one open request (Pending, or Approved and awaiting payment) per student per term.
   const open = await ExtraHoursRequest.exists({
     student: student._id,
     term: term._id,
+    ...(excludeId ? { _id: { $ne: excludeId } } : {}),
     $or: [{ decision: 'Pending' }, { decision: 'Approved', settlementStatus: 'AwaitingPaymentChoice' }],
   });
   if (open) {
@@ -892,16 +853,18 @@ async function buildRequestDraft(advisorId, body, { requireHours }) {
   }
 
   // Credit hours always come from the course in the database, never from the client.
-  const courses = await rawCollection('courses')
-    .find({ _id: { $in: bothIdForms(input.courseIds) } })
-    .project({ courseCode: 1, name: 1, creditHours: 1 })
-    .toArray();
+  const context = input.graduationPlan
+    ? await loadPlanExtraHours(student, advisorId, input.graduationPlan, term)
+    : await loadRequestableCourseContext(student, term);
+  const { courses, selection, schedule } = context;
   const courseById = new Map(courses.map((c) => [String(c._id).toLowerCase(), c]));
   const missing = input.courseIds.filter((id) => !courseById.has(id));
   if (missing.length > 0) {
-    throw httpError(400, `Course not found: ${missing[0]}.`);
+    throw httpError(400, 'Choose courses from the selected draft. Completed or unavailable courses cannot be requested.');
   }
+  const summary = input.graduationPlan ? context.summary : summarizeDraft(selection, schedule, input.courseIds.map(id => courseById.get(id)));
   for (const course of courses) {
+    if (!input.courseIds.includes(String(course._id).toLowerCase())) continue;
     if (!Number.isInteger(course.creditHours) || course.creditHours < 1) {
       throw httpError(400, `${courseText(course)} has no valid credit hours.`);
     }
@@ -924,15 +887,16 @@ async function buildRequestDraft(advisorId, body, { requireHours }) {
     throw httpError(400, `The student has already passed ${passed.map((id) => courseText(courseById.get(id))).join(', ')}.`);
   }
 
+  if (summary.requestedHours === 0) throw httpError(400, 'This saved draft does not need any additional extra hours.');
   const priced = calculateCost(
     input.courseIds.map((id) => ({
       course: courseById.get(id)._id,
       creditHours: courseById.get(id).creditHours,
       isRepeat: Boolean(outcomes.get(id)?.has('failed')),
-    }))
+    })), summary.requestedHours
   );
   if (input.requestedHours !== undefined && input.requestedHours !== priced.totalHours) {
-    throw httpError(400, `The selected courses add up to ${priced.totalHours} credit hours, not ${input.requestedHours}.`);
+    throw httpError(409, `The saved draft needs ${priced.totalHours} extra hours. Refresh the request before continuing.`);
   }
 
   // User decision: probation is GPA 3.70 or above, so a GPA is needed to check eligibility.
@@ -940,7 +904,7 @@ async function buildRequestDraft(advisorId, body, { requireHours }) {
     throw httpError(400, 'This student has no valid GPA on record, so eligibility cannot be checked.');
   }
 
-  const currentExtraHours = await activeExtraHours(student._id, term._id);
+  const currentExtraHours = summary.currentExtraHours;
   // Throws 400 for semesters 1-2, which have no standard allowance (user decision).
   const result = checkEligibility(
     {
@@ -948,6 +912,7 @@ async function buildRequestDraft(advisorId, body, { requireHours }) {
       gpa: student.gpa,
       graduatingWithinYear: input.graduatingWithinYear,
       currentExtraHours,
+      selectedHours: summary.projectedHours,
     },
     priced.totalHours
   );
@@ -955,6 +920,7 @@ async function buildRequestDraft(advisorId, body, { requireHours }) {
   return {
     student,
     term,
+    graduationPlan: input.graduationPlan,
     priced,
     courseById,
     eligibility: {
@@ -963,6 +929,10 @@ async function buildRequestDraft(advisorId, body, { requireHours }) {
       onProbation: result.onProbation,
       standardAllowance: result.standardAllowance,
       currentExtraHours,
+      selectedHours: summary.selectedHours,
+      projectedHours: summary.projectedHours,
+      extraHoursNeeded: summary.extraHoursNeeded,
+      requestedHours: priced.totalHours,
       graduatingWithinYear: input.graduatingWithinYear,
       maxTotalAllowed: result.maxTotalAllowed,
       passed: result.passed,
@@ -985,6 +955,7 @@ async function previewRequest(advisorId, body) {
       return {
         course: { id: course._id, courseCode: course.courseCode ?? null, name: course.name ?? null },
         creditHours: c.creditHours,
+        requestedHours: c.requestedHours,
         isRepeat: c.isRepeat,
         pricePerHour: c.pricePerHour,
         subtotal: c.subtotal,
@@ -1007,9 +978,11 @@ async function createRequest(advisorId, body) {
     student: draft.student._id,
     advisor: advisorId,
     term: draft.term._id,
-    courses: draft.priced.courses.map(({ course, creditHours, isRepeat, pricePerHour, subtotal }) => ({
+    ...(draft.graduationPlan ? { graduationPlan: draft.graduationPlan } : {}),
+    courses: draft.priced.courses.map(({ course, creditHours, requestedHours, isRepeat, pricePerHour, subtotal }) => ({
       course,
       creditHours,
+      requestedHours,
       isRepeat,
       pricePerHour,
       subtotal,
@@ -1030,6 +1003,7 @@ async function createRequest(advisorId, body) {
     ],
   });
 
+  await notifications.safeEmit('EXTRA_HOURS_REQUESTED', { studentId: draft.student._id, dedupeKey: String(created._id), details: `${created.totalHours} extra hours.` });
   const saved = await populateRequestRefs(
     ExtraHoursRequest.findById(created._id).populate('student', PUBLIC_STUDENT_FIELDS)
   ).lean();
@@ -1041,14 +1015,23 @@ async function createRequest(advisorId, body) {
 }
 
 // Req 83: GET /api/extra-hours/courses, the courses an advisor can pick from (read-only).
-async function listCourses() {
-  const courses = await rawCollection('courses')
-    .find({})
-    .project({ courseCode: 1, name: 1, creditHours: 1 })
-    .sort({ courseCode: 1 })
-    .limit(MAX_COURSE_LIST)
-    .toArray();
+async function listCourses(advisorId, studentId, termId, graduationPlan) {
+  const student = await requestStudent(advisorId, studentId);
+  if (termId !== undefined && (typeof termId !== 'string' || !OBJECT_ID_PATTERN.test(termId))) throw httpError(400, 'Choose a valid academic term.');
+  const term = await findRequestTerm(termId, graduationPlan);
+  if (graduationPlan && !OBJECT_ID_PATTERN.test(graduationPlan)) throw httpError(400, 'Choose a valid graduation plan.');
+  const { courses, summary, selection, schedule } = graduationPlan
+    ? await loadPlanExtraHours(student, advisorId, graduationPlan, term)
+    : await loadRequestableCourseContext(student, term);
   return {
+    term: toRefSummary(term, ['academicYear', 'season']), summary,
+    graduationPlan: graduationPlan || null,
+    hasBachelorProject: Boolean(schedule.bachelorProject?.season),
+    creditApprovals: selection.allowance.increaseAllowed ? selection.approvals : [],
+    selectedCourses: graduationPlan ? courses.map(course => ({ id: String(course._id), creditHours: course.creditHours })) : schedule.courses.map(assignment => {
+      const course = selection.offerings.find(offering => String(offering._id) === String(assignment.courseOffering)).course;
+      return { id: String(course._id), creditHours: course.creditHours };
+    }),
     courses: courses
       .filter((c) => Number.isInteger(c.creditHours) && c.creditHours >= 1)
       .map((c) => ({ id: c._id, courseCode: c.courseCode ?? null, name: c.name ?? null, creditHours: c.creditHours })),

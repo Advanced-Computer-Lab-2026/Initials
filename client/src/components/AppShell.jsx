@@ -7,7 +7,8 @@ import Icon from './Icon'
 import NotificationCenter from './NotificationCenter'
 import ThemeToggle from './ThemeToggle'
 import PageFinder from './PageFinder'
-import { ROLE_LABELS, initialsOf } from './ui'
+import { Loading, ROLE_LABELS, initialsOf } from './ui'
+import PageErrorBoundary from './PageErrorBoundary'
 import { buildBreadcrumbs } from './breadcrumbs'
 import './Breadcrumbs.css'
 
@@ -21,6 +22,8 @@ export default function AppShell() {
   const [detailTrail, setDetailTrail] = useState(null)
   const menuTrigger = useRef(null)
   const closeButton = useRef(null)
+  const content = useRef(null)
+  const restoreMenuFocus = useRef(false)
   const { home, groups, account } = navigationFor(user)
   const profilePath = account[1].path
 
@@ -29,7 +32,7 @@ export default function AppShell() {
   const breadcrumbs = detailTrail?.pathname === location.pathname
     ? [{ label: 'Home', to: home.path }, ...detailTrail.items]
     : buildBreadcrumbs(location.pathname, user)
-  const pageTitle = current?.name
+  const pageTitle = breadcrumbs.at(-1)?.label || current?.name
   const currentSection = groups.find((group) => group.items.some((link) => matches(location.pathname, link, home)))?.label
   const [openGroup, setOpenGroup] = useState(currentSection || groups[0]?.label)
 
@@ -39,18 +42,48 @@ export default function AppShell() {
     if (currentSection) setOpenGroup(currentSection)
   }, [currentSection])
 
+  useEffect(() => {
+    if (location.hash) return
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    content.current?.focus({ preventScroll: true })
+  }, [location.pathname, location.hash])
+
   function signOut() {
     logout()
     navigate('/login', { replace: true })
   }
 
   function closeMenu() {
+    restoreMenuFocus.current = true
     setMenuOpen(false)
-    requestAnimationFrame(() => menuTrigger.current?.focus())
+  }
+
+  function handleMenuKeys(event) {
+    if (!menuOpen) return
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      closeMenu()
+    }
+    if (event.key !== 'Tab') return
+    const controls = [...event.currentTarget.querySelectorAll('a[href], button:not(:disabled)')]
+      .filter(element => element.getClientRects().length > 0)
+    const first = controls[0]
+    const last = controls.at(-1)
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last?.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first?.focus()
+    }
   }
 
   useEffect(() => {
-    if (!menuOpen) return
+    if (!menuOpen) {
+      if (restoreMenuFocus.current) menuTrigger.current?.focus()
+      restoreMenuFocus.current = false
+      return
+    }
     closeButton.current?.focus()
     const desktop = window.matchMedia('(min-width: 901px)')
     const onResize = () => { if (desktop.matches) setMenuOpen(false) }
@@ -77,7 +110,7 @@ export default function AppShell() {
     <div className="app-shell">
       <a className="skip-content" href="#portal-content">Skip to content</a>
       {menuOpen && <button className="app-scrim" type="button" tabIndex={-1} aria-label="Close navigation" onClick={closeMenu} />}
-      <aside id="workspace-navigation" className={'app-sidebar' + (menuOpen ? ' is-open' : '')} onKeyDown={event => { if (menuOpen && event.key === 'Escape') closeMenu() }}>
+      <aside id="workspace-navigation" className={'app-sidebar' + (menuOpen ? ' is-open' : '')} onKeyDown={handleMenuKeys}>
         {menuOpen && <button type="button" ref={closeButton} className="icon-button drawer-close" aria-label="Close navigation" onClick={closeMenu}><Icon name="close" /></button>}
         <nav className="app-nav" aria-label="Main navigation">
           <div className="nav-group">{renderLink(home)}</div>
@@ -122,7 +155,11 @@ export default function AppShell() {
             </Link>
           </div>
         </header>
-        <main className="app-content" id="portal-content" tabIndex={-1}><Suspense fallback={<div className="state" role="status">Loading page?</div>}><Outlet context={{ setBreadcrumbs: setDetailTrail }} /></Suspense></main>
+        <main ref={content} className="app-content" id="portal-content" tabIndex={-1}>
+          <PageErrorBoundary key={location.pathname} homeTo={home.path}>
+            <Suspense fallback={<Loading label="Loading page…" />}><Outlet context={{ setBreadcrumbs: setDetailTrail }} /></Suspense>
+          </PageErrorBoundary>
+        </main>
       </div>
     </div>
   )

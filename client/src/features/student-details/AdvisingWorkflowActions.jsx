@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { API_BASE_URL, authHeader } from '../../api/axios'
-import { ErrorNotice, Loading, Notice } from '../../components/ui'
+import { ErrorNotice, Loading } from '../../components/ui'
 import { focusError, readScheduleResponse, readableError } from './selectionFeedback'
 import Icon from '../../components/Icon'
 import { useAuth } from '../../context/AuthContext'
@@ -16,7 +16,7 @@ function issueText(issue) {
 
 function IssueGroup({ title, issues, stage, onNavigate, projectUrl, extraHoursUrl, requestsUrl }) {
   return <section className={`workflow-issue-group workflow-issue-group--${stage}`} aria-label={`${title} issues`}>
-    <div className="workflow-issue-heading"><h4>{title}</h4><span>{issues.length} {issues.length === 1 ? 'item' : 'items'}</span></div>
+    <div className="workflow-issue-heading"><h4>{title}</h4></div>
     <ul>{issues.map((issue, index) => {
       const times = issue.code !== 'PENDING_SLOT_REQUESTS' && /SLOT|CLASH|CAPACITY/.test(issue.code)
       const courses = ['MISSING_MANDATORY', 'NO_COURSES', 'MISSING_OFFERING', 'MANDATORY_COURSE', 'BACHELOR_COURSES', 'CREDIT_ALLOWANCE', 'EMPTY_SCHEDULE', 'COMPLETED_COURSE', 'PREREQUISITES', 'SEMESTER_ELIGIBILITY', 'WRONG_TERM', 'WRONG_SEASON', 'UNPUBLISHED_OFFERING', 'STALE_CREDITS', 'INVALID_CREDITS', 'DUPLICATE_COURSE'].includes(issue.code)
@@ -81,23 +81,28 @@ export default function AdvisingWorkflowActions({ studentId, termId, version, di
   return <section className="draft-section workflow-checks" aria-label="Schedule validation and processing">
     <div className="workflow-checks-heading"><h3>Schedule checks</h3><button type="button" className="btn btn-secondary btn-sm" disabled={saving} onClick={() => setReload(value => value + 1)}>Check again</button></div>
     {error && <div ref={errorRef} tabIndex={-1}><ErrorNotice title="The schedule needs attention" error={error} /></div>}
-    {message && <Notice tone="success">{message}</Notice>}
+    {message && <div className="workflow-validation-summary workflow-success-message" role="status"><Icon name="check" /><span>{message}</span></div>}
     {!data && !error && <Loading label="Checking courses, slots, credit hours and pending requests..." />}
     {data && <div className="workflow-review-layout"><div className="workflow-check-list">
-      {structural.length === 0 && <div className="workflow-validation-summary"><Icon name="check" /><span>Course and session checks passed</span></div>}
+      {structural.length === 0 && !message && <div className="workflow-validation-summary"><Icon name="check" /><span>Course and session checks passed</span></div>}
       {structural.length > 0 && <IssueGroup title="Fix before student review" issues={structural} stage="review" onNavigate={onNavigate} projectUrl={projectUrl} extraHoursUrl={extraHoursUrl} requestsUrl={`#session-requests-${studentId}`} />}
-      {processing.length > 0 && <IssueGroup title="Complete before final processing" issues={processing} stage="processing" onNavigate={onNavigate} projectUrl={projectUrl} extraHoursUrl={extraHoursUrl} requestsUrl={`#session-requests-${studentId}`} />}
       </div><aside className="workflow-next-actions" aria-label="Schedule actions">
-      {data.status === 'Draft' && editable && <section className="workflow-primary-action"><h4>Student review</h4><p>{dirty ? 'Save course selections first.' : data.validation.valid ? 'The student will be able to view this schedule.' : `${structural.length} ${structural.length === 1 ? 'check' : 'checks'} remaining`}</p><button type="button" className="btn btn-primary" disabled={saving || dirty || !data.validation.valid} onClick={() => act('ready')}>{saving ? 'Saving...' : 'Mark ready for review'}</button></section>}
-      {data.status === 'Ready for Student Review' && <section className="workflow-primary-action"><h4>Finalize schedule</h4><p>{dirty ? 'Course selections are not saved.' : data.validation.processable ? 'All required checks passed.' : 'Resolve the outstanding checks first.'}</p><button type="button" className="btn btn-primary" disabled={saving || dirty || !data.validation.processable} onClick={() => act('process')}>{saving ? 'Processing...' : 'Process schedule'}</button></section>}
+      {data.status === 'Draft' && editable && <section className="workflow-primary-action"><div className="workflow-action-heading"><h4>Student review</h4>{dirty && <p>Save course selections first.</p>}</div><button type="button" className="btn btn-primary" disabled={saving || dirty || !data.validation.valid} onClick={() => act('ready')}>{saving ? 'Saving...' : 'Mark ready for review'}</button></section>}
+      {processing.length > 0 && <div className="workflow-check-list workflow-processing-checks">
+        <IssueGroup title="Complete before final processing" issues={processing} stage="processing" onNavigate={onNavigate} projectUrl={projectUrl} extraHoursUrl={extraHoursUrl} requestsUrl={`#session-requests-${studentId}`} />
+      </div>}
+      {data.status === 'Ready for Student Review' && <section className="workflow-primary-action"><div className="workflow-action-heading"><h4>Finalize schedule</h4><p>{dirty ? 'Course selections are not saved.' : data.validation.processable ? 'All required checks passed.' : 'Resolve the outstanding checks first.'}</p></div><button type="button" className="btn btn-primary" disabled={saving || dirty || !data.validation.processable} onClick={() => act('process')}>{saving ? 'Processing...' : 'Process schedule'}</button></section>}
       {data.validation.deferredCourses?.length > 0 && <details className="workflow-deferred"><summary>Later courses ({data.validation.deferredCourses.length})</summary><ul>{data.validation.deferredCourses.map(course => <li key={course.id}><strong>{course.code}</strong> — {course.reason}</li>)}</ul></details>}
       {(data.status === 'Processed' || data.status === 'Ready for Student Review' || (data.status === 'Draft' && editable === false)) && <details className="workflow-edit-controls" open={data.status === 'Draft' && editable === false}>
         <summary>{data.status === 'Processed' ? 'Reopen schedule' : 'Edit schedule'}</summary>
         <form onSubmit={event => { event.preventDefault(); act(data.status === 'Processed' ? 'reopen' : 'return-to-draft') }}>
-          <label className="field"><span className="field-label">Reason <span aria-hidden="true">*</span></span><textarea required maxLength={2000} rows={2} style={{ resize: 'none' }} value={reason} onChange={event => setReason(event.target.value)} placeholder="Reason for returning to Draft" disabled={saving} /></label>
-          <p className="field-hint">The student cannot view the schedule while it is a draft. Courses and seats are kept.</p>
-          {data.status !== 'Processed' && <p className="field-hint">Pending session-change requests will be cancelled.</p>}
-          <button type="submit" className="btn btn-secondary" disabled={saving || !reason.trim()}>{saving ? 'Returning to Draft...' : data.status === 'Processed' ? 'Reopen as draft' : 'Return to Draft'}</button>
+          <p className="field-hint">Student access paused. Courses and seats kept.</p>
+          <label className="field"><span className="field-label">Reason for changes <span aria-hidden="true">*</span></span><textarea required maxLength={2000} rows={2} style={{ resize: 'none' }} value={reason} onChange={event => setReason(event.target.value)} placeholder="Explain what needs to change" disabled={saving} /></label>
+
+          <div className="workflow-return-actions">
+            <button type="submit" className="btn btn-secondary" disabled={saving || !reason.trim()}>{saving ? 'Returning to Draft...' : data.status === 'Processed' ? 'Reopen as draft' : 'Return to Draft'}</button>
+            {data.status !== 'Processed' && <span className="workflow-return-warning">Pending session-change requests will be cancelled.</span>}
+          </div>
         </form>
       </details>}
       </aside>

@@ -41,7 +41,7 @@ function ReviewPage({ request, onClose, onReviewed }) {
           {request.status === 'Pending' ? (
             <div className="stack" style={{ gap: 8 }}>
               <label className="field">Note to the advisor and student (required)
-                <textarea rows={3} required value={response} onChange={(event) => setResponse(event.target.value)} disabled={busy} placeholder="Explain your decision" />
+                <textarea rows={3} required maxLength={1000} value={response} onChange={(event) => setResponse(event.target.value)} disabled={busy} placeholder="Explain your decision" />
               </label>
               {error && <ErrorNotice error={error} title="Decision could not be saved" />}
               <div className="form-actions">

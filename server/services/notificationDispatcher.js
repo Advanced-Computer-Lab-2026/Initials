@@ -18,7 +18,11 @@ async function resolveRecipients(event, payload, d) {
     : null;
 
   const recipients = [];
-  const audiences = [event.audience, event.alsoNotify].filter(Boolean);
+  let audiences = [event.audience, event.alsoNotify].filter(Boolean);
+  if (event === EVENTS.ADVISING_DEADLINE_REMINDER && payload.reminderAudience) {
+    if (!['advisor', 'coordinator'].includes(payload.reminderAudience)) throw new Error('Invalid deadline reminder audience');
+    audiences = [payload.reminderAudience];
+  }
 
   for (const audience of audiences) {
     if (audience === 'student') {
@@ -34,12 +38,12 @@ async function resolveRecipients(event, payload, d) {
         // There is no 'advisor' role: an advisor is a teaching assistant ('ta')
         // a coordinator added to the advising system (see utils/roles.js).
         const advisor = await d.User.findOne({ _id: advisorId, role: 'ta', inAdvisingSystem: true, isActive: true })
-          .select('fullName email')
+          .select('fullName email role')
           .lean();
         if (advisor) recipients.push(advisor);
       }
     } else if (audience === 'coordinator') {
-      const coordinators = await d.User.find({ role: 'coordinator', isActive: true }).select('fullName email').lean();
+      const coordinators = await d.User.find({ role: 'coordinator', isActive: true }).select('fullName email role').lean();
       recipients.push(...coordinators);
     }
   }
@@ -52,10 +56,30 @@ async function resolveRecipients(event, payload, d) {
 
 // A caller may pass payload.link to open one exact page. Only paths inside the app
 // are accepted ("/x", never "//host" or "https://..."), the same rule the client applies.
-function pickLink(event, payload) {
+function pickLink(event, payload, recipient) {
   const custom = payload.link;
   if (typeof custom === 'string' && custom.startsWith('/') && !custom.startsWith('//')) return custom;
+  if (event === EVENTS.ADVISING_DEADLINE_REMINDER && recipient?.role === 'coordinator') return '/students';
   return event.link;
+}
+
+async function sendNotificationEmail(recipient, content, dedupeKey, d) {
+  if (!recipient.email) return;
+  const filter = { recipient: recipient._id, dedupeKey };
+  if (dedupeKey) {
+    // Claim unsent mail so repeated scheduler runs can retry SMTP failures safely.
+    const claimed = await d.Notification.updateOne({ ...filter, emailSentAt: null,
+      $or: [{ emailClaimedAt: null }, { emailClaimedAt: { $lt: new Date(Date.now() - 5 * 60 * 1000) } }],
+    }, { $set: { emailClaimedAt: new Date() } });
+    if (!claimed.modifiedCount) return;
+  }
+  try {
+    await d.sendEmail({ to: recipient.email, subject: content.title, text: content.message });
+    if (dedupeKey) await d.Notification.updateOne(filter, { $set: { emailSentAt: new Date() }, $unset: { emailClaimedAt: 1 } });
+  } catch (error) {
+    if (dedupeKey) await d.Notification.updateOne(filter, { $unset: { emailClaimedAt: 1 } });
+    throw error;
+  }
 }
 
 // Creates the in-app notification (and email when the event asks for it).
@@ -83,26 +107,33 @@ async function emitNotification(eventType, payload = {}, overrides = {}) {
     const dedupeKey = `${eventType}:${payload.dedupeKey}`;
     created = [];
     for (const recipient of recipients) {
-      const result = await d.Notification.updateOne(
-        { recipient: recipient._id, dedupeKey },
-        { $setOnInsert: { ...content, isRead: false } },
-        { upsert: true }
-      );
-      if (result.upsertedCount) created.push(recipient);
+      try {
+        const result = await d.Notification.updateOne(
+          { recipient: recipient._id, dedupeKey },
+          { $setOnInsert: { ...content, link: pickLink(event, payload, recipient), isRead: false } },
+          { upsert: true }
+        );
+        if (result.upsertedCount) created.push(recipient);
+      } catch (error) {
+        if (error.code !== 11000) throw error;
+      }
     }
   } else {
-    await d.notifyMany(
-      recipients.map((r) => r._id),
-      content
-    );
+    const groups = new Map();
+    for (const recipient of recipients) {
+      const link = pickLink(event, payload, recipient);
+      if (!groups.has(link)) groups.set(link, []);
+      groups.get(link).push(recipient._id);
+    }
+    for (const [link, ids] of groups) await d.notifyMany(ids, { ...content, link });
   }
 
   if (event.email) {
     // Email problems are logged but never stop the request that caused the event.
     const results = await Promise.allSettled(
-      created
+      recipients
         .filter((r) => r.email)
-        .map((r) => d.sendEmail({ to: r.email, subject: content.title, text: content.message }))
+        .map((r) => sendNotificationEmail(r, content, payload.dedupeKey ? `${eventType}:${payload.dedupeKey}` : null, d))
     );
     results.filter((r) => r.status === 'rejected').forEach((r) => console.error(`Notification email failed: ${r.reason?.message}`));
   }

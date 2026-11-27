@@ -617,6 +617,15 @@ button.chip:hover {
   text-align: center;
 }
 
+.state.loading-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  text-align: center;
+}
+
 .state strong {
   color: var(--text);
   font-size: 0.9375rem;

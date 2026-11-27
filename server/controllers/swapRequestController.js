@@ -1,3 +1,4 @@
+const notifications = require('../services/notificationDispatcher');
 const mongoose = require('mongoose');
 const Student = require('../models/Student');
 const Term = require('../models/Term');
@@ -223,6 +224,7 @@ async function createSwapRequest(req, res) {
       await session.endSession();
     }
 
+    await notifications.safeEmit('SWAP_OPENED', { studentId: student._id, dedupeKey: String(created._id) });
     return res.status(201).json({
       message: 'Swap request submitted',
       swapRequest: requestSummary(created, selectedTerm),

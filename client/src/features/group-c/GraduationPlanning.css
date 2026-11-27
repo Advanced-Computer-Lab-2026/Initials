@@ -57,3 +57,8 @@
 @media(max-width:500px) { .planning-course-picker { grid-template-columns: minmax(0,1fr); gap: 6px; } }
 .plan-editor .plan-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 @media(max-width:800px) { .planning-workspace { grid-template-columns: minmax(0,1fr); gap: 16px; } .planning-terms { grid-template-columns: repeat(2,minmax(0,1fr)); } .planning-overview { grid-column: 1 / -1; } .plan-start { flex-direction:column; align-items:stretch; } .plan-start .toolbar { justify-content:flex-start; } }
+.planning-extra-hours { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; border-left: 3px solid var(--accent); border-radius: 8px; background: var(--bg-page); }
+.planning-extra-hours strong { font-size: .9rem; font-weight: 600; }
+.planning-extra-hours p { margin: 4px 0 0; font-size: .8rem; color: var(--text-muted); max-width: 65ch; }
+.planning-extra-hours .btn { flex-shrink: 0; }
+@media (max-width: 650px) { .planning-extra-hours { align-items: flex-start; flex-direction: column; } }

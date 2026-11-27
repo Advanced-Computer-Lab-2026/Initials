@@ -2,24 +2,26 @@ export function creditHoursSummary(selected, allowed, bachelor = false) {
   return { selected, allowed: allowed ?? null, extra: bachelor ? selected : allowed == null ? null : Math.max(0, selected - allowed), remaining: allowed == null ? null : Math.max(0, allowed - selected) }
 }
 
-export function creditLimitMessage(courses, allowedHours, approvals = [], increaseAllowed = true) {
-  if (allowedHours === null || allowedHours === undefined) return 'The credit-hour allowance is unavailable. Complete the student GPA and semester details before saving courses.'
+export function approvedCreditHours(courses, approvals = []) {
   const covered = new Map()
-  if (increaseAllowed) {
-    for (const approval of approvals) {
-      let remaining = Math.max(0, Number(approval.hours) || 0)
-      const ids = new Set((approval.courses || []).map(String))
-      for (const course of courses) {
-        const id = String(course.id)
-        if (!ids.has(id)) continue
-        const previous = covered.get(id) || 0
-        const hours = Math.min(remaining, Math.max(0, course.creditHours - previous))
-        covered.set(id, previous + hours)
-        remaining -= hours
-      }
+  for (const approval of approvals) {
+    let remaining = Math.max(0, Number(approval.hours) || 0)
+    const ids = new Set((approval.courses || []).map(String))
+    for (const course of courses) {
+      const id = String(course.id)
+      if (!ids.has(id)) continue
+      const previous = covered.get(id) || 0
+      const hours = Math.min(remaining, Math.max(0, course.creditHours - previous))
+      covered.set(id, previous + hours)
+      remaining -= hours
     }
   }
-  const approved = [...covered.values()].reduce((total, hours) => total + hours, 0)
+  return [...covered.values()].reduce((total, hours) => total + hours, 0)
+}
+
+export function creditLimitMessage(courses, allowedHours, approvals = [], increaseAllowed = true) {
+  if (allowedHours === null || allowedHours === undefined) return 'The credit-hour allowance is unavailable. Complete the student GPA and semester details before saving courses.'
+  const approved = increaseAllowed ? approvedCreditHours(courses, approvals) : 0
   const limit = Math.min(34, allowedHours + approved)
   const total = courses.reduce((hours, course) => hours + course.creditHours, 0)
   if (total <= limit) return ''

@@ -106,3 +106,42 @@ test('Bachelor accompanying hours require course-specific approval/payment even 
   f.schedule.extraHours.paymentStatus = 'Deferred'
   assert.equal(collectScheduleIssues(f).processable, true)
 })
+
+test('review shows the student settlement stage even before the extra course is added', () => {
+  const f = fixture()
+  const request = { courses: [{ course: 'not-yet-added' }], settlementStatus: 'AwaitingPaymentChoice' }
+  f.selection.unsettledExtraHours = [request]
+  let result = collectScheduleIssues(f)
+  assert.equal(result.valid, true)
+  assert.equal(result.processable, false)
+  assert.match(result.issues.find(issue => issue.code === 'PAYMENT_CHOICE').message, /choose payment or deferral/)
+  request.settlementOption = 'PayNow'
+  assert.match(collectScheduleIssues(f).issues[0].message, /complete payment/)
+  request.settlementOption = 'Defer'
+  assert.match(collectScheduleIssues(f).issues[0].message, /confirm deferral/)
+  f.selection.unsettledExtraHours = []
+  assert.equal(collectScheduleIssues(f).processable, true)
+})
+
+test('activated course coverage clears stale saved approval and payment flags', () => {
+  const f = fixture()
+  f.selection.offerings[0].course.creditHours = 32
+  f.schedule.courses[0].creditHours = 32
+  f.schedule.totalCreditHours = 32
+  f.schedule.extraHours = { total: 2, approvalStatus: 'Pending', paymentStatus: 'Pending' }
+  f.selection.approvals = [{ courses: ['course'], hours: 2, activatedAt: new Date() }]
+  assert.equal(collectScheduleIssues(f).processable, true)
+})
+
+test('approved bachelor hours awaiting student choice show settlement rather than asking for approval again', () => {
+  const f = fixture()
+  f.student.currentSemester = 8
+  f.selection.offerings[0].eligibleGroups[0].semester = 8
+  f.selection.bachelorEligibility = { eligible: true }
+  f.schedule.bachelorProject = { season: 'Winter' }
+  f.schedule.extraHours = { total: 4, approvalStatus: 'Pending', paymentStatus: 'Awaiting Approval' }
+  f.selection.unsettledExtraHours = [{ totalHours: 4, courses: [{ course: 'course' }], settlementStatus: 'AwaitingPaymentChoice' }]
+  const result = collectScheduleIssues(f)
+  assert.equal(result.processable, false)
+  assert.deepEqual(result.issues.map(issue => issue.code), ['PAYMENT_CHOICE'])
+})

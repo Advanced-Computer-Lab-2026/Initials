@@ -77,14 +77,7 @@ export default function AdvisorExtraHours() {
 
   return (
     <div className="page advisor-portal staff-records">
-      <header className="page-header">
-        <div>
-          <h1>Extra-hours requests</h1>
-          <p>Request extra credit hours for one of your advising students and follow its progress.</p>
-        </div>
-      </header>
-
-      <div className="advisor-request-toolbar"><button type="button" className={creating ? 'btn btn-secondary' : 'btn btn-primary'} onClick={() => setCreating(value => !value)}>{creating ? 'Back to requests' : 'New extra-hours request'}</button></div>
+      <PageHeader title="Extra-hours requests" actions={<button type="button" className={creating ? 'btn btn-secondary' : 'btn btn-primary'} onClick={() => setCreating(value => !value)}>{creating ? 'Back to requests' : 'New extra-hours request'}</button>} />
       {creating && <section className="panel"><header className="panel-header"><h2>New extra-hours request</h2></header><div className="panel-body"><NewRequestForm onCreated={handleCreated} /></div></section>}
 
       {notice && (
@@ -93,7 +86,7 @@ export default function AdvisorExtraHours() {
         </p>
       )}
 
-      <h2 style={{ fontSize: 18, margin: '28px 0 12px' }}>Requests you submitted</h2>
+      {!creating && <><h2 style={{ fontSize: 18, margin: '28px 0 12px' }}>Requests you submitted</h2>
 
       {status === 'loading' && <StateMessage title="Loading your requests…" />}
       {status === 'error' && (
@@ -147,6 +140,7 @@ export default function AdvisorExtraHours() {
         </>
       )}
 
+      </>}
       {selected && (
         <ExtraHoursDetails
           request={selected}

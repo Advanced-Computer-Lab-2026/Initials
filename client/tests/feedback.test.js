@@ -25,3 +25,11 @@ test('feedback explains network and permission failures clearly', () => {
     'You do not have permission to perform this action.',
   )
 })
+
+test('timeouts and incomplete responses explain recovery without implying an action failed', () => {
+  assert.match(getErrorMessage({ code: 'ECONNABORTED' }), /Check its status before trying again/)
+  assert.match(getErrorMessage(new SyntaxError('Unexpected end of JSON input')), /incomplete response/)
+  assert.match(getErrorMessage(new TypeError('Failed to fetch')), /Could not reach the server/)
+  assert.equal(getErrorMessage('Choose a valid term.'), 'Choose a valid term.')
+  assert.equal(getErrorMessage({ response: { status: 503, data: { message: 'Payments are temporarily unavailable.' } } }), 'Payments are temporarily unavailable.')
+})

@@ -9,6 +9,7 @@ const Wallet = require('../models/Wallet');
 const Registration = require('../models/Registration');
 const ExtraHoursRequest = require('../models/ExtraHoursRequest');
 const gateway = require('./paymentGateway');
+const notifications = require('./notificationDispatcher');
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 
 async function owned(student, id, session) {
@@ -80,7 +81,7 @@ async function financialRecords(filters = {}) {
     if (filters.option && record.settlementOption !== filters.option) return false;
     if (filters.status && record.status !== filters.status) return false;
     if (!search) return true;
-    return [record.charge.student?.studentId, record.charge._id, record.reference]
+    return [record.charge.student?.studentId, record.charge.approval?.sourceRequest, record.charge._id, record.reference]
       .filter(Boolean)
       .some(value => String(value).toLowerCase().includes(search));
   });
@@ -91,8 +92,16 @@ async function financialRecord(id) {
   if (!record) fail(404, 'Financial record not found.');
   return record;
 }
+function notifyCoordinators(charge, action, key) {
+  return notifications.safeEmit('FINANCIAL_RECORD_UPDATED', {
+    studentId: charge.student,
+    dedupeKey: key,
+    details: `${action}: ${(charge.amountMinor / 100).toFixed(2)} ${charge.currency || 'EGP'}.`,
+    link: `/extra-hours-financial-records/${charge._id}`,
+  });
+}
 async function settle(student, id, method, verified) {
-  return transaction(async session => {
+  const settled = await transaction(async session => {
     const charge = await owned(student, id, session);
     if (['paid', 'deferred'].includes(charge.status)) return charge;
     const approval = await approved(charge, session);
@@ -134,7 +143,7 @@ async function settle(student, id, method, verified) {
         { session }
       );
     }
-    for (const course of approval.courses) {
+    for (const course of approval.graduationPlan ? [] : approval.courses) {
       await Registration.updateOne(
         { student, course, term: approval.term },
         { $setOnInsert: { status: 'current', sourceExtraHoursApproval: approval._id } },
@@ -144,6 +153,14 @@ async function settle(student, id, method, verified) {
     if (method === 'gateway') await Attempt.updateOne({ _id: verified.attempt }, { $set: { status: 'paid' } }, { session });
     return charge;
   });
+  await notifications.safeEmit(settled.status === 'deferred' ? 'CHARGE_DEFERRED' : 'PAYMENT_UPDATED', {
+    studentId: student, dedupeKey: `${settled._id}:${settled.status}`,
+    details: `${(settled.amountMinor / 100).toFixed(2)} EGP ${settled.status === 'deferred' ? 'deferred to the next installment' : 'paid successfully'}.`,
+  });
+  const action = settled.status === 'deferred' ? 'Deferred to next installment'
+    : settled.method === 'wallet' ? 'Paid with wallet' : 'Paid through sandbox gateway';
+  await notifyCoordinators(settled, action, `${settled._id}:${settled.status}`);
+  return settled;
 }
 async function start(student, id) {
   if (!gateway.configured()) fail(503, 'Sandbox payments are not configured. Use your wallet or defer payment.');
@@ -160,10 +177,14 @@ async function start(student, id) {
   });
   // Retain a pending attempt after network errors. The same idempotency key recovers it.
   if (!attempt) fail(409, 'Payment attempt is missing. Contact support.');
-  if (attempt.checkoutUrl) return { url: attempt.checkoutUrl };
+  if (attempt.checkoutUrl) {
+    await notifyCoordinators(charge, 'Gateway checkout opened; payment pending', `${attempt._id}:pending`);
+    return { url: attempt.checkoutUrl };
+  }
   const checkout = await gateway.createCheckout(charge, attempt);
   if (checkout.livemode !== false) fail(502, 'Only sandbox checkout is supported.');
   await Attempt.updateOne({ _id: attempt._id, status: 'pending' }, { $set: { sessionId: checkout.id, checkoutUrl: checkout.url } });
+  await notifyCoordinators(charge, 'Gateway checkout opened; payment pending', `${attempt._id}:pending`);
   return { url: checkout.url };
 }
 function verifyCheckout(charge, attempt, checkout) {
@@ -182,13 +203,19 @@ async function sync(student, id, cancel = false) {
   }
   if (checkout.payment_status === 'paid') return settle(student, id, 'gateway', { attempt: attempt._id, reference: checkout.payment_intent || checkout.id });
   if (checkout.status === 'expired') {
-    await transaction(async session => {
+    const changed = await transaction(async session => {
       const current = await owned(student, id, session);
       if (current.status !== 'pending' || String(current.activeAttempt) !== String(attempt._id)) return;
       await Attempt.updateOne({ _id: attempt._id }, { $set: { status: cancel ? 'cancelled' : 'failed' } }, { session });
       current.status = 'unpaid';
       await current.save({ session });
+      return true;
     });
+    if (changed) {
+      await notifications.safeEmit('PAYMENT_UPDATED', { studentId: student, dedupeKey: `${attempt._id}:expired`, details: cancel ? 'Checkout cancelled. No payment was taken.' : 'Checkout expired without payment. Choose a payment option to try again.' });
+      await notifyCoordinators(charge, cancel ? 'Gateway checkout cancelled; no payment taken'
+        : 'Gateway checkout expired; no payment taken', `${attempt._id}:expired`);
+    }
   }
   return owned(student, id);
 }
@@ -208,7 +235,9 @@ async function reverse(staff, id, reason) {
     fail(400, 'Provide a cancellation reason between 3 and 500 characters.');
   }
 
-  return transaction(async session => {
+  let studentId;
+  let reversedCharge;
+  const result = await transaction(async session => {
     const charge = await Charge.findById(id).session(session);
     if (!charge) fail(404, 'Financial record not found.');
     if (['refunded', 'cancelled'].includes(charge.status) || charge.reversal?.at) {
@@ -221,6 +250,7 @@ async function reverse(staff, id, reason) {
     const approval = await Approval.findOne({ _id: charge.approval, student: charge.student, status: 'approved' }).session(session);
     if (!approval?.activatedAt) fail(409, 'The related extra-hours entitlement is not active and cannot be reversed.');
 
+    studentId = charge.student;
     const now = new Date();
     const reference = `REV-${crypto.randomUUID()}`;
     const isPaid = charge.status === 'paid';
@@ -230,7 +260,7 @@ async function reverse(staff, id, reason) {
       const value = charge.amountMinor / 100;
       const wallet = await Wallet.findOneAndUpdate(
         { student: charge.student },
-        { $setOnInsert: { student: charge.student, balance: 0 }, $inc: { balance: value } },
+        { $setOnInsert: { student: charge.student }, $inc: { balance: value } },
         { session, upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
       );
       wallet.balance = Math.round(wallet.balance * 100) / 100;
@@ -277,6 +307,7 @@ async function reverse(staff, id, reason) {
       );
     }
 
+    reversedCharge = charge;
     return {
       message: isPaid
         ? 'The payment was refunded to the student wallet and the extra-hours entitlement was revoked.'
@@ -285,6 +316,11 @@ async function reverse(staff, id, reason) {
       status: charge.status,
     };
   });
+  await notifications.safeEmit(result.status === 'refunded' ? 'REFUND_ISSUED' : 'PAYMENT_UPDATED', { studentId, dedupeKey: result.reference, details: result.message });
+  await notifyCoordinators(reversedCharge, result.status === 'refunded'
+    ? 'Refunded to student wallet; extra hours revoked'
+    : 'Deferred charge cancelled; extra hours revoked', result.reference);
+  return result;
 }
 // The draft scheduler can consume these paid/deferred entitlements when enforcing hour limits.
 async function activeEntitlements(student, term) {

@@ -54,5 +54,6 @@ export function buildBreadcrumbs(pathname, user) {
 
   const page = [...groups.flatMap(group => group.items), ...account].find(item => item.path === pathname)
   if (page) trail.push({ label: page.name, to: page.path })
+  else trail.push({ label: 'Page not found', to: pathname })
   return trail
 }

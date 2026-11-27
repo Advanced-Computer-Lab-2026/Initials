@@ -18,17 +18,18 @@ async function loadMandatorySelection(student, termId, { session, term } = {}) {
     () => scope(CourseOffering.find({ term: termId }).populate('course')).lean(),
     () => approvalsService.getExtraHoursApprovals(student, termId, { session }),
     () => term || scope(Term.findById(termId)).lean(),
+    () => approvalsService.getUnsettledExtraHoursRequests(student, termId, { session }),
   ]
   const values = []
   if (session) { for (const read of reads) values.push(await read()) }
   else values.push(...await Promise.all(reads.map(read => read())))
-  const [curriculum, results, registrations, offerings, approvals, selectedTerm] = values
+  const [curriculum, results, registrations, offerings, approvals, selectedTerm, unsettledExtraHours] = values
   const ids = [...new Set([...(curriculum?.requirements || []).flatMap(row => row.courseIds || []).map(String), ...results.map(row => String(row.course))])]
   const courses = await scope(Course.find({ _id: { $in: ids } })).lean()
   // Normal bachelor students choose their accompanying courses; advising mandatory priority does not apply.
   let candidates = student.studentType === 'Normal' ? [] : buildMandatoryCandidates(student, curriculum, courses, results, registrations)
   const removed = candidates.length ? await approvalsService.getApprovedMandatoryCourseIds(student, candidates.map(course => course.id), { session }) : []
-  candidates = candidates.map(course => ({ ...course, removalApproved: removed.includes(course.id) }))
+  candidates = candidates.filter(course => !removed.includes(course.id))
   const completed = new Set(results.filter(row => row.countsTowardCompletion).map(row => String(row.course)))
   const inProgress = new Set(registrations.map(row => String(row.course)))
   const mandatory = candidates.map(course => {
@@ -46,7 +47,7 @@ async function loadMandatorySelection(student, termId, { session, term } = {}) {
     if (waitingFor.length) unavailableReason = `Complete ${waitingFor.map(row => `${row.code}${row.inProgress ? ' (currently taking)' : ''}`).join(', ')} first.`
     return { ...course, offeringId: offering?._id || null, unavailableReason, waitingFor, requiredThisTerm: !course.removalApproved && !unavailableReason }
   })
-  return { mandatory, offerings, approvals, completed, allowance: calculateAllowance(student), bachelorEligibility: calculateBachelorEligibility(curriculum, courses, results) }
+  return { mandatory, offerings, approvals, unsettledExtraHours, completed, allowance: calculateAllowance(student), bachelorEligibility: calculateBachelorEligibility(curriculum, courses, results) }
 }
 
 function isMandatoryDue(course) {
@@ -70,6 +71,24 @@ function approvedHoursFor(courses, approvals) {
   return [...covered.values()].reduce((total, hours) => total + hours, 0)
 }
 
+function courseAdditionMessage(selection, schedule, course) {
+  const pending = approvalsService.courseSettlementMessage(selection, course._id)
+  if (pending) return pending
+  const saved = (schedule?.courses || []).map(assignment => selection.offerings.find(offering => String(offering._id) === String(assignment.courseOffering))?.course)
+  if (saved.some(row => !row)) return 'Correct the unavailable saved course before adding another course.'
+  if (saved.some(row => String(row._id) === String(course._id))) return ''
+  const courses = [...saved, course]
+  const total = courses.reduce((hours, row) => hours + row.creditHours, 0)
+  const allowed = selection.allowance.allowedHours
+  if (allowed == null) return 'The credit-hour allowance is unavailable.'
+  if (total > 34) return 'The schedule cannot exceed 34 credit hours.'
+  const needed = schedule?.bachelorProject?.season ? total : Math.max(0, total - allowed)
+  const active = selection.allowance.increaseAllowed ? approvedHoursFor(courses, selection.approvals) : 0
+  if (needed <= active) return ''
+  if (!selection.allowance.increaseAllowed) return 'This student cannot receive extra hours.'
+  return `${needed - active} extra hours needed. Request them and complete payment or confirm deferral before adding this course.`
+}
+
 function validateMandatoryPriority(selection, courses, { bachelor = false } = {}) {
   const selected = new Set(courses.map(course => String(course._id)))
   const mandatory = new Set(selection.mandatory.map(course => course.id))
@@ -86,4 +105,4 @@ function validateMandatoryPriority(selection, courses, { bachelor = false } = {}
   return null
 }
 
-module.exports = { loadMandatorySelection, approvedHoursFor, validateMandatoryPriority, isMandatoryDue }
+module.exports = { loadMandatorySelection, approvedHoursFor, validateMandatoryPriority, isMandatoryDue, courseAdditionMessage }

@@ -1,3 +1,4 @@
+const notifications = require('../services/notificationDispatcher');
 const mongoose = require('mongoose')
 const Student = require('../models/Student')
 const StudentSchedule = require('../models/StudentSchedule')
@@ -103,6 +104,8 @@ async function transition(req, res, next) {
         performedBy: { name: req.user.fullName, role: req.user.role },
       }], { session })
     })
+    const event = { ready: 'ADVISING_REVIEW_READY', process: 'SCHEDULE_PROCESSED', reopen: 'SCHEDULE_REOPENED', 'return-to-draft': 'SCHEDULE_REOPENED' }[action];
+    await notifications.safeEmit(event, { studentId: req.workflowStudent._id, dedupeKey: `${schedule._id}:${schedule.requestRevision}`, details: reason });
     return res.json({ message: { ready: 'Schedule is ready for student review. The student can view it and request slot changes.', process: 'Schedule processed. The student can view and download the final schedule.', reopen: 'Schedule reopened as a draft and hidden from the student until it is marked ready again.', 'return-to-draft': 'Schedule returned to Draft. Editing is enabled, student access is hidden, and Pending slot-change requests have been cancelled.' }[action], schedule, validation })
   } catch (error) { sendError(error, res, next) }
   finally { if (session) await session.endSession() }

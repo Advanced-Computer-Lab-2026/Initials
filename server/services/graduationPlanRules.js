@@ -22,6 +22,8 @@ const ExitExamRequest = require('../models/ExitExamRequest');
 
 const MAX_HOURS = 34; // Req 83: no student may exceed 34 hours.
 const { PROBATION_GPA } = require('../config/extraHours');
+const ExtraHoursApproval = require('../models/ExtraHoursApproval');
+const { matchingReview } = require('../utils/planHours');
 
 function planError(status, message) {
 return Object.assign(new Error(message), { status });
@@ -52,13 +54,14 @@ if (!student.curriculum) {
     throw planError(409, 'Academic records are incomplete: the student has no curriculum.');
 }
 
-const [curriculum, results, registrations, terms, exitExam] = await Promise.all([
+const [curriculum, results, registrations, terms, exitExam, creditApprovals] = await Promise.all([
     Curriculum.findById(student.curriculum).lean(),
     CourseResult.find({ student: student._id }).lean(),
     Registration.find({ student: student._id, status: 'current' }).lean(),
     // Only terms that haven't started yet: the current term can't be planned.
     Term.find({ termStart: { $gt: new Date() } }).sort({ termStart: 1 }).lean(),
-    ExitExamRequest.findOne({ student: student._id, status: 'Approved' }).lean(),
+    ExitExamRequest.find({ student: student._id, status: 'Approved' }).lean(),
+    ExtraHoursApproval.find({ student: student._id, status: 'approved', activatedAt: { $ne: null } }).lean(),
 ]);
 
 if (!curriculum || !Array.isArray(curriculum.requirements)) {
@@ -75,10 +78,8 @@ const failedRemaining = new Set(
 
 
 const requirements = [];
-const inCurriculum = new Set();
 for (const requirement of curriculum.requirements) {
     const ids = (requirement.courseIds || []).map(String);
-    ids.forEach((id) => inCurriculum.add(id));
     const done = ids.filter((id) => completed.has(id) || current.has(id)).length;
     const remainingCount = Math.max(0, requirement.requiredCount - done);
     if (remainingCount === 0) continue;
@@ -89,9 +90,9 @@ for (const requirement of curriculum.requirements) {
     courseIds: ids.filter((id) => !completed.has(id) && !current.has(id)),
     });
 }
-  // A failed course outside the curriculum must still be repeated.
+  // Keep unresolved failures even when an elective pool was filled by another course.
 for (const id of failedRemaining) {
-    if (!inCurriculum.has(id) && !current.has(id)) {
+    if (!current.has(id) && !requirements.some(requirement => requirement.courseIds.includes(id))) {
     requirements.push({ key: `failed-${id}`, label: 'Failed course', remainingCount: 1, courseIds: [id] });
     }
 }
@@ -111,6 +112,7 @@ for (const term of terms) {
     nextTerms.push(term);
 }
 
+const approvedExitExam = failedRemaining.size === 1 ? exitExam.find(request => failedRemaining.has(String(request.course))) : null;
 return {
     student,
     requirements,
@@ -121,15 +123,18 @@ return {
     failedRemaining,
     nextTerms,
     creditLimit: creditLimitFor(student),
-    exitExamCourseId: exitExam ? String(exitExam.course) : null,
+    creditApprovals,
+    exitExamCourseId: approvedExitExam ? String(approvedExitExam.course) : null,
+    exitExamRequestId: approvedExitExam?._id || null,
 };
 }
 
 // termsInput: [{ termId, courseIds: [...] }]
 // Returns { errors, missing, complete, coveredByExitExam, terms }.
 // `errors` block saving; `missing` only means the draft is unfinished (Req 106).
-function checkPlan(ctx, termsInput) {
+function checkPlan(ctx, termsInput, { allowExtraHours = false, hoursReviews = [] } = {}) {
 const errors = [];
+const extraHours = [];
 
 if (!Array.isArray(termsInput)) {
     return { errors: ['terms must be a list of { termId, courseIds }'], missing: [], complete: false, terms: [] };
@@ -198,7 +203,16 @@ for (const { term, courseIds } of planTerms) {
     }
     }
     if (hours > ctx.creditLimit) {
-    errors.push(`${term.season} ${term.academicYear} has ${hours} credit hours; the limit is ${ctx.creditLimit}.`);
+      const needed = hours - ctx.creditLimit;
+      const review = matchingReview(hoursReviews, term._id, courseIds, ctx.creditLimit, hours);
+      const covered = review?.status === 'Approved' ? review.hours : 0;
+      const onProbation = Number.isFinite(ctx.student?.gpa) && ctx.student.gpa >= PROBATION_GPA;
+      if (onProbation || hours > MAX_HOURS) {
+        errors.push(`${term.season} ${term.academicYear} has ${hours} credit hours; the maximum is ${onProbation ? ctx.creditLimit : MAX_HOURS}.`);
+      } else if (needed > covered) {
+        extraHours.push({ term: String(term._id), requestedHours: needed - covered });
+        if (!allowExtraHours) errors.push(`${term.season} ${term.academicYear} needs coordinator approval for ${needed - covered} extra hours before the plan can be submitted.`);
+      }
     }
 }
 
@@ -219,16 +233,23 @@ for (const requirement of ctx.requirements) {
     }
 }
 
+for (const id of ctx.failedRemaining) {
+    if (!ctx.current.has(id) && !placedIn.has(id) && !missing.some(item => item.courseIds.includes(id))) {
+      missing.push({ requirement: 'Failed course', needed: 1, courses: [courseLabel(ctx.courses.get(id))], courseIds: [id] });
+    }
+}
+
   // Req 103: an approved exit exam may replace the single failed course it covers.
 const totalMissing = missing.reduce((sum, m) => sum + m.needed, 0);
 const coveredByExitExam =
+    ctx.failedRemaining.size === 1 &&
     totalMissing === 1 &&
-    missing[0].courseIds.length === 1 &&
-    missing[0].courseIds[0] === ctx.exitExamCourseId &&
+    missing[0].courseIds.includes(ctx.exitExamCourseId) &&
     ctx.failedRemaining.has(ctx.exitExamCourseId);
 
 return {
     errors: [...new Set(errors)],
+    extraHours,
     missing: missing.map(({ courseIds, ...rest }) => rest),
     complete: totalMissing === 0 || coveredByExitExam,
     coveredByExitExam,

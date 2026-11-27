@@ -54,7 +54,7 @@ export default function ExtraHoursFinancialRecords() {
     if (filters.option && record.settlementOption !== filters.option) return false
     if (filters.status && record.status !== filters.status) return false
     if (!query) return true
-    return [record.charge.student?.studentId, record.charge._id, record.reference]
+    return [record.charge.student?.studentId, record.charge.approval?.sourceRequest, record.charge._id, record.reference]
       .filter(Boolean)
       .some(value => String(value).toLowerCase().includes(query))
   })
@@ -65,7 +65,7 @@ export default function ExtraHoursFinancialRecords() {
     const header = ['Student', 'Student ID', 'Student email', 'Request ID', 'Amount', 'Currency', 'Settlement option', 'Reference', 'Status', 'Date', 'Installment', 'Installment due date']
     const rows = visibleRecords.map(record => [
       record.charge.student?.fullName, record.charge.student?.studentId, record.charge.student?.email,
-      record.charge._id, (record.charge.amountMinor / 100).toFixed(2), record.charge.currency,
+      record.charge.approval?.sourceRequest || '', (record.charge.amountMinor / 100).toFixed(2), record.charge.currency,
       optionLabel(record.settlementOption), record.reference, statusLabel(record.status), new Date(record.date).toISOString(),
       record.deferredCharge?.installment?.label, record.deferredCharge?.installment?.dueAt ? new Date(record.deferredCharge.installment.dueAt).toISOString() : '',
     ])
@@ -100,6 +100,7 @@ export default function ExtraHoursFinancialRecords() {
                 </Link>
               </h2>
               <p className="student-record__email">{student?.studentId}</p>
+              <div className="financial-request-reference"><span>Request ID</span><span>{charge.approval?.sourceRequest || 'No linked request'}</span></div>
             </div>
             <dl className="transaction-row__facts">
               <div><dt>Amount</dt><dd>{amount(charge)}</dd></div>
@@ -168,7 +169,7 @@ function FinancialRecordDetail({ chargeId }) {
             <div><dt>Payment status</dt><dd>{statusLabel(details.status)}</dd></div>
             <div><dt>Payment method</dt><dd>{optionLabel(details.settlementOption)}</dd></div>
             <div><dt>Transaction date</dt><dd>{formatDate(details.date)}</dd></div>
-            <div><dt>Request ID</dt><dd>{charge._id}</dd></div>
+            <div><dt>Request ID</dt><dd>{charge.approval?.sourceRequest || 'No linked request'}</dd></div>
             <div><dt>{details.deferredCharge ? 'Deferred-charge reference' : 'Transaction reference'}</dt><dd>{details.reference || '—'}</dd></div>
             {details.deferredCharge && <div><dt>Installment</dt><dd>{details.deferredCharge.installment?.label}<small>Due {formatDate(details.deferredCharge.installment?.dueAt)} · {details.deferredCharge.status}</small></dd></div>}
             {charge.reversal?.at && <div><dt>Reversal</dt><dd>{charge.reversal.kind === 'refund' ? 'Refunded to wallet' : 'Deferred charge cancelled'}<small>{charge.reversal.reference} · {formatDate(charge.reversal.at)}</small></dd></div>}

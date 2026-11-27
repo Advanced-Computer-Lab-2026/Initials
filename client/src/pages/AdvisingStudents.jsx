@@ -40,7 +40,9 @@ function StudentView({ studentId, section }) {
   const location = useLocation()
   const { setBreadcrumbs } = useOutletContext() || {}
   const pageRef = useRef(null)
+  const [scheduleActionsTarget, setScheduleActionsTarget] = useState(null)
   const activeSection = studentSections.find(item => item.id === section)
+  const sharedPlanningSection = section === 'schedule' || section === 'bachelor'
   const studentUrl = `/advisor/students/${encodeURIComponent(studentId)}`
   const [student, setStudent] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -84,15 +86,28 @@ function StudentView({ studentId, section }) {
   }, [studentId, reload])
 
   return (
-    <div className="page advisor-portal" ref={pageRef}>
+    <div className={sharedPlanningSection ? 'page student-sections-page' : 'page advisor-portal'} ref={pageRef}>
       <Link className="back-link" to={`${section ? studentUrl : '/advisor/students'}`} state={location.state}>
         <Icon name="arrow-left" />{section ? `Back to ${student?.fullName || 'student'}` : 'Back to advising students'}
       </Link>
       <PageHeader
-        title={section ? activeSection?.title || 'Student section' : student?.fullName || 'Student'}
-        description={student && [section && student.fullName, student.studentId, student.major].filter(Boolean).join(' · ')}
-        actions={student && <Badge plain>{student.workflowStatus || 'No schedule yet'}</Badge>}
+        title={sharedPlanningSection ? student?.fullName || 'Student' : section ? activeSection?.title || 'Student section' : student?.fullName || 'Student'}
+        description={student && (sharedPlanningSection
+          ? [student.studentId, student.major, student.currentSemester && `Semester ${student.currentSemester}`, 'Advising student'].filter(Boolean).join(' \u00b7 ')
+          : [section && student.fullName, student.studentId, student.major].filter(Boolean).join(' \u00b7 '))}
+        actions={student && section !== 'schedule' && <Badge plain>{student.workflowStatus || 'No schedule yet'}</Badge>}
       />
+
+      {student && sharedPlanningSection && <>
+        <div className="student-identity-meta">
+          <div className="student-contact"><Icon name="mail" /><a href={`mailto:${student.email}`}>{student.email}</a></div>
+          <div className="student-last-updated"><Icon name="clock" /><span>Last updated</span><time dateTime={student.workflowUpdatedAt || undefined}>{formatUpdatedAt(student.workflowUpdatedAt)}</time></div>
+        </div>
+        <header className="student-sector-heading">
+          <span><Icon name={activeSection.icon} /></span><div><h2>{activeSection.title}</h2></div>
+          {section === 'schedule' && <div className="student-sector-actions" ref={setScheduleActionsTarget} />}
+        </header>
+      </>}
 
       {loading ? <Loading label="Loading student…" />
         : error ? <ErrorNotice error={error} title="This student could not be loaded" onRetry={() => setReload((value) => value + 1)} />
@@ -101,7 +116,7 @@ function StudentView({ studentId, section }) {
           !activeSection ? <EmptyState title="Section not found">Return to the student page and choose a section.</EmptyState> :
           <div className={`student-sector-content student-sector--${section}`}>
             <Suspense fallback={<Loading label={`Loading ${activeSection.title.toLowerCase()}…`} />}>
-              {section === 'schedule' && <section className="panel advising-workspace"><Draft studentId={student._id} projectUrl={`${studentUrl}/bachelor`} preferences={<StudentPreferencesView studentId={student._id} compact />} /></section>}
+              {section === 'schedule' && <section className="panel advising-workspace"><Draft actionsTarget={scheduleActionsTarget} studentId={student._id} projectUrl={`${studentUrl}/bachelor`} preferences={<StudentPreferencesView studentId={student._id} compact />} /></section>}
               {section === 'bachelor' && <section className="panel advising-workspace"><Project studentId={student._id} scheduleUrl={`${studentUrl}/schedule`} /></section>}
               {section === 'course-progress' && <Progress studentId={student._id} embedded />}
               {section === 'transcript' && <Transcript studentId={student._id} embedded />}

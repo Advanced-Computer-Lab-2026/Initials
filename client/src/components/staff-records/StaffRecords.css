@@ -77,6 +77,9 @@
   margin: 0;
 }
 .transaction-row__facts > div:first-child dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+.financial-request-reference { display: grid; gap: 3px; margin-top: 8px; font-size: .75rem; overflow-wrap: anywhere; }
+.financial-request-reference > span:first-child { color: var(--text-muted); }
+.financial-request-reference > span:last-child { color: var(--text); }
 .transaction-row__status { display: grid; justify-items: start; gap: 2px; }
 .transaction-row__status > span:first-child { color: var(--text-muted); font-size: .75rem; }
 @container (max-width: 900px) {

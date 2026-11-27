@@ -1,6 +1,7 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useId, useRef, useState } from 'react'
 import { API_BASE_URL, authHeader } from '../../api/axios'
-import { Badge, ErrorNotice, Loading, Notice } from '../../components/ui'
+import { Badge, ErrorNotice, Loading } from '../../components/ui'
 import Icon from '../../components/Icon'
 import MandatoryCourseSelection from './MandatoryCourseSelection'
 import EligibleCourseList from './EligibleCourseList'
@@ -11,7 +12,7 @@ import './AdvisingDraftCard.css'
 import './ScheduleBuilder.css'
 import { creditHoursSummary, focusError, readableError, readScheduleResponse } from './selectionFeedback'
 
-export default function AdvisingDraftCard({ studentId, initialTermId = '', preferences, projectUrl }) {
+export default function AdvisingDraftCard({ actionsTarget, studentId, initialTermId = '', preferences, projectUrl }) {
   const [data, setData] = useState(null)
   const [termId, setTermId] = useState(initialTermId)
   const [error, setError] = useState('')
@@ -112,7 +113,7 @@ export default function AdvisingDraftCard({ studentId, initialTermId = '', prefe
       })
       const body = await readScheduleResponse(response)
       if (!response.ok) throw new Error(body.message || 'Could not create the draft.')
-      setMessage({ termId: String(data.termId), text: body.message })
+      setMessage({ termId: String(data.termId), text: 'Draft created.' })
       setData(current => ({ ...current, schedule: body.schedule, scheduleStatus: body.schedule.status, canEdit: body.schedule.status === 'Draft' }))
       const term = data.terms.find(term => String(term._id) === String(data.termId))
       announce(term, true)
@@ -153,10 +154,14 @@ export default function AdvisingDraftCard({ studentId, initialTermId = '', prefe
       announce(data.terms.find(term => String(term._id) === String(data.termId)), true)
     }} /> : null
 
-  return <section className="advising-workflow-section schedule-builder" aria-label="Schedule builder">
-    {(error || message) && <div className="builder-notices">
+  return <div className="schedule-builder-container">
+    {actionsTarget ? createPortal(
+    <div className="builder-edit-shortcut">{readOnly && data.studentType === 'Advising' && activeTab !== 'times' && <button type="button" className="builder-lock-indicator" onClick={() => activateTab('review')} title="Open Review & requests to return the schedule to draft." aria-label="Return to draft to edit. Open Review and requests."><Icon name="info" />Return to draft to edit<Icon name="chevron-right" /></button>}</div>, actionsTarget) : (
+    <div className="builder-edit-shortcut">{readOnly && data.studentType === 'Advising' && activeTab !== 'times' && <button type="button" className="builder-lock-indicator" onClick={() => activateTab('review')} title="Open Review & requests to return the schedule to draft." aria-label="Return to draft to edit. Open Review and requests."><Icon name="info" />Return to draft to edit<Icon name="chevron-right" /></button>}</div>
+    )}
+    <section className="advising-workflow-section schedule-builder" aria-label="Schedule builder">
+    {error && <div className="builder-notices">
       {error && <div ref={errorRef} tabIndex={-1}><ErrorNotice error={error} onRetry={() => setReload(value => value + 1)} /></div>}
-      {message && message.termId === String(data?.termId) && <Notice tone="success">{message.text}</Notice>}
     </div>}
     {!data && !error && <Loading label="Loading draft details..." />}
     {data && <>
@@ -165,19 +170,17 @@ export default function AdvisingDraftCard({ studentId, initialTermId = '', prefe
           {!data.terms.length && <option value="">No academic terms available</option>}
           {data.terms.map(term => <option key={term._id} value={term._id}>{term.season} {term.academicYear}{term.isCurrent ? ' (current)' : ''}</option>)}
         </select></label>
+        {data.canEdit && message && message.termId === String(data.termId) && <span className="builder-save-confirmation" role="status"><Icon name="check" />{message.text}</span>}
         <div className="builder-save-state">
           <div>{data.schedule ? <Badge plain>{data.scheduleStatus || data.schedule.status}</Badge> : <Badge plain>No draft</Badge>}
-          {currentPreview?.dirty && <Badge tone="warning">Unsaved changes</Badge>}</div>
+          {currentPreview?.dirty && <Badge tone="warning">Unsaved changes</Badge>}
+</div>
         </div>
         <div className="builder-primary-action">
           {(!data.schedule || (data.studentType === 'Normal' && data.schedule.status === 'Processed' && !data.schedule.bachelorProject?.season)) && <button className="btn btn-primary" type="submit" disabled={!data.termId || saving}>{saving ? 'Creating draft...' : data.schedule ? 'Edit as draft' : 'Create draft'}</button>}
           {data.canEdit && <button type="button" className="btn btn-primary" onClick={saveDraft} disabled={saving}>{saving ? 'Saving...' : 'Save draft'}</button>}
         </div>
       </form>
-      {readOnly && data.studentType === 'Advising' && <div className="builder-edit-lock" role="status">
-        <Icon name="info" /><div><strong>Courses and times are locked</strong><p>{data.schedule.status === 'Processed' ? 'Reopen this schedule to edit it.' : 'Return this schedule to Draft to make changes.'}</p></div>
-        {activeTab !== 'review' && <button type="button" className="btn btn-secondary btn-sm" onClick={() => activateTab('review')}>Review &amp; requests<Icon name="chevron-right" /></button>}
-      </div>}
       {data.studentType === 'Normal' && data.schedule?.status === 'Processed' && !data.schedule.bachelorProject?.season && <p className="builder-state-note">Editing as a draft keeps assigned courses and seats, and hides the schedule from the student.</p>}
       <div className="builder-hours" aria-label="Schedule credit hours" aria-live="polite">
         <dl>{[['Selected', hours.selected], ['Allowed', hours.allowed], ['Extra', hours.extra], ['Remaining', hours.remaining]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? '—'} <small>hours</small></dd></div>)}</dl>
@@ -201,13 +204,14 @@ export default function AdvisingDraftCard({ studentId, initialTermId = '', prefe
     </div>
     </div>
     <div className="builder-tab-panel builder-times-panel" role="tabpanel" id={`${tabsId}-times-panel`} aria-labelledby={`${tabsId}-times`} hidden={activeTab !== 'times'}>
-    {visitedTabs.includes('times') && data?.schedule && <div className="builder-section"><CourseSlotSelection key={`slots-${studentId}-${data.termId}`} studentId={studentId} termId={data.termId} selectionRequest={timesCourse?.termId === data.termId ? timesCourse : null} version={`${reload}-${mandatoryVersion}-${optionalVersion}`} disabled={saving || currentPreview?.dirty} onSaved={schedule => {
+    {visitedTabs.includes('times') && data?.schedule && <div className="builder-section"><CourseSlotSelection key={`slots-${studentId}-${data.termId}`} studentId={studentId} termId={data.termId} onReview={() => activateTab('review')} scheduleLockShown={readOnly && data.studentType === 'Advising' && activeTab !== 'times'} selectionRequest={timesCourse?.termId === data.termId ? timesCourse : null} version={`${reload}-${mandatoryVersion}-${optionalVersion}`} disabled={saving || currentPreview?.dirty} onSaved={schedule => {
       setData(current => ({ ...current, schedule }))
       announce(data.terms.find(term => String(term._id) === String(data.termId)), true)
     }} /></div>}
     </div>
     {data?.studentType === 'Advising' && <div className="builder-tab-panel builder-tab-panel--review" role="tabpanel" id={`${tabsId}-review-panel`} aria-labelledby={`${tabsId}-review`} hidden={activeTab !== 'review'}>
     {visitedTabs.includes('review') && data?.schedule && <div className="builder-section builder-review"><AdvisingWorkflowActions onNavigate={navigateToIssue} projectUrl={projectUrl} studentId={studentId} termId={data.termId} version={`${reload}-${mandatoryVersion}-${optionalVersion}-${data.schedule.updatedAt}`} editable={data.canEdit} dirty={Boolean(currentPreview?.dirty)} onChanged={schedule => {
+      setMessage('')
       setData(current => ({ ...current, schedule, scheduleStatus: schedule.status, canEdit: schedule.status === 'Draft' }))
       setPreview(null)
       setMandatoryVersion(value => value + 1)
@@ -222,5 +226,6 @@ export default function AdvisingDraftCard({ studentId, initialTermId = '', prefe
     </div>}
     </div>
     {data?.schedule && <footer className="builder-save-footer"><span>{data.schedule.courses.length} courses in this schedule</span>{data.schedule.updatedAt && <span>Last saved <time dateTime={data.schedule.updatedAt}>{new Date(data.schedule.updatedAt).toLocaleString()}</time></span>}</footer>}
-  </section>
+    </section>
+  </div>
 }

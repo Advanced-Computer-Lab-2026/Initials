@@ -1,18 +1,22 @@
 import { lazy, Suspense, useId, useState } from 'react'
 import { Loading } from '../../components/ui'
 import Icon from '../../components/Icon'
+import { useAuth } from '../../context/AuthContext'
 
 const StudentScheduleCard = lazy(() => import('./StudentScheduleCard'))
 const StudentHistorySection = lazy(() => import('./StudentHistorySection'))
 
 export default function StudentScheduleSection({ studentId, studentType, initialTerm, initialTab = 'weekly-schedule' }) {
+  const { user } = useAuth()
+  const canViewProcessing = studentType === 'Advising' && ['administrator', 'coordinator'].includes(user?.role)
+  const firstTab = initialTab === 'schedule-history' && !canViewProcessing ? 'weekly-schedule' : initialTab
   const tabsId = useId()
-  const [activeTab, setActiveTab] = useState(initialTab)
-  const [visited, setVisited] = useState([initialTab])
+  const [activeTab, setActiveTab] = useState(firstTab)
+  const [visited, setVisited] = useState([firstTab])
   const tabs = [
     { id: 'weekly-schedule', label: 'Weekly schedule', icon: 'grid' },
     { id: 'workflow-history', label: 'Scheduling activity', icon: 'swap' },
-    ...(studentType === 'Advising' ? [{ id: 'schedule-history', label: 'Processing history', icon: 'records' }] : []),
+    ...(canViewProcessing ? [{ id: 'schedule-history', label: 'Processing history', icon: 'records' }] : []),
   ]
 
   function selectTab(id) {

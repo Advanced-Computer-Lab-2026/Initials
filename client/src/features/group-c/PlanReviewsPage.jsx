@@ -48,7 +48,7 @@ export function PlanView({ id, onBack, onReviewed, embedded = false }) {
         : !plan ? <Loading label="Loading plan…" />
         : (
           <div className="stack">
-            <PlanTerms terms={plan.terms} />
+            <PlanTerms terms={plan.terms} exitExam={plan.exitExam} />
             <section className="panel">
               <div className="panel-header"><h2>Review</h2></div>
               <div className="panel-body">

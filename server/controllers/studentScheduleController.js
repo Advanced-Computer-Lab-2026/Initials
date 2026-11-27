@@ -233,6 +233,9 @@ async function assignStudentToGroup(req, res) {
       await session.endSession();
     }
 
+    await require('../services/notificationDispatcher').safeEmit('SCHEDULE_PROCESSED', {
+      studentId: student._id, dedupeKey: `${schedule._id}:${schedule.processedAt?.toISOString()}`,
+    });
     // 7. Return the schedule with populated references.
     const populated = await StudentSchedule.findById(schedule._id)
       .populate("student", "studentId fullName email major currentSemester")

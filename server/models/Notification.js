@@ -21,6 +21,10 @@ const notificationSchema = new mongoose.Schema(
     link: {
       type: String,
     },
+    planHours: {
+      plan: { type: mongoose.Schema.Types.ObjectId, ref: 'GraduationPlan' },
+      review: mongoose.Schema.Types.ObjectId,
+    },
             isRead: {
       type: Boolean,
       default: false,
@@ -29,6 +33,8 @@ const notificationSchema = new mongoose.Schema(
     dedupeKey: {
       type: String,
     },
+    emailSentAt: Date,
+    emailClaimedAt: Date,
   },
   { timestamps: true }
 );

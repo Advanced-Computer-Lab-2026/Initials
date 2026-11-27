@@ -35,6 +35,7 @@ export default function EligibleCourseList({ studentId, termId, onChanged, disab
 
   async function changeCourse(course, removing) {
     if (!removing) {
+      if (course.selectionMessage) return reportError(course.selectionMessage)
       if (data.missingMandatory) return reportError('Select and save all available required courses above before adding other courses.')
       if (data.hasBachelorProject && !data.extraHoursAllowed) return reportError('This student cannot receive extra hours for courses alongside the bachelor project.')
       if (data.hasBachelorProject) {
@@ -77,8 +78,8 @@ export default function EligibleCourseList({ studentId, termId, onChanged, disab
 
   function courseList(courses, removing) {
     const rows = courses.map(course => <div className="builder-course-row" role="listitem" key={course.offeringId}>
-        <div className="builder-course-info"><span className="builder-course-name">{course.name}</span><span className="builder-course-meta"><span>{course.code}</span><span>{course.creditHours} credit hours</span></span>{removing && !eligibleIds.has(course.offeringId) && <span className="cell-sub">No longer available for addition.</span>}{!removing && data.canEdit && projectLimitReason(course) && <span className="builder-course-limit">{projectLimitReason(course)}</span>}</div>
-        <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || !data.canEdit || Boolean(busy) || (removing ? !course.removable : data.missingMandatory > 0 || Boolean(projectLimitReason(course)))} onClick={() => changeCourse(course, removing)} aria-label={`${removing ? 'Remove' : 'Add'} ${course.code}`}>
+        <div className="builder-course-info"><span className="builder-course-name">{course.name}</span><span className="builder-course-meta"><span>{course.code}</span><span>{course.creditHours} credit hours</span></span>{removing && !eligibleIds.has(course.offeringId) && <span className="cell-sub">No longer available for addition.</span>}{!removing && course.selectionMessage && <span className="builder-course-limit">{course.selectionMessage}</span>}{!removing && !course.selectionMessage && data.canEdit && projectLimitReason(course) && <span className="builder-course-limit">{projectLimitReason(course)}</span>}</div>
+        <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || !data.canEdit || Boolean(busy) || (removing ? !course.removable : Boolean(course.selectionMessage) || data.missingMandatory > 0 || Boolean(projectLimitReason(course)))} onClick={() => changeCourse(course, removing)} aria-label={`${removing ? 'Remove' : 'Add'} ${course.code}`}>
           {!removing && !busy && <Icon name="plus" />}{busy === course.offeringId ? 'Saving...' : removing ? (course.removable ? 'Remove' : 'Needs review') : 'Add'}
         </button>
       </div>)
@@ -98,7 +99,7 @@ export default function EligibleCourseList({ studentId, termId, onChanged, disab
         {data && (selected.length ? courseList(selected, true) : <p className="course-empty-state">No additional courses selected.</p>)}
       </section>
       {data?.hasBachelorProject && <section className="course-project-allowance" aria-label="Bachelor project course limits">
-        <div className="course-limit-heading"><h4>Project allowance</h4><details><summary>Course rules</summary><p>At most two core courses and two humanities, including required courses. Permitted humanities: German courses, Seminar, Introduction to Management and Project Management. All accompanying hours require extra-hours approval and payment.</p></details></div>
+        <div className="course-limit-heading"><h4>Project allowance</h4></div>
         {['core', 'humanities'].map(category => {
           const count = data.selectedAllCourses.filter(course => course.bachelorCategory === category).length
           return <div className="course-limit-row" key={category}><span>{category === 'core' ? 'Core' : 'Humanities'}</span><span className="course-limit-track" aria-hidden="true"><span style={{ width: `${Math.min(2, Math.max(0, count)) * 50}%` }} /></span><span>{count} / 2{count >= 2 ? ' full' : ''}</span></div>

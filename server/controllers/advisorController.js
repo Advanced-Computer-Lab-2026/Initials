@@ -1,3 +1,4 @@
+const notifications = require('../services/notificationDispatcher');
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Student = require('../models/Student');
@@ -62,7 +63,7 @@ async function assignAdvisor(req, res, next) {
   let session;
   try {
     session = await mongoose.startSession();
-    let result;
+    let result, assignment;
     await session.withTransaction(async () => {
       const student = await Student.findOne({ studentId, studentType: 'Advising' }).session(session);
       if (!student) { result = { status: 404, message: 'No advising student was found with ID ' + studentId + '.' }; return; }
@@ -73,12 +74,14 @@ async function assignAdvisor(req, res, next) {
       const alreadyAssigned = String(previous) === String(user._id);
       const previousAdvisor = previous && !alreadyAssigned ? await User.findById(previous).select('fullName') : null;
       await setStudentAdvisor(student, user._id, session);
+      assignment = { studentId: student._id, advisorId: user._id };
       const who = student.fullName + ' (' + student.studentId + ')';
       const message = alreadyAssigned ? who + ' is already assigned to ' + user.fullName + '.'
         : previous ? who + ' was reassigned from ' + (previousAdvisor?.fullName || 'their previous advisor') + ' to ' + user.fullName + '.'
         : who + ' is now assigned to ' + user.fullName + '.';
       result = { status: 200, message, changed: !alreadyAssigned, advisor: publicAdvisor(user) };
     });
+    if (result.changed) await notifications.safeEmit('ADVISOR_ASSIGNED', assignment);
     const { status, ...body } = result;
     return res.status(status).json(body);
   } catch (error) { next(error); }

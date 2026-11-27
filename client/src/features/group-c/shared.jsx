@@ -42,11 +42,11 @@ export const errorList = (error) => {
   return Array.isArray(data?.errors) && data.errors.length ? data.errors : [errorText(error)]
 }
 
-export function PlanTerms({ terms }) {
-  if (!terms?.length) return <p className="muted">No courses are assigned to any term.</p>
+export function PlanTerms({ terms, exitExam }) {
+  if (!terms?.length && !exitExam?.course) return <p className="muted">No courses are assigned to any term.</p>
   return (
     <div className="stack">
-      {terms.map((entry, index) => {
+      {(terms || []).map((entry, index) => {
         const hours = (entry.courses || []).reduce((sum, course) => sum + (course?.creditHours || 0), 0)
         return (
           <section className="panel" key={entry._id || index}>
@@ -67,6 +67,7 @@ export function PlanTerms({ terms }) {
           </section>
         )
       })}
+      {exitExam?.course && <section className="panel"><div className="panel-header"><h2>Approved exit exam</h2><StatusBadge status="Approved" /></div><div className="panel-body"><strong>{courseCode(exitExam.course)}</strong> {exitExam.course.name}<p className="muted" style={{ margin: '6px 0 0' }}>This course is covered by an exit exam instead of a planned term.</p></div></section>}
     </div>
   )
 }

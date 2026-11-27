@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom'
 import Icon from './Icon'
+import { getErrorMessage } from '../utils/feedback'
 
 
 export function PageHeader({ title, description, actions, backTo, backLabel, backState }) {
   return (
     <>
-      {backTo && <Link to={backTo} state={backState} className="back-link print:hidden"><Icon name="arrow-left" />{backLabel}</Link>}
+      {backTo && <Link to={backTo} state={backState} className="back-link print:hidden"><Icon name="arrow-left" />{backLabel || 'Back'}</Link>}
       <header className="page-header">
         <div>
           <h1>{title}</h1>
@@ -33,7 +34,7 @@ export function Notice({ tone = 'info', title, children, action }) {
 }
 
 export function ErrorNotice({ error, title = 'This could not be loaded', onRetry }) {
-  const message = typeof error === 'string' ? error : error?.message
+  const message = typeof error === 'string' ? error : error && getErrorMessage(error)
   return (
     <Notice
       tone="error"
@@ -56,7 +57,7 @@ export function EmptyState({ title, children, action, boxed = true }) {
 }
 
 export function Loading({ label = 'Loading…' }) {
-  return <div className="state" role="status"><span className="spinner" aria-hidden="true" />{label}</div>
+  return <div className="state loading-state" role="status"><span className="spinner" aria-hidden="true" />{label}</div>
 }
 
 export function Badge({ tone, plain, children }) {

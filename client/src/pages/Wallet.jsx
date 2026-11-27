@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { getMyWallet } from '../api/wallet'
-import DataTable from '../components/DataTable'
+import Icon from '../components/Icon'
+import PaginatedList from '../components/PaginatedList'
 import FilterBar from '../components/FilterBar'
+import './Wallet.css'
 import { EmptyState, ErrorNotice, Loading, PageHeader } from '../components/ui'
 
-const TYPE_LABELS = { credit: 'Refund', debit: 'Payment' }
+const TYPE_LABELS = { credit: 'Money added', debit: 'Payment' }
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const money = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -41,12 +43,10 @@ export default function Wallet() {
 
       {wallet && !error && (
         <div className="stack">
-          <section className="panel balance" aria-label="Current balance">
-            <div>
-              <p className="section-note" style={{ margin: 0 }}>Current balance</p>
-              <p className="balance-amount" style={{ margin: 0 }}>{money.format(wallet.balance)} <small>EGP</small></p>
-            </div>
-            <p className="muted" style={{ margin: 0 }}>{transactions.length} {transactions.length === 1 ? 'transaction' : 'transactions'}</p>
+          <section className="wallet-summary" aria-label="Current balance">
+            <span className="wallet-symbol"><Icon name="wallet" /></span>
+            <div><span className="wallet-label">Available balance</span><p>{money.format(wallet.balance)} <small>EGP</small></p></div>
+            <span className="wallet-count">{transactions.length} {transactions.length === 1 ? 'transaction' : 'transactions'}</span>
           </section>
 
           <section aria-labelledby="wallet-history">
@@ -54,7 +54,7 @@ export default function Wallet() {
             {transactions.length > 0 && <FilterBar search={search} onSearch={setSearch}
               searchLabel="Search wallet transactions" placeholder="Search by reference, type or amount"
               fields={[{ key: 'type', label: 'Transaction type', value: type, all: 'All transactions', options: [
-                { value: 'credit', text: 'Refunds' }, { value: 'debit', text: 'Payments' },
+                { value: 'credit', text: 'Money added' }, { value: 'debit', text: 'Payments' },
               ] }]}
               onChange={(_, value) => setType(value)} onClear={() => { setSearch(''); setType('') }} />}
             {transactions.length === 0 ? (
@@ -62,31 +62,21 @@ export default function Wallet() {
             ) : visible.length === 0 ? (
               <EmptyState title="No transactions match">Try a different search or clear the transaction filter.</EmptyState>
             ) : (
-              <DataTable layout="list">
-                <thead>
-                  <tr>
-                    <th scope="col">Date</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Reference</th>
-                    <th scope="col" className="num">Amount (EGP)</th>
-                    <th scope="col" className="num">Balance after (EGP)</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <PaginatedList defaultPageSize={4} showPageSize={false} noun="transactions" className="wallet-transactions" role="list">
                   {visible.map((transaction, index) => {
                     const isCredit = transaction.type === 'credit'
                     return (
-                      <tr key={transaction._id || index}>
-                        <td>{dateFormat.format(new Date(transaction.createdAt))}</td>
-                        <td>{TYPE_LABELS[transaction.type] || transaction.type}</td>
-                        <td>{transaction.relatedRef || '—'}</td>
-                        <td className={'num ' + (isCredit ? 'amount-in' : 'amount-out')}>{isCredit ? '+' : '−'}{money.format(transaction.amount)}</td>
-                        <td className="num">{money.format(transaction.balanceAfter)}</td>
-                      </tr>
+                      <article className="wallet-transaction" role="listitem" key={transaction._id || index}>
+                        <span className={`wallet-symbol ${isCredit ? 'is-credit' : ''}`}><Icon name={isCredit ? 'arrow-down' : 'arrow-up'} /></span>
+                        <div className="wallet-transaction-title"><h3>{TYPE_LABELS[transaction.type] || transaction.type}</h3><time dateTime={transaction.createdAt}>{dateFormat.format(new Date(transaction.createdAt))}</time>
+                          {transaction.relatedRef && <details className="wallet-reference"><summary>View reference</summary><p>{transaction.relatedRef}</p></details>}
+                        </div>
+                        <dl className="wallet-balance-after"><dt>Balance after</dt><dd>{money.format(transaction.balanceAfter)} <small>EGP</small></dd></dl>
+                        <div className={`wallet-transaction-amount ${isCredit ? 'amount-in' : 'amount-out'}`}>{isCredit ? '+' : '−'}{money.format(transaction.amount)} <small>EGP</small></div>
+                      </article>
                     )
                   })}
-                </tbody>
-              </DataTable>
+              </PaginatedList>
             )}
           </section>
         </div>

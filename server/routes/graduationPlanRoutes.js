@@ -7,8 +7,10 @@ const {
 } = require('../controllers/graduationPlanController');
 const { protect, authorizeRoles } = require('../middleware/authMiddleware');
 const requireAdvisor = require('../middleware/requireAdvisor');
+const planHours = require('../controllers/planHoursNotificationController');
 
 const router = express.Router();
+router.post('/:planId/notify-extra-hours', protect, requireAdvisor, planHours.notifyCoordinator);
 
 // Req 107: Advisor submits finalized plan
 router.patch(

@@ -1,0 +1,40 @@
+/* Shared recovery and interaction states use the existing portal theme. */
+.page-recovery {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  max-width: 640px;
+  margin: 32px auto;
+  padding: clamp(24px, 5vw, 40px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  text-align: center;
+}
+.page-recovery > svg { width: 28px; height: 28px; color: var(--accent); }
+.page-recovery h1 { margin: 0; font-size: 1.3rem; font-weight: 650; }
+.page-recovery p { max-width: 48ch; margin: 0; color: var(--text-muted); }
+.page-recovery-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.app-content { scroll-margin-top: 80px; }
+.app-content:focus { outline: none; }
+.app-content :is(input, select, textarea, [role="alert"]) { scroll-margin-block: 90px 24px; }
+.app-shell :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.notice { align-items: flex-start; }
+.notice .notice-body { flex-basis: 160px; }
+.notice > .btn { align-self: center; }
+.pagination { flex-wrap: wrap; row-gap: 10px; }
+.pagination-controls { flex-wrap: wrap; }
+.page-header > div { min-width: 0; }
+.page-header h1 { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .app-topbar { gap: 8px; }
+  .app-topbar-start { min-width: 0; }
+  .app-topbar-actions { flex-shrink: 0; gap: 4px; }
+  .page-header-actions { width: 100%; }
+  .page-header-actions > :is(select, .search-field) { min-width: 0; max-width: 100%; }
+  .notice > .btn { margin-left: 30px; }
+  .page-recovery { margin-block: 16px; }
+}

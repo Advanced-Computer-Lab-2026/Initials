@@ -30,7 +30,22 @@ const graduationPlanSchema = new mongoose.Schema(
     },
     submittedAt: {
       type: Date,
-    }
+    },
+    hoursReviews: [{
+      term: { type: mongoose.Schema.Types.ObjectId, ref: 'Term', required: true },
+      courses: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Course' }],
+      standardHours: { type: Number, required: true },
+      totalHours: { type: Number, required: true },
+      hours: { type: Number, required: true, min: 1 },
+      status: { type: String, enum: ['Pending', 'Approved', 'Rejected'], default: 'Pending' },
+      sentAt: { type: Date, default: Date.now },
+      decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      decidedAt: Date,
+    }],
+    exitExam: {
+      request: { type: mongoose.Schema.Types.ObjectId, ref: 'ExitExamRequest' },
+      course: { type: mongoose.Schema.Types.ObjectId, ref: 'Course' },
+    },
   },
   { timestamps: true }
 );

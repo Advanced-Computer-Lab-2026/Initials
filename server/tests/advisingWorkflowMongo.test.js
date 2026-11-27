@@ -139,6 +139,7 @@ test('MongoDB: review, atomic request decisions/final-seat race, approval/paymen
     assert.ok((await validate()).body.validation.issues.some(issue => issue.code === 'PAYMENT_CHOICE'))
     assert.equal((await workflow('process')).status, 409)
     await db.collection('studentschedules').updateOne({ student }, { $set: { 'extraHours.paymentStatus': 'Deferred' } })
+    await db.collection('extrahoursapprovals').updateOne({ _id: inserted.insertedId }, { $set: { activatedAt: new Date() } })
 
     // Exactly one can win: either processing closes submissions, or the new Pending request blocks processing.
     const [processed, racedRequest] = await Promise.all([workflow('process'), submit()])

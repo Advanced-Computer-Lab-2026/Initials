@@ -103,12 +103,13 @@ export default function StaffSlotRequests({ studentId, termId, version, status, 
       </div>}
     </article>
   }
-  return <section className="draft-section" id={`session-requests-${studentId}`} aria-label="Student session-change requests">
-    <div className="workflow-checks-heading"><div className="request-section-heading"><h3>Student session-change requests {pending > 0 && <Badge tone="warning">{pending} Pending</Badge>}</h3>{requests && pending === 0 && <span>No pending requests</span>}</div><button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setReload(value => value + 1)}>Refresh</button></div>
+  return <section className="draft-section session-requests" id={`session-requests-${studentId}`} aria-label="Student session-change requests">
+    <div className="workflow-checks-heading"><div className="request-section-heading"><h3>Student session-change requests {pending > 0 && <Badge tone="warning">{pending} Pending</Badge>}</h3></div><button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setReload(value => value + 1)}>Refresh</button></div>
     {error && <ErrorNotice title="Request could not be completed" error={error} />}
     {message && <Notice tone="success">{message}</Notice>}
     {!requests && !error && <Loading label="Loading session-change requests..." />}
     {requests && <>
+      {pending === 0 && <div className="request-empty-state" role="status"><p>No pending requests</p></div>}
       {pendingRequests.length > 0 && <PaginatedList noun="pending requests" defaultPageSize={3} pageSizes={[3, 5, 10]} className="request-list">{pendingRequests.map(requestCard)}</PaginatedList>}
       {pastRequests.length > 0 && <details className="request-history" open={pending === 0}><summary>Request history ({pastRequests.length})</summary><PaginatedList noun="past requests" defaultPageSize={3} pageSizes={[3, 5, 10]} className="request-list">{pastRequests.map(requestCard)}</PaginatedList></details>}
     </>}

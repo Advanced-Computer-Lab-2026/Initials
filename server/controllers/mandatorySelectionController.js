@@ -6,10 +6,11 @@ const { Slot } = require('../models/Slot')
 const { getLatestActions } = require('../services/studentWorkflow')
 const { getWorkflowState } = require('../services/workflowStatus')
 const mandatorySelectionService = require('../services/mandatorySelectionService')
-const { approvedHoursFor, validateMandatoryPriority, isMandatoryDue } = mandatorySelectionService
+const { approvedHoursFor, validateMandatoryPriority, isMandatoryDue, courseAdditionMessage } = mandatorySelectionService
 const { courseCategory, validateBachelorCourses, extraHoursFor, offeringProblem } = require('../services/bachelorProjectService')
 const { eligibleOtherCourses } = require('../services/eligibleCourseService')
 const { normalBachelorPlan } = require('../services/normalBachelorPlan')
+const { courseSettlementMessage } = require('../services/advisingApprovals')
 
 async function loadSelection(req, res, next) {
   try {
@@ -32,7 +33,7 @@ async function getMandatorySelection(req, res, next) {
     const selection = req.mandatorySelection
     const selectedOfferings = selection.offerings.filter(offering => offering.course && schedule?.courses.some(course => String(course.courseOffering) === String(offering._id)))
     return res.json({
-      candidates: selection.mandatory, schedule,
+      candidates: selection.mandatory.map(course => ({ ...course, settlementMessage: courseSettlementMessage(selection, course.id), selectionMessage: course.offeringId ? courseAdditionMessage(selection, schedule, selection.offerings.find(offering => String(offering._id) === String(course.offeringId)).course) : '' })), schedule,
       allowedHours: selection.allowance.allowedHours,
       extraHoursAllowed: selection.allowance.increaseAllowed === true,
       creditApprovals: selection.allowance.increaseAllowed ? selection.approvals : [],
@@ -66,6 +67,8 @@ async function saveMandatorySelection(req, res, next) {
         const existingIds = new Set(retained.map(course => String(course.courseOffering)))
         const additions = ids.filter(id => !existingIds.has(id)).map(id => {
           const offering = selection.offerings.find(offering => String(offering._id) === id)
+          const pendingPayment = courseAdditionMessage(selection, schedule, offering.course)
+          if (pendingPayment) throw Object.assign(new Error(pendingPayment), { status: 409 })
           return { courseOffering: offering._id, creditHours: offering.course.creditHours, lectureSlots: [], tutorialSlots: [], labSlots: [] }
         })
         const assignments = [...retained, ...additions]
@@ -88,11 +91,12 @@ async function saveMandatorySelection(req, res, next) {
         if (leaving.length) await Slot.updateMany({ _id: { $in: leaving }, assignedCount: { $gt: 0 } }, { $inc: { assignedCount: -1 } }, { session })
         schedule.courses = assignments
         schedule.totalCreditHours = courses.reduce((total, course) => total + course.creditHours, 0)
-        if (additions.length || removed.length) {
+        if (additions.length || removed.length || !bachelor) {
           if (bachelor) schedule.extraHours = extraHoursFor(courses)
           else {
             const extra = Math.max(0, schedule.totalCreditHours - selection.allowance.allowedHours)
-            schedule.extraHours = { total: extra, approvalStatus: extra ? 'Approved' : 'Not Required', paymentStatus: extra ? 'Pending' : 'Not Required' }
+            const active = selection.allowance.increaseAllowed && approvedHoursFor(courses, selection.approvals) >= extra
+            schedule.extraHours = { total: extra, approvalStatus: extra ? (active ? 'Approved' : 'Pending') : 'Not Required', paymentStatus: extra ? (active ? 'Pending' : 'Awaiting Approval') : 'Not Required' }
           }
         }
         await schedule.save({ session })
@@ -127,7 +131,7 @@ async function getEligibleCourses(req, res, next) {
       term: { id: req.mandatoryTerm._id, season: req.mandatoryTerm.season, academicYear: req.mandatoryTerm.academicYear },
       studentType: req.draftStudent.studentType,
       normalPlan: normalBachelorPlan(req.draftStudent),
-      courses: eligibleOtherCourses(req.draftStudent, req.mandatoryTerm, selection, schedule),
+      courses: eligibleOtherCourses(req.draftStudent, req.mandatoryTerm, selection, schedule).map(course => ({ ...course, settlementMessage: courseSettlementMessage(selection, course.courseId), selectionMessage: req.draftStudent.studentType === 'Advising' ? courseAdditionMessage(selection, schedule, selection.offerings.find(offering => String(offering._id) === course.offeringId).course) : '' })),
       selectedCourses: selectedCourses.filter(course => !mandatory.has(course.courseId)),
       selectedAllCourses: selectedCourses.map(course => ({ id: course.courseId, creditHours: course.creditHours, bachelorCategory: course.bachelorCategory })),
       allowedHours: selection.allowance.allowedHours,

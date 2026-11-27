@@ -6,7 +6,7 @@ const T = (id, season, start) => ({ _id: id, season, termStart: new Date(start),
 const spring = T('spring', 'Spring', '2026-02-01');
 const summer = T('summer', 'Summer Round 1', '2026-07-01');
 const winter = T('winter', 'Winter', '2026-09-20');
-const NOW = new Date('2026-11-10');
+const NOW = new Date('2027-01-20');
 
 function setup({ students, records = [], terms = [spring, summer, winter] }) {
   const store = [...records];
@@ -20,7 +20,7 @@ function setup({ students, records = [], terms = [spring, summer, winter] }) {
         if (hit) Object.assign(hit, u.$set); else store.push({ student: f.student, term: f.term, ...u.$set });
       },
       updateMany: async (f, u) => {
-        store.filter((r) => r.term === f.term && r.standing === f.standing && !f.student.$nin.includes(r.student)).forEach((r) => Object.assign(r, u.$set));
+        store.filter((r) => r.term === f.term && r.standing === f.standing && !f.student.$nin.includes(r.student) && (!f.student.$eq || r.student === f.student.$eq)).forEach((r) => Object.assign(r, u.$set));
       },
       find: (f) => ({ lean: async () => store.filter((r) => r.term === f.term && r.standing === f.standing && f.student.$in.includes(r.student)) }),
     },
@@ -37,7 +37,7 @@ test('previousSemesterTerm skips summer rounds', () => {
 test('current probation uses GPA at or above 3.70 rather than a stored standing label', async () => {
   const { overrides } = setup({ students: [] });
   overrides.Student.find = filter => {
-    assert.deepEqual(filter, { isActive: true, gpa: { $gte: 3.7, $lte: 5 } });
+    assert.deepEqual(filter, { studentType: 'Advising', isActive: true, gpa: { $gte: 3.7, $lte: 5 } });
     return { select: () => ({ lean: async () => [] }) };
   };
   await runProbationCheck({ now: NOW, dryRun: true }, overrides);
@@ -75,9 +75,40 @@ test('dry run writes and sends nothing but reports who would be warned', async (
 
 test('skips in a summer term and when there is no earlier term', async () => {
   const s1 = setup({ students: [], terms: [summer] });
-  assert.match((await runProbationCheck({ now: new Date('2026-07-10') }, s1.overrides)).skipped, /summer/);
+  assert.equal((await runProbationCheck({ now: new Date('2026-07-10') }, s1.overrides)).delivered, 0);
+  assert.equal(s1.store.length, 0);
   const s2 = setup({ students: [{ _id: 's1' }], terms: [winter] });
   const r = await runProbationCheck({ now: NOW }, s2.overrides);
   assert.equal(r.previousTerm, null);
   assert.equal(r.delivered, 0);
+});
+
+
+test('does not warn before the second probation semester ends', async () => {
+  const { overrides, emitted } = setup({ students: [{ _id: 's1' }], records: [{ student: 's1', term: 'spring', standing: 'Probation' }] });
+  await runProbationCheck({ now: new Date('2026-11-10') }, overrides);
+  assert.equal(emitted.length, 0);
+});
+
+test('detects two completed probation semesters after the next term becomes current', async () => {
+  const next = { ...T('next', 'Spring', '2027-02-01'), isCurrent: true };
+  const { overrides, emitted } = setup({ students: [{ _id: 's1' }], terms: [spring, summer, winter, next],
+    records: ['spring', 'winter'].map(term => ({ student: 's1', term, standing: 'Probation' })) });
+  await runProbationCheck({ now: new Date('2027-02-10') }, overrides);
+  assert.equal(emitted[0].payload.dedupeKey, 's1:winter');
+});
+
+
+test('a targeted probation check does not change another student standing', async () => {
+  const { overrides, store } = setup({ students: [], records: [
+    { student: 'jana', term: 'winter', standing: 'Probation' },
+    { student: 'another', term: 'winter', standing: 'Probation' },
+  ] });
+  overrides.Student.find = filter => {
+    assert.equal(filter._id, 'jana');
+    return { select: () => ({ lean: async () => [] }) };
+  };
+  await runProbationCheck({ now: NOW, studentId: 'jana' }, overrides);
+  assert.equal(store.find(row => row.student === 'jana').standing, 'Good Academic Standing');
+  assert.equal(store.find(row => row.student === 'another').standing, 'Probation');
 });

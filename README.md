@@ -1,30 +1,38 @@
 # University Schedule Management System
 
-**German University in Cairo (GUC)**
+**University:** German University in Cairo (GUC)
+**Course:** Advanced Computer Lab (CSEN 704 / DMET 706)
+**Team:** Initials
+**Submission:** Sprint 2 — November 2026
+**GitHub:** [Advanced-Computer-Lab-2026/Initials](https://github.com/Advanced-Computer-Lab-2026/Initials)
+**Final Branch:** `Financial-records-dashboard`
 
-**Course** Advanced Computer Lab
+A web application that helps GUC students and staff manage schedules, academic advising, course requests, and payments in one place.
 
-**Team** Initials
+## Team Members
 
-**Submission** Sprint 2, November 2026
-
-**Repository** [Advanced-Computer-Lab-2026/Initials](https://github.com/Advanced-Computer-Lab-2026/Initials)
-
-<!-- TEAM DETAILS: Add each team member's full name, university ID, and contribution here. -->
-
-A university scheduling portal built with MongoDB, Express, React, and Node.js. It supports standard group schedules for Normal students and individual schedules for Advising students, with academic rules, approvals, payments, and a recorded workflow.
+- **61-1681** — Jana Medhat Dogheim
+- **61-4845** — Mohamed Ahmed Dewan
+- **61-30120** — Omar Mohamed Badie
+- **61-4411** — Mariam Ahmed Eltahan
+- **61-4068** — Sama Tamer Maged
+- **61-15919** — Razan Mohamed Ismail
+- **61-29513** — Jana Shady Beshry
+- **61-13069** — Adham Mohamed El Hagrasy
+- **62-41089** — Ali Osman
+- **61-10959** — Mohamed Sayed
 
 ## Contents
 
 1. [Motivation](#1-motivation)
-2. [Build status](#2-build-status)
-3. [Code style](#3-code-style)
+2. [Build Status](#2-build-status)
+3. [Code Style](#3-code-style)
 4. [Screenshots](#4-screenshots)
-5. [Technologies and frameworks](#5-technologies-and-frameworks)
+5. [Technologies and Frameworks](#5-technologies-and-frameworks)
 6. [Features](#6-features)
-7. [Code examples](#7-code-examples)
+7. [Code Examples](#7-code-examples)
 8. [Installation](#8-installation)
-9. [API references](#9-api-references)
+9. [API References](#9-api-references)
 10. [Tests](#10-tests)
 11. [Contribute](#11-contribute)
 12. [Credits](#12-credits)
@@ -32,244 +40,207 @@ A university scheduling portal built with MongoDB, Express, React, and Node.js. 
 
 ## 1. Motivation
 
-Students and staff need to coordinate course registration, timetable changes, academic advising, and extra credit hours. Handling those activities through separate messages and spreadsheets makes it difficult to see the current schedule, identify outstanding requirements, or know who needs to act next.
+Managing schedules at university can be difficult, especially when students need academic advising, schedule changes, course approvals, or extra credit hours.
 
-This system brings those activities into one portal. Administrators maintain the academic setup. Coordinators create standard schedules and review requests. Advisors build individual schedules and graduation plans. Students review their records, submit preferences and requests, and follow their progress.
+This project brings these tasks together in one system. Students can view their schedules and requests, while Advisors, Coordinators, and Administrators can manage academic processes more easily.
 
-The project applies GUC-specific rules for semester progression, prerequisites, probation allowances, bachelor eligibility, and course-specific extra-hours approval.
+The goal is to save time, reduce errors, and make each student's progress easier to follow.
 
-## 2. Build status
+## 2. Build Status
 
-This repository contains the integrated Sprint 1 and Sprint 2 implementation. The following checks were run on **27 November 2026**, using Node.js **22.17.0**, against the working checkout including its local changes.
+The project includes the integrated Sprint 1 and Sprint 2 implementation.
 
-| Check | Actual result |
-| --- | --- |
-| Frontend production build | Completed successfully |
-| Backend automated suite | 407 tests, 405 passed, 0 failed, 2 skipped |
-| Frontend automated suite | 43 passed, 0 failed |
-| Frontend lint | 61 warnings reported |
-| Browser smoke checks | Sign-in and authenticated Administrator, Coordinator, and student pages opened for the screenshots below |
+The following results were reported from local checks on **November 27, 2026**, using Node.js 22.17.0.
 
-### Known issues and limitations
+- **Frontend production build:** Passed
+- **Backend tests:** 405 passed, 0 failed, 2 skipped (407 total)
+- **Frontend tests:** 43 passed, 0 failed
+- **Frontend lint:** 61 warnings
+- **Browser checks:** Login and selected Administrator, Coordinator, and student pages opened successfully.
 
-- **Lint warnings remain.** They include React effect/state warnings, recursive loader declarations, and Fast Refresh export warnings.
-- **Two real-MongoDB transaction tests were skipped.** They require explicit environment flags and a transaction-capable database. Mocked concurrency/rollback tests passed, but this run does not establish a new real-database concurrency result.
-- **External integrations need configuration.** Gmail, Stripe sandbox checkout/webhooks, and Google Calendar OAuth need credentials and network access. This documentation run did not send email, complete a checkout, or authorize a calendar account.
-- **Academic data must be complete.** Missing or inconsistent curricula can produce ?Eligibility cannot be determined.? Missing slots and unpublished offerings prevent schedule completion.
-- **Duplicated offerings can have clashes.** Copies retain times, rooms, and instructors. Conflicts are displayed on the draft offering and block publication until resolved.
-- **The build reports bundle notices.** The build completes, but bundle performance can still be improved.
-- **Production hosting needs separate configuration.** The backend does not serve the React build. Hosting needs API routing and an index.html fallback for client-side routes.
+### Known Issues and Limitations
 
-<!-- FINAL TESTING: Add any additional bugs found by the team, including affected page, steps, expected behavior, and actual behavior. -->
+- **Code quality:** Some frontend lint warnings remain, but the production build completes successfully.
+- **Database testing:** Two optional tests requiring real MongoDB transactions were skipped. Other automated tests passed.
+- **External services:** Gmail, Stripe sandbox, and Google Calendar require valid credentials and configuration. Their complete live workflows have not been verified in the reported testing run.
+- **Academic data:** Eligibility calculations and schedule creation require complete and correct student and course records.
+- **Course offerings:** Duplicated offerings may contain scheduling conflicts that must be resolved before publication.
+- **Deployment:** The application is configured for local development. Production deployment requires additional setup.
 
-## 3. Code style
 
-The frontend uses ES modules, JSX, functional React components, and hooks. The backend uses CommonJS, Express routers, and Mongoose models.
 
-| Convention | Examples |
-| --- | --- |
-| camelCase for functions, variables, and document fields | calculateAllowance, studentId, isPublished |
-| PascalCase for React components and models | StudentDetails, StudentSchedule, CourseOffering |
-| Uppercase for fixed values | PROBATION_GPA, TUTORIALS_PER_GROUP |
-| Hyphenated CSS classes and custom properties | profile-account-details, --accent-soft |
-| Backend separation by responsibility | routes, controllers, services, models, middleware |
-| Frontend grouping by feature | features/schedule, features/academic, features/student-details |
+## 3. Code Style
 
-Formatting varies across merged files. Contributions follow the surrounding file's indentation and semicolon convention. Comments explain academic rules and transaction behavior. **Oxlint** performs frontend static checks.
+The project separates the React frontend from the Node.js/Express backend.
+
+The backend is organized into routes, controllers, services, middleware, and models. The frontend uses reusable components and feature folders.
+
+The following naming conventions are used:
+
+- **camelCase:** Used for variables and functions, such as `studentId` and `calculateAllowance`.
+- **PascalCase:** Used for React components and models, such as `StudentDetails` and `CourseOffering`.
+- **UPPERCASE:** Used for constants, such as `PROBATION_GPA`.
+- **Hyphenated names:** Used for CSS classes, such as `profile-account-details`.
+
+We follow the existing style of each file when making changes. Comments explain important academic rules and scheduling operations.
+
+Oxlint is used to check frontend code.
+
 
 ## 4. Screenshots
 
-These seven screenshots were captured from the running local application on 27 November 2026 using evaluation data. They are stored in the repository so they render on GitHub. Selected terms and sample records can change during testing.
+The following screenshots show the main pages and features of our system.
 
-### Sign in
+### Login Page
 
-Users authenticate with their GUC email and password.
+Users can log in using their GUC email and password.
 
-![GUC Portal sign-in](docs/screenshots/01-login.png)
+![Login Page](docs/screenshots/01-login.png)
 
-### Coordinator Home
+### Coordinator Dashboard
 
-Pending decisions and links to scheduling, people, and financial records.
+Coordinators can view and manage student requests and academic activities.
 
-![Coordinator Home](docs/screenshots/02-coordinator-home.png)
+![Coordinator Dashboard](docs/screenshots/02-coordinator-home.png)
 
-### Student list
+### Student List
 
-Searchable student records with scheduling workflow information.
+Coordinators can search for students and view their information.
 
-![Student list](docs/screenshots/03-student-list.png)
+![Student List](docs/screenshots/03-student-list.png)
 
-### Build schedule
+### Advising Schedule
 
-Credit totals, preferences, courses, sessions, and review controls.
+Advisors can create and manage schedules for advising students.
 
-![Advising schedule workspace](docs/screenshots/04-build-schedule.png)
+![Advising Schedule](docs/screenshots/04-build-schedule.png)
 
-### Groups and tutorials
+### Groups and Tutorials
 
-Shared lectures and tutorial templates for standard schedules.
+Coordinators can manage lecture groups and tutorial schedules.
 
-![Groups and tutorials](docs/screenshots/05-groups-and-tutorials.png)
+![Groups and Tutorials](docs/screenshots/05-groups-and-tutorials.png)
 
-### Course offerings
+### Course Offerings
 
-Term-specific offerings, publication status, teaching teams, and capacities.
+Administrators can manage courses, available slots, and course offerings.
 
-![Administrator offerings](docs/screenshots/06-course-offerings.png)
+![Course Offerings](docs/screenshots/06-course-offerings.png)
 
-### Academic records
+### Academic Records
 
-Completed courses, remaining requirements, attempts, and yearly transcripts.
+Students can view their completed courses, grades, and academic history.
 
-![Student academic records](docs/screenshots/07-academic-records.png)
+![Academic Records](docs/screenshots/07-academic-records.png)
 
-## 5. Technologies and frameworks
 
-The application uses the **MERN stack**. Version families below come from the package declarations. The lockfiles determine exact installed versions.
+## 5. Technologies and Frameworks
 
-| Technology | Version family | Purpose |
-| --- | --- | --- |
-| MongoDB / MongoDB Atlas | Configured database | Academic, scheduling, account, request, and payment documents |
-| Mongoose | 9 | Models, validation, sessions, and transactions |
-| Express | 5 | REST API and middleware |
-| React | 19 | Role-based frontend and reusable components |
-| Node.js | 22 used for verification | Server runtime and built-in test runner |
-| Vite | 8 | Development server and production build |
-| React Router | 7 | Navigation and protected routes |
-| Tailwind CSS and custom CSS | Tailwind 4 | Theme, layouts, responsive styling |
-| Axios / Fetch | Axios 1 | API communication |
-| bcrypt / jsonwebtoken | 6 / 9 | Password hashing and JWT authentication |
-| Nodemailer | 10 | Gmail SMTP messages |
-| googleapis | 189 | Google Calendar OAuth and events |
-| PDFKit / jsPDF / jsPDF-AutoTable | 0.20 / 4 / 5 | Transcripts and schedule PDFs |
-| Stripe sandbox REST API | Hosted service | Checkout and payment reconciliation |
-| Oxlint | 1 | Frontend static analysis |
-| Git / GitHub | Development tools | Branches, reviews, version control |
+The application uses the **MERN stack**, which consists of MongoDB, Express.js, React, and Node.js.
 
-Stripe requests use server-side Fetch. A Stripe SDK is not installed.
+The following technologies are used:
 
-### Project structure
+- **MongoDB Atlas:** Stores university data in the database.
+- **Mongoose:** Defines database models and validates data.
+- **Express.js:** Handles backend API requests.
+- **Node.js:** Runs the backend server.
+- **React:** Builds the user interface.
+- **React Router:** Handles navigation between pages.
+- **Vite:** Runs the frontend development server and creates production builds.
+- **Tailwind CSS and custom CSS:** Style the application.
+- **JWT and bcrypt:** Handle authentication and password security.
+- **Nodemailer:** Sends email notifications.
+- **Google Calendar API:** Synchronizes student schedules with Google Calendar.
+- **Stripe sandbox:** Provides test payment functionality.
+- **PDFKit and jsPDF:** Generate PDF documents.
+- **Git and GitHub:** Support teamwork and version control.
+- **Node.js test runner:** Runs automated tests.
+- **Oxlint:** Checks frontend code.
+
+### Project Structure
 
 ```text
 Initials/
   client/
-    src/api/          HTTP clients
-    src/components/   Shared UI and navigation
-    src/context/      Authentication state
-    src/features/     Academic records and scheduling
-    src/pages/        Role-specific pages
-    src/styles/       Themes and layouts
-    tests/            Frontend logic tests
+    src/components/   Reusable components
+    src/features/     Scheduling and academic features
+    src/pages/        User pages
+    tests/            Frontend tests
+
   server/
-    config/           Database and academic settings
+    models/           MongoDB models
+    routes/           API routes
     controllers/      Request handlers
-    middleware/       Authentication and role checks
-    models/           Mongoose documents
-    routes/           API endpoints
-    services/         Scheduling and workflow rules
-    seed/             Development and evaluation data tools
+    services/         Business rules
+    middleware/       Authentication and permissions
     tests/            Backend tests
-    index.js          Server startup
-    src/app.js        Application and route mounts
-  shared/             Shared academic options and policies
-  docs/screenshots/   README images
+
+  shared/             Shared academic options
+  docs/screenshots/   README screenshots
 ```
 
 ## 6. Features
 
-### Accounts and access
+### Accounts and Administrators
 
-- GUC email validation, login, JWT authentication, and logout.
-- Password reset using an emailed one-time code.
-- Role-based pages, profiles, activation, and deactivation.
-- Staff roles are administrator, coordinator, ta, and dr. An Advisor is a **ta account with inAdvisingSystem enabled**.
-- Students have the student role and either Normal or Advising student type. Teaching directory records are distinct from student records.
+- GUC email login and password reset.
+- User profiles and role-based access.
+- Account activation and deactivation.
+- Academic term and course management.
+- Course offerings, teaching groups, rooms, and capacities.
+- Course offering duplication, validation, and publication.
 
-### Administrator
+### Advisors and Coordinators
 
-- Create/update terms, deadlines, and the current-term selection.
-- Manage the catalogue, credit/contact hours, majors, seasons, and prerequisites.
-- Import catalogue CSV files and download an import template.
-- Create, update, duplicate, delete, publish, and unpublish offerings under their validation rules.
-- Manage lecture/tutorial/lab groups, teaching staff, rooms, capacities, and remaining seats.
-- View room/instructor conflicts and resolve them before publication.
-- Manage accounts and view student profiles, schedules, processing history, and financial records.
+- Search and filter advising students.
+- View academic records and advising information.
+- Calculate credit-hour allowances and bachelor-project eligibility.
+- Create and edit advising schedule drafts.
+- Select courses and assign lecture, tutorial, and lab slots.
+- Check timetable clashes and remaining capacity.
+- Validate schedules before processing.
+- Release schedules for student review.
+- Process and reopen schedules.
+- Review mandatory-course removal, extra-hours, graduation-plan, and exit-exam requests.
 
-### Coordinator and Advisor
+### Normal Students
 
-- Search/filter advising students by advisor, major, reason, status, and pending request.
-- View advising information, academic records, allowance, and bachelor eligibility.
-- Display optional student preferences during draft creation.
-- Create/save/resume drafts and select mandatory courses before additional courses.
-- Calculate eligible courses using completion, prerequisites, progression, season, and publication.
-- Assign/change/remove lecture, tutorial, and lab sessions with clash checks and transactional capacity updates.
-- Validate required courses/slots, prerequisites, unpublished offerings, clashes, capacities, and allowed or approved hours.
-- Release valid schedules for read-only student review and handle slot-change requests.
-- Process completed schedules and reopen them with a recorded reason.
-- Advisors submit mandatory-removal, exit-exam, and extra-hours requests. Coordinators review the relevant decisions.
-- Coordinators manage advisor access/assignments, standard lecture groups, tutorial templates, and student/tutorial assignments.
+- View weekly schedules and registered courses.
+- View registered credit hours.
+- Compare eligible schedule groups.
+- Submit, complete, and withdraw schedule swap requests.
+- View swap request statuses.
 
-### Normal students
+### Advising Students
 
-- View weekly schedules, registered courses, credit totals, and course sessions.
-- Compare matching published tutorials and submit whole-schedule swap requests.
-- View eligible open requests, complete reciprocal swaps, withdraw open requests, and view history.
-- Swap completion rechecks eligibility and exchanges both complete schedules transactionally.
+- View academic history and download transcripts.
+- Submit scheduling preferences.
+- Review advising schedules.
+- Submit slot-change requests.
+- View request statuses.
+- View accepted graduation plans.
+- View wallet balances and payment history.
 
-### Advising students
+### Other Features
 
-- Review released schedules and submit pre-processing slot-change requests.
-- Submit preferred/avoided days and times, groups, days off, notes, and priorities.
-- Review current, completed, and remaining courses and repeated/makeup attempts.
-- View yearly transcripts with Winter, Spring, summer rounds, and makeup results where applicable, and download transcript PDFs.
-- Access their own records, advisor, accepted graduation plan, wallet, and payment history.
+- Bachelor-project eligibility checks.
+- Extra credit-hour requests and approvals.
+- Wallet payments and Stripe sandbox checkout.
+- Payment deferment, receipts, refunds, and financial records.
+- Notifications and advising reminders.
+- Academic probation warning emails.
+- Google Calendar synchronization.
+- Pending-work dashboards and schedule activity history.
 
-### Bachelor project
+## 7. Code Examples
 
-- Evaluate semester 1?6 completion and all four required English courses, including RPW.
-- Apply the one-or-two outstanding failed-course exception when English is complete.
-- Prevent concurrent duplicate or already-completed project registration, with failed retakes handled separately.
-- Choose a project term and enforce the Advising-student maximum of two core and two permitted humanities courses alongside it.
-- Count accompanying courses as extra hours requiring approval and settlement.
-- Support the separate Normal-student semester-8/10 project/coursework planning rules.
+The following five examples demonstrate functions used in the project.
 
-### Extra hours and financial records
+### Example 1 — Check GUC Email Format
 
-- Evaluate requests, calculate repeated/new-course fees, and record course-specific approvals.
-- Apply probation restrictions and maximum-hour rules.
-- Settle through wallet funds, Stripe sandbox checkout, or deferment to a university installment.
-- Check pending gateway attempts, retry failures, and display receipts and history.
-- Search financial records and reverse eligible settled charges with an audit reason.
-- Keep approval, payment, and processing state consistent across retries.
+This function checks whether an email follows the accepted GUC email format.
 
-### Graduation planning and communication
-
-- Advisors allocate remaining courses across future terms, save plan drafts, and submit complete plans.
-- Coordinators accept/reject submitted plans with a note. Students view accepted plans.
-- Eligible exit-exam requests follow a separate review process.
-- In-app notifications, read/unread state, deadline reminders, and probation checks.
-- Students can connect Google Calendar, synchronize schedules, and disconnect.
-- Teaching staff can view their assigned courses and sessions.
-
-### Scheduling flows
-
-**Standard schedule**
-
-Administrator publishes offerings ? Coordinator creates a lecture group ? Coordinator creates and publishes a tutorial template ? Coordinator assigns a Normal student ? Student views the schedule and can request swaps before the deadline.
-
-**Advising schedule**
-
-Create draft and review preferences ? Select mandatory/additional courses ? Assign sessions ? Validate ? Release for student review ? Resolve change requests and required approvals/settlement ? Process.
-
-Workflow status is calculated from recorded actions. Server checks enforce approval, settlement, and processing gates.
-
-## 7. Code examples
-
-These five functions come from the implementation. Source links point to their files.
-
-### 7.1 Validate a GUC email
-
-Authentication checks university domains before account lookup. The shared pattern accepts @guc.edu.eg and @student.guc.edu.eg. [Source](server/utils/emailRules.js)
+Source: [emailRules.js](server/utils/emailRules.js)
 
 ```javascript
 function isGucEmail(email) {
@@ -280,9 +251,11 @@ function isGucEmail(email) {
 }
 ```
 
-### 7.2 Calculate a credit-hour allowance
+### Example 2 — Calculate Credit-Hour Allowance
 
-Semester limits are 34 hours for semesters 3?4, 30 for 5?6, 28 for 7, and 24 from semester 8 onward. PROBATION_GPA is 3.7. [Source](server/services/advisingEligibility.js)
+This function calculates standard credit hours and applies the probation reduction when necessary.
+
+Source: [advisingEligibility.js](server/services/advisingEligibility.js)
 
 ```javascript
 function calculateAllowance(student) {
@@ -296,7 +269,9 @@ function calculateAllowance(student) {
     else if (semester >= 3) standardHours = 34
   }
 
-  const validGpa = Number.isFinite(student.gpa) && student.gpa >= 0.7 && student.gpa <= 5
+  const validGpa = Number.isFinite(student.gpa) &&
+    student.gpa >= 0.7 && student.gpa <= 5
+
   let probation = null
   let increaseAllowed = null
   let allowedHours = null
@@ -318,13 +293,21 @@ function calculateAllowance(student) {
     allowedHours = standardHours
   }
 
-  return { standardHours, probation, allowedHours, increaseAllowed, explanation }
+  return {
+    standardHours,
+    probation,
+    allowedHours,
+    increaseAllowed,
+    explanation
+  }
 }
 ```
 
-### 7.3 Derive workflow status
+### Example 3 — Get Workflow Status
 
-The WORKFLOWS mapping supplies the status and blocking step for each action. [Source](server/services/workflowStatus.js)
+This function determines a student's workflow status using the latest completed action.
+
+Source: [workflowStatus.js](server/services/workflowStatus.js)
 
 ```javascript
 function getWorkflowState(studentType, latestAction) {
@@ -333,9 +316,11 @@ function getWorkflowState(studentType, latestAction) {
 }
 ```
 
-### 7.4 Find overlapping sessions
+### Example 4 — Detect Overlapping Slots
 
-Sessions on the same day overlap when each begins before the other ends. Adjacent sessions are allowed. [Source](server/utils/groupRules.js)
+This function finds two sessions with overlapping times on the same day.
+
+Source: [groupRules.js](server/utils/groupRules.js)
 
 ```javascript
 function findOverlap(slots) {
@@ -343,6 +328,7 @@ function findOverlap(slots) {
     for (let j = i + 1; j < slots.length; j++) {
       const first = slots[i];
       const second = slots[j];
+
       if (
         first.day === second.day &&
         toMinutes(first.startTime) < toMinutes(second.endTime) &&
@@ -352,13 +338,16 @@ function findOverlap(slots) {
       }
     }
   }
+
   return null;
 }
 ```
 
-### 7.5 Map tutorials to lecture groups
+### Example 5 — Find Lecture Group for a Tutorial
 
-TUTORIALS_PER_GROUP is 10, so tutorials 1?10 belong to group 1 and 11?20 to group 2. [Source](server/utils/groupRules.js)
+This function determines which lecture group a tutorial belongs to.
+
+Source: [groupRules.js](server/utils/groupRules.js)
 
 ```javascript
 function groupForTutorial(tutorialNumber) {
@@ -370,221 +359,150 @@ function groupForTutorial(tutorialNumber) {
 
 ### Prerequisites
 
-- Node.js **22.12 or later**. This checkout was verified with **22.17.0**.
-- npm, Git, and a browser.
-- MongoDB Atlas or a MongoDB replica set. Full scheduling, swaps, and payment workflows require transactions.
-- Optional credentials for Gmail SMTP, Stripe sandbox, and Google Calendar.
+Install the following:
 
-### Clone and install
+- Node.js 22.12 or later
+- npm
+- Git
+- A web browser
+- Access to MongoDB Atlas or another transaction-capable MongoDB setup
+
+Additional credentials are required for Gmail, Stripe sandbox, and Google Calendar features.
+
+### Step 1 — Clone the Repository
+
+Open a terminal and run:
 
 ```bash
 git clone https://github.com/Advanced-Computer-Lab-2026/Initials.git
 cd Initials
 git switch Financial-records-dashboard
+```
+
+The `Financial-records-dashboard` branch contains the version prepared for Sprint 2 evaluation.
+
+### Step 2 — Install Dependencies
+
+Run the following commands from the project root:
+
+```bash
 npm --prefix server ci
 npm --prefix client ci
 ```
 
-Use the branch supplied for assessment. The integration work documented here is on Financial-records-dashboard. Client and server have separate package files and lockfiles.
+### Step 3 — Configure Environment Variables
 
-### Backend environment
-
-Create **server/.env**. The following example contains placeholders.
+Create a `.env` file inside the `server` folder.
 
 ```dotenv
+MONGODB_URI="mongodb+srv://samatamermaged_db_user:mPfx2NOvRnCkhjh4@cluster0.wgsc85h.mongodb.net/test?retryWrites=true&w=majority"
 PORT=5000
-MONGODB_URI=mongodb+srv://USERNAME:PASSWORD@CLUSTER/DATABASE
-JWT_SECRET=REPLACE_WITH_A_LONG_RANDOM_SECRET
-CLIENT_URL=http://localhost:3000
-
-# Email delivery
-EMAIL_USER=YOUR_SENDER_EMAIL
-EMAIL_APP_PASSWORD=YOUR_GOOGLE_APP_PASSWORD
-
-# Optional Google Calendar integration
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-GOOGLE_REDIRECT_URI=http://localhost:5000/api/calendar/callback
-
-# Optional Stripe sandbox integration
-STRIPE_SECRET_KEY=
-STRIPE_WEBHOOK_SECRET=
+JWT_SECRET=2a994d3380bc58820641a6d674c2fa1717155f33b31da024f43521415fe8993a
+EMAIL_USER=samatamermaged@gmail.com
+EMAIL_APP_PASSWORD=fzds idcx ywjj gocb
+STRIPE_SECRET_KEY=rkcs_test_51UgPksRQDDbHivAwrNpoxX10GKSK097Kl2BNbyvqyOu5JENRdQUEY3YiU2iq9QI7GnnP8ZlEPBGphhCnaU7BG700QVFTnutD
+STRIPE_WEBHOOK_SECRET=whsec_NyXXNxphVO6j5jLX4fHdPuHBir2uxbGN
 PAYMENTS_RETURN_ORIGIN=http://localhost:3000
+GOOGLE_CLIENT_ID=164224384031-vpgqqn3co6jbcts9upe9u4lusq2bd9hi.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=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
+GOOGLE_REDIRECT_URI=http://localhost:5000/api/calendar/callback
+CLIENT_URL=http://localhost:3000
+PROBATION_STARTUP_TEST_EMAIL=jana.dogheim@student.guc.edu.eg
 
-# Optional reminder scheduler switch
-REMINDERS_ENABLED=true
 ```
 
-MONGO_URI is accepted as a fallback to MONGODB_URI. Configure database credentials and network access for the application. Keep real environment files, keys, and database backups out of Git.
+### Step 4 — Start the Backend
 
-For Gmail, configure the sender account and its Google App Password. Email-dependent actions need those credentials.
-
-For Google Calendar, enable the Calendar API, configure an OAuth web client and test users as appropriate, and register the callback URI exactly. Students authorize their own calendars through the application. [Google Calendar setup](https://developers.google.com/workspace/calendar/api/quickstart/nodejs)
-
-For Stripe, use test credentials and deliver webhooks to **/api/payments/gateway/webhook**. A local server needs a forwarding tool or reachable callback URL for provider delivery. PAYMENTS_RETURN_ORIGIN supplies browser return URLs. [Stripe testing](https://docs.stripe.com/testing)
-
-### Frontend environment
-
-The verified local setup uses Vite's **/api** proxy to **http://localhost:5000**, with the client on port **3000**. No frontend environment file is needed for this setup.
-
-Some API clients support VITE_API_URL. Others append /api themselves, so review their URL handling before configuring a different deployment origin. Keeping the default local proxy avoids those differences.
-
-### Start the application
-
-Terminal 1, from the repository root.
+Open a terminal from the project root:
 
 ```bash
 cd server
 npm run dev
 ```
 
-Terminal 2, from the repository root.
+### Step 5 — Start the Frontend
+
+Open another terminal from the project root:
 
 ```bash
 cd client
 npm run dev
 ```
 
-Open **http://localhost:3000**. The API runs at **http://localhost:5000/api**. GET /api/health returns **{"status":"ok"}**. Run **npm start** inside server/ when source-file reloading is unnecessary.
+### Step 6 — Open the Application
 
-### Database setup and sample accounts
+**Frontend:** [http://localhost:3000](http://localhost:3000)
 
-For the team's shared evaluation database, obtain the connection and account details privately. The application reads existing records. The current term is selected by the Administrator.
+**Backend API:** [http://localhost:5000/api](http://localhost:5000/api)
 
-For a new development database, create starter accounts.
+### Database Setup
 
-```bash
-cd server
-npm run seed
-```
+The system uses MongoDB Atlas to store student information, courses, schedules, requests, and payment records.
 
-The current seedUsers.js creates missing accounts and skips existing ones. Its development password is **1234**.
+To run the application, configure the MongoDB connection string in the `server/.env` file.
 
-| Starter email | Access |
-| --- | --- |
-| test.admin@guc.edu.eg | Administrator |
-| test.coordinator@guc.edu.eg | Coordinator |
-| test.advisor@guc.edu.eg | Teaching assistant with advising access |
-| test.student@student.guc.edu.eg | Normal student |
-| inactive.student@student.guc.edu.eg | Inactive account for rejection tests |
+The team's existing evaluation database contains the academic and scheduling data used for testing.
 
-Starter accounts alone do not create complete academic records or schedules. The Administrator creates terms/current-term selection, imports the catalogue, and prepares offerings. The Coordinator creates/publishes tutorial templates and assigns students.
+No additional database seeding is required when using this existing database.
 
-Additional development scripts include seed:academic-demo, seed:normal-intake, and the evaluation dataset tools. Each has its own prerequisites and can modify existing records. **seedCourses.js replaces catalogue data**, and **prepareSprintEvaluation.cjs --apply --confirm-reset replaces substantial database content**. Read the script and use a separate development database before running it. The existing assessment database does not need reseeding to start the app.
+## 9. API References
 
-### Build and preview
+The backend provides REST APIs for authentication, courses, students, schedules, payments, and other features.
 
-```bash
-cd client
-npm run build
-npm run preview -- --port 4173
-```
+**Base URL:** `http://localhost:5000/api`
 
-Build output is in **client/dist/**. Preview serves the frontend bundle. Production hosting also needs an API origin/proxy and an index.html fallback for React Router paths. The development proxy does not constitute a production deployment.
-
-## 9. API references
-
-Local API base URL is **http://localhost:5000/api**. JSON is used except for document/file exports. Protected requests include the JWT returned at login.
+Protected endpoints require a JWT:
 
 ```http
 Authorization: Bearer <token>
-Content-Type: application/json
 ```
 
-The academic and advising-draft APIs use MongoDB record IDs for studentId. The Advisor student-detail route uses the university student ID, such as 66-2014.
+### Authentication APIs
 
-| Method | Full endpoint | Access and purpose |
-| --- | --- | --- |
-| GET | `/api/health` | Public health check |
-| POST | `/api/auth/login` | Public login with email and password |
-| GET | `/api/auth/me` | Authenticated user's profile |
-| POST | `/api/auth/forgot-password` | Request emailed reset code |
-| POST | `/api/auth/reset-password` | Reset using email, otp, newPassword |
-| GET | `/api/students/search?q=Jana` | Coordinator/Administrator student search |
-| GET | `/api/advisor/students?advisor=me` | Advisor's assigned students |
-| GET | `/api/terms` | Administrator term list |
-| GET | `/api/courses` | Administrator catalogue |
-| GET | `/api/offerings?term=<termId>` | Administrator term offerings, slots, and conflicts |
-| POST | `/api/offerings/duplicate` | Duplicate source offerings into a target term |
-| PATCH | `/api/offerings/publish` | Publish or unpublish selected offerings |
-| POST | `/api/offerings/:id/slots` | Administrator creates offering slots |
-| GET | `/api/academic/students/:studentId/history` | Authorized academic history |
-| GET | `/api/academic/students/:studentId/transcripts/:academicYear/pdf` | Authorized transcript PDF |
-| GET | `/api/advising-drafts/:studentId?termId=<termId>` | Advisor/Coordinator draft state |
-| POST | `/api/advising-drafts/:studentId` | Create draft using termId |
-| GET | `/api/advising-drafts/:studentId/validation?termId=<termId>` | Draft validation issues |
-| POST | `/api/advising-drafts/:studentId/ready` | Release valid schedule for student review |
-| POST | `/api/advising-drafts/:studentId/process` | Process after server gates pass |
-| GET / PUT | `/api/preferences/me` | Student's own preferences |
-| GET | `/api/swap-requests/open?termId=<termId>` | Eligible open requests for a Normal student |
-| POST | `/api/swap-requests` | Submit with termId and desiredGroups |
-| POST | `/api/swap-requests/:id/complete` | Complete an eligible reciprocal swap |
-| POST | `/api/swap-requests/:id/withdraw` | Withdraw student's own open request |
-| GET | `/api/extra-hours/payments` | Advising student's charges |
-| POST | `/api/extra-hours/payments/:id/wallet` | Settle an eligible charge with wallet funds |
-| POST | `/api/extra-hours/payments/:id/defer` | Defer eligible charge to an installment |
-| GET | `/api/extra-hours/financial-records` | Coordinator/Administrator records |
-| POST | `/api/graduation-plans` | Advisor creates graduation-plan draft |
-| PATCH | `/api/graduation-plans/:planId/submit` | Advisor submits complete plan |
-| PATCH | `/api/graduation-plans/:planId/review` | Coordinator reviews submitted plan |
-| GET | `/api/notifications` | Authenticated user's notifications |
-| GET | `/api/calendar/auth-url` | Student starts Calendar authorization |
+- **POST `/api/auth/login`** — User login.
+- **GET `/api/auth/me`** — View the current user.
 
-### Examples
+### Student and Academic APIs
 
-Development-account login.
+- **GET `/api/students/search?q=...`** — Search students.
+- **GET `/api/courses`** — View courses.
+- **GET `/api/academic/students/:studentId/history`** — View academic history.
 
-```http
-POST /api/auth/login
-Content-Type: application/json
+### Course Offering APIs
 
-{"email":"test.admin@guc.edu.eg","password":"1234"}
-```
+- **GET `/api/offerings?term=...`** — View course offerings.
+- **POST `/api/offerings/duplicate`** — Duplicate course offerings.
 
-Success returns HTTP 200 with token and user. Invalid credentials return HTTP 401.
+### Advising and Scheduling APIs
 
-```json
-{"message":"Invalid credentials"}
-```
+- **POST `/api/advising-drafts/:studentId`** — Create an advising draft.
+- **GET `/api/advising-drafts/:studentId/validation?termId=...`** — Validate an advising draft.
+- **POST `/api/swap-requests`** — Submit a schedule swap request.
+- **POST `/api/swap-requests/:id/complete`** — Complete a schedule swap.
 
-Duplicate offerings.
+### Other APIs
 
-```http
-POST /api/offerings/duplicate
-Authorization: Bearer <administrator-token>
-Content-Type: application/json
-
-{"sourceTermId":"<source-term-id>","targetTermId":"<target-term-id>"}
-```
-
-Success returns HTTP 201 with copiedCount, skippedCount, conflictCount, and corresponding detail arrays. Existing destination offerings are skipped. Copies start unpublished with assigned-seat counts reset.
-
-Publish offerings.
-
-```http
-PATCH /api/offerings/publish
-Authorization: Bearer <administrator-token>
-Content-Type: application/json
-
-{"offeringIds":["<offering-id>"],"isPublished":true}
-```
-
-Room/instructor clashes produce HTTP 400 with message and structured conflicts. Protected endpoints use HTTP 401 for missing/invalid authentication and HTTP 403 for prohibited roles. Validation/workflow failures use route-specific HTTP 400/409 responses.
-
-See [server/routes](server/routes) for complete endpoints and [server/src/app.js](server/src/app.js) for mounted prefixes.
+- **GET `/api/extra-hours/financial-records`** — View financial records.
+- **POST `/api/graduation-plans`** — Create a graduation plan.
+- **GET `/api/notifications`** — View notifications.
+- **GET `/api/calendar/auth-url`** — Start Google Calendar authorization.
 
 ## 10. Tests
 
-The project uses **Node's built-in node:test runner and node:assert/strict**. Tests include business rules, HTTP integration tests with mocked model dependencies, and optional real-database transaction tests. Postman or Jest is not required for the existing suites.
+The project uses **Node.js's built-in testing framework (`node:test`)** to test backend and frontend logic.
 
-### Commands
+### Backend Tests
+
+From the project root:
 
 ```bash
 cd server
 npm test
 ```
 
-In another terminal, from the repository root.
+### Frontend Tests
+
+From the project root, open another terminal:
 
 ```bash
 cd client
@@ -593,98 +511,74 @@ npm run lint
 npm run build
 ```
 
-If a Windows execution sandbox rejects worker creation with spawn EPERM, run the frontend suite in one process.
+### Reported Test Results
 
-```bash
-node --experimental-test-isolation=none --test tests/*.test.js
-```
+The local test run on November 27, 2026 reported:
 
-That alternative was used for the 43-test frontend result reported above.
+- **Backend tests:** 405 passed, 2 skipped, 0 failed.
+- **Frontend tests:** 43 passed, 0 failed.
+- **Production build:** Passed.
+- **Frontend lint:** 61 warnings.
 
-### Executed evidence
+### Examples of Tested Functionality
 
-These cases ran on **27 November 2026**. Expected and actual outcomes matched.
+- **Login and permissions:** Checks that invalid or inactive users are rejected. Reported result: Passed.
+- **Probation allowance:** Checks the GPA threshold and credit-hour calculations. Reported result: Passed.
+- **Bachelor eligibility:** Checks that missing English/RPW requirements prevent eligibility. Reported result: Passed.
+- **Schedule slots:** Checks that timetable clashes and full groups are rejected. Reported result: Passed.
+- **Schedule swaps:** Checks that eligible schedules are exchanged correctly in tested scenarios. Reported result: Passed.
+- **Course duplication:** Checks conflict detection and draft creation. Reported result: Passed.
+- **Extra-hours payments:** Checks payment rules and financial-record access. Reported result: Passed.
 
-| Test | Expected behavior | Actual result | Source |
-| --- | --- | --- | --- |
-| Account access | Inactive accounts and invalid access rejected | Passed | [userManagement.test.js](server/tests/userManagement.test.js) |
-| Probation allowance | GPA boundary and 25% reduction round correctly | Passed | [advisingEligibility.test.js](server/tests/advisingEligibility.test.js) |
-| Bachelor English requirement | Outstanding English/RPW blocks eligibility | Passed | [advisingEligibility.test.js](server/tests/advisingEligibility.test.js) |
-| Transcript attempts | Preserve seasons and makeup results for requested student/year | Passed | [academic.test.js](server/tests/academic.test.js) |
-| Own-record restriction | Student cannot fetch another student's records | Passed | [academic.test.js](server/tests/academic.test.js) |
-| Slot assignment | Reject clashes/full seats and roll back failed writes | Passed | [advisingSlots.test.js](server/tests/advisingSlots.test.js) |
-| Draft validation | Enforce required courses, slots, and processing gates | Passed | [advisingValidation.test.js](server/tests/advisingValidation.test.js) |
-| Whole-schedule swap | Exchange both schedules and handle retries/rollback | Passed | [completeScheduleSwap.test.js](server/tests/completeScheduleSwap.test.js) |
-| Offering conflicts | Identify slot pairs and block publication | Passed | [offeringConflicts.test.js](server/tests/offeringConflicts.test.js) |
-| Duplication | Preserve draft status, skips, conflicts, and reset seat counts | Passed | [offeringDuplication.test.js](server/tests/offeringDuplication.test.js) |
-| Extra-hours settlement | Enforce payment rules and financial-record access | Passed | [extraHoursPayments.test.js](server/tests/extraHoursPayments.test.js) |
-| Frontend behavior | Breadcrumbs, selections, dates, API feedback, role sections | 43 passed | [client/tests](client/tests) |
+### Test Evidence
 
-Backend totals were **407 tests, 405 passed, 0 failed, 2 skipped**. Some tests deliberately simulate audit/database failures and print errors while asserting rollback.
+- [User Management Tests](server/tests/userManagement.test.js)
+- [Advising Eligibility Tests](server/tests/advisingEligibility.test.js)
+- [Academic Records Tests](server/tests/academic.test.js)
+- [Schedule Slot Tests](server/tests/advisingSlots.test.js)
+- [Schedule Swap Tests](server/tests/completeScheduleSwap.test.js)
 
-### Optional real-database tests
-
-These tests create isolated test databases and remove them afterward. They require a transaction-capable MongoDB connection and backend environment variables. Run from server/ using PowerShell.
-
-```powershell
-$env:RUN_MONGO_SLOT_TESTS = '1'
-node --test tests/advisingSlotsMongo.test.js
-Remove-Item Env:RUN_MONGO_SLOT_TESTS
-
-$env:RUN_MONGO_WORKFLOW_TESTS = '1'
-node --test tests/advisingWorkflowMongo.test.js
-Remove-Item Env:RUN_MONGO_WORKFLOW_TESTS
-```
-
-These two tests were skipped in the reported standard run. Mocked test results do not verify actual email delivery, hosted payment completion, or Google authorization.
+Two optional tests requiring real MongoDB transactions were skipped. Passing simulated tests does not confirm actual third-party payments, email delivery, or calendar authorization.
 
 ## 11. Contribute
 
-1. Fetch the integration branch and create a feature or fix branch.
-2. Keep changes focused on the assigned requirement and reuse shared models/routes.
-3. Follow surrounding naming and formatting conventions.
-4. Run relevant tests, lint, and the build when affected.
-5. Open a pull request explaining the problem, resulting behavior, and test results.
-6. Obtain a teammate's review and resolve integration issues before merging.
+Team members follow this GitHub workflow:
 
-Example branches are feature/req75-slot-assignment, fix/offering-conflicts, and ui/admin-profile. Keep secrets, dependency folders, generated builds, and database backups out of commits.
+1. Create a feature branch from the latest integrated code.
+2. Implement and test the required feature.
+3. Commit changes with a meaningful message.
+4. Push the branch to GitHub.
+5. Create a Pull Request.
+6. Review and resolve conflicts.
+7. Merge after approval.
 
-Contributions can address remaining lint warnings, accessibility, integration coverage, and performance. Bug reports should include the role, selected term, page, reproduction steps, and expected/actual behavior.
+Team members should keep their code organized and avoid uploading unnecessary generated files.
+
+When reporting bugs, include the affected page, user role, steps to reproduce, and expected and actual results.
 
 ## 12. Credits
 
-Developed by **Initials** for the **German University in Cairo Advanced Computer Lab** course. The university's supplied requirements and curriculum sheets define the academic workflows.
+Developed by **Team Initials** for the Advanced Computer Lab course at the German University in Cairo.
 
-<!-- TEAM CREDITS: Add names, university IDs, requirement ownership, and instructor/TA acknowledgements. -->
-<!-- EXTERNAL SOURCES: Add every other tutorial, article, repository, YouTube video, or resource actually used by the team. Include title, author/channel, and URL. -->
+The project follows the university's provided requirements and curriculum information.
 
-The project uses the following dependencies and documentation.
+### Documentation and Resources
 
-- React and Express for the interface and API. [React](https://react.dev/), [Express](https://expressjs.com/)
-- Node.js, MongoDB, and Mongoose for runtime and data. [Node.js](https://nodejs.org/docs/latest-v22.x/api/), [MongoDB](https://www.mongodb.com/docs/), [Mongoose](https://mongoosejs.com/docs/)
-- Navigation, builds, and styling. [React Router](https://reactrouter.com/), [Vite](https://vite.dev/guide/), [Tailwind CSS](https://tailwindcss.com/docs)
-- Integration references. [Stripe sandbox testing](https://docs.stripe.com/testing), [Google Calendar Node.js quickstart](https://developers.google.com/workspace/calendar/api/quickstart/nodejs)
-- Email and PDF tools. [Nodemailer](https://nodemailer.com/), [PDFKit](https://pdfkit.org/), [jsPDF](https://github.com/parallax/jsPDF), [jsPDF-AutoTable](https://github.com/simonbengtsson/jsPDF-AutoTable)
-- Version control. [Git documentation](https://git-scm.com/doc)
-- ChatGPT supplied the initial README template. OpenAI Codex assisted with implementation, UI changes, verification, and README preparation during this project session.
+- [React](https://react.dev/)
+- [Express.js](https://expressjs.com/)
+- [MongoDB](https://www.mongodb.com/docs/)
+- [Mongoose](https://mongoosejs.com/docs/)
+- [Node.js](https://nodejs.org/)
+- [React Router](https://reactrouter.com/)
+- [Vite](https://vite.dev/)
+- [Tailwind CSS](https://tailwindcss.com/docs)
+- [Google Calendar API](https://developers.google.com/workspace/calendar/api/)
+- [Stripe Documentation](https://docs.stripe.com/testing)
 
-These links identify dependencies and integration references. The team should add its specific learning sources in the comment above.
+OpenAI Codex was used in assistance of development and verification.
 
 ## 13. License
 
-The team has not yet confirmed a repository-level license. The backend package.json declares **ISC**, while the frontend package has no explicit license declaration. Confirm the intended license and add its full text in a LICENSE file before claiming repository-wide licensing.
+This project was developed by Team Initials for educational purposes as part of the Advanced Computer Lab course at the German University in Cairo.
 
-<!-- PROJECT LICENSE: Insert the team's agreed license here, add LICENSE, and confirm that package metadata agrees. -->
-
-Third-party dependencies retain their own licenses. The following were checked against installed package metadata.
-
-| Dependency | License |
-| --- | --- |
-| React, Express, Mongoose, Vite, Tailwind CSS, Axios, bcrypt, jsonwebtoken, PDFKit, jsPDF, jsPDF-AutoTable, cors | MIT |
-| Nodemailer | MIT-0 |
-| googleapis | Apache-2.0 |
-| dotenv | BSD-2-Clause |
-
-Apache-2.0 applies to the Google client library. Stripe is accessed through its hosted REST service, subject to Stripe's service terms. Its use does not set this project's license. Preserve third-party notices when distributing dependencies.
-
-<!-- SUBMISSION REVIEW: Fill team/source/license comments, update known issues from final testing, and commit README.md together with docs/screenshots/. -->
+The project does not have a separate license. The backend package declares the ISC license, while the external libraries and frameworks used in the project follow their own licenses.

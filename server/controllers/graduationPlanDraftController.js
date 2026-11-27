@@ -7,7 +7,7 @@
 const mongoose = require('mongoose');
 const GraduationPlan = require('../models/GraduationPlan');
 const Student = require('../models/Student');
-const { loadPlanningContext, checkPlan } = require('../services/graduationPlanRules');
+const planning = require('../services/graduationPlanRules');
 
 // Req 113: a rejected plan returns to its advisor as a private draft, so it is editable too.
 const EDITABLE = ['Draft', 'Rejected'];
@@ -28,7 +28,8 @@ return query
     .populate('student', 'studentId fullName email major currentSemester')
     .populate('advisor', 'fullName email')
     .populate('terms.term', 'academicYear season termStart termEnd')
-    .populate('terms.courses', 'courseCode name creditHours');
+    .populate('terms.courses', 'courseCode name creditHours')
+    .populate('exitExam.course', 'courseCode name');
 }
 
 function sendError(res, error, fallback) {
@@ -47,10 +48,11 @@ try {
     return res.status(400).json({ message: 'Graduation plans are only for advising students' });
     }
 
-    const ctx = await loadPlanningContext(student);
+    const ctx = await planning.loadPlanningContext(student);
     return res.json({
     student: { id: student._id, studentId: student.studentId, fullName: student.fullName },
     creditLimit: ctx.creditLimit,
+    creditApprovals: ctx.creditApprovals,
     nextTerms: ctx.nextTerms.map((t) => ({ id: t._id, season: t.season, academicYear: t.academicYear, termStart: t.termStart })),
     requirements: ctx.requirements.map((r) => ({
         label: r.label,
@@ -68,6 +70,7 @@ try {
         }).filter(Boolean),
     })),
     exitExamCourseId: ctx.exitExamCourseId,
+    failedRemaining: [...ctx.failedRemaining],
     });
 } catch (error) {
     return sendError(res, error, 'Could not load planning options');
@@ -95,8 +98,8 @@ try {
     return res.status(409).json({ message: 'You already have a draft plan for this student. Edit it instead.' });
     }
 
-    const ctx = await loadPlanningContext(student);
-    const check = checkPlan(ctx, terms);
+    const ctx = await planning.loadPlanningContext(student);
+    const check = planning.checkPlan(ctx, terms, { allowExtraHours: true });
     if (check.errors.length) {
     return res.status(400).json({ message: 'The plan breaks the planning rules', errors: check.errors });
     }
@@ -109,7 +112,7 @@ try {
     });
 
     return res.status(201).json({
-    message: check.complete ? 'Graduation plan saved. It is ready to submit.' : 'Graduation plan saved as a private draft.',
+    message: check.extraHours.length ? 'Draft saved. Notify the coordinator to approve the extra hours before submitting.' : check.complete ? 'Graduation plan saved. It is ready to submit.' : 'Graduation plan saved as a private draft.',
     complete: check.complete,
     coveredByExitExam: check.coveredByExitExam,
     missing: check.missing,
@@ -148,7 +151,7 @@ try {
     const creator = isCreator(plan, req.user);
     const student = String(plan.student?._id) === String(req.user._id);
     let allowed;
-    if (plan.status === 'Draft') allowed = creator;
+    if (EDITABLE.includes(plan.status)) allowed = creator;
     else if (plan.status === 'Accepted') allowed = creator || role === 'coordinator' || student;
     else allowed = creator || role === 'coordinator';
 
@@ -157,11 +160,11 @@ try {
 
     let check;
     if (creator && EDITABLE.includes(plan.status)) {
-    const ctx = await loadPlanningContext(await Student.findById(plan.student._id));
-    check = checkPlan(ctx, plan.terms.map((t) => ({
+    const ctx = await planning.loadPlanningContext(await Student.findById(plan.student._id));
+    check = planning.checkPlan(ctx, plan.terms.map((t) => ({
         termId: String(t.term?._id || t.term),
         courseIds: t.courses.map((c) => String(c._id || c)),
-    })));
+    })), { allowExtraHours: true, hoursReviews: plan.hoursReviews });
     }
 
     return res.json({
@@ -181,7 +184,7 @@ try {
     if (!mongoose.isValidObjectId(planId)) return res.status(400).json({ message: 'Invalid planId' });
 
     const plan = await GraduationPlan.findById(planId);
-    if (!plan || (!isCreator(plan, req.user) && plan.status === 'Draft')) {
+    if (!plan || (!isCreator(plan, req.user) && EDITABLE.includes(plan.status))) {
     return res.status(404).json({ message: 'Graduation plan not found' });
     }
     if (!isCreator(plan, req.user)) {
@@ -194,18 +197,21 @@ try {
     const student = await Student.findById(plan.student);
     if (!student) return res.status(404).json({ message: 'Student not found' });
 
-    const ctx = await loadPlanningContext(student);
-    const check = checkPlan(ctx, req.body?.terms);
+    const ctx = await planning.loadPlanningContext(student);
+    const check = planning.checkPlan(ctx, req.body?.terms, { allowExtraHours: true, hoursReviews: plan.hoursReviews });
     if (check.errors.length) {
     return res.status(400).json({ message: 'The plan breaks the planning rules', errors: check.errors });
     }
 
-    plan.terms = check.terms;
-    plan.status = 'Draft'; // a corrected rejected plan is a private draft again
-    await plan.save();
+    const updated = await GraduationPlan.findOneAndUpdate(
+      { _id: planId, advisor: req.user._id, status: { $in: EDITABLE }, updatedAt: plan.updatedAt },
+      { $set: { terms: check.terms, status: 'Draft' } },
+      { returnDocument: 'after', runValidators: true }
+    );
+    if (!updated) return res.status(409).json({ message: 'The plan changed or was submitted. Refresh before editing.' });
 
     return res.json({
-    message: check.complete ? 'Graduation plan updated. It is ready to submit.' : 'Draft graduation plan updated.',
+    message: check.extraHours.length ? 'Draft saved. Notify the coordinator to approve the extra hours before submitting.' : check.complete ? 'Graduation plan updated. It is ready to submit.' : 'Draft graduation plan updated.',
     complete: check.complete,
     coveredByExitExam: check.coveredByExitExam,
     missing: check.missing,
@@ -224,7 +230,7 @@ try {
     if (!mongoose.isValidObjectId(planId)) return res.status(400).json({ message: 'Invalid planId' });
 
     const plan = await GraduationPlan.findById(planId);
-    if (!plan || (!isCreator(plan, req.user) && plan.status === 'Draft')) {
+    if (!plan || (!isCreator(plan, req.user) && EDITABLE.includes(plan.status))) {
     return res.status(404).json({ message: 'Graduation plan not found' });
     }
     if (!isCreator(plan, req.user)) {
@@ -234,7 +240,8 @@ try {
     return res.status(400).json({ message: 'A submitted plan cannot be deleted' });
     }
 
-    await plan.deleteOne();
+    const deleted = await GraduationPlan.deleteOne({ _id: planId, advisor: req.user._id, status: { $in: EDITABLE }, updatedAt: plan.updatedAt });
+    if (!deleted.deletedCount) return res.status(409).json({ message: 'The plan changed or was submitted. Refresh before deleting.' });
     return res.json({ message: 'Graduation plan deleted' });
 } catch (error) {
     return sendError(res, error, 'Could not delete the graduation plan');

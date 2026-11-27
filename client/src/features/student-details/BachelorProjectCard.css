@@ -33,3 +33,20 @@
 .bachelor-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; border-top: 1px solid var(--border-subtle); padding-top: 16px; }
 .bachelor-footer p { max-width: 65ch; }
 @media (max-width: 650px) { .bachelor-course-groups { grid-template-columns: minmax(0, 1fr); } .bachelor-footer .btn { width: 100%; } }
+
+.bachelor-panel .bachelor-term-row { justify-content: flex-start; align-items: flex-end; gap: 12px 20px; }
+.bachelor-panel .bachelor-term-row > .field { order: 0; margin-inline-start: 0; flex: 0 1 320px; }
+.bachelor-term-status { padding-bottom: 10px; }
+@media (max-width: 600px) {
+  .bachelor-panel .bachelor-term-row > .field { flex-basis: 100%; }
+  .bachelor-term-status { padding-bottom: 0; }
+}
+
+.bachelor-policy { padding: 12px 0; border-block: 1px solid var(--border-subtle); }
+.bachelor-policy-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; }
+.bachelor-policy-heading > strong { font-size: .85rem; font-weight: 600; }
+.bachelor-panel .bachelor-humanities > summary { padding: 0; background: transparent; border-radius: 0; color: var(--accent); font-size: .8rem; }
+.bachelor-panel .bachelor-humanities > summary:hover { background: transparent; text-decoration: underline; }
+.bachelor-humanities p { max-width: 65ch; margin: 6px 0 0; color: var(--text-muted); font-size: .8rem; line-height: 1.5; }
+.bachelor-policy > p { margin: 8px 0 0; color: var(--text-muted); font-size: .8rem; line-height: 1.5; }
+.bachelor-project-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

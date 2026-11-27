@@ -36,7 +36,7 @@ function getStandardAllowance(semester) {
 }
 
 // Req 83. Returns every reason that fails, not just the first one.
-function checkEligibility({ semester, gpa, graduatingWithinYear, currentExtraHours = 0 } = {}, requestedHours) {
+function checkEligibility({ semester, gpa, graduatingWithinYear, currentExtraHours = 0, selectedHours } = {}, requestedHours) {
   if (typeof gpa !== 'number' || Number.isNaN(gpa) || gpa < 0.7 || gpa > 5) {
     throw inputError('GPA must be a number between 0.7 and 5.0.');
   }
@@ -55,7 +55,8 @@ function checkEligibility({ semester, gpa, graduatingWithinYear, currentExtraHou
   const maxTotalAllowed = graduatingWithinYear
     ? MAX_TOTAL_HOURS
     : Math.min(MAX_TOTAL_HOURS, standardAllowance + EXTRA_ABOVE_STANDARD);
-  const newTotal = standardAllowance + currentExtraHours + requestedHours;
+  if (selectedHours !== undefined && !isWholeNumber(selectedHours, 0)) throw inputError('Selected hours must be a whole number of 0 or more.');
+  const newTotal = selectedHours ?? standardAllowance + currentExtraHours + requestedHours;
 
   const reasons = [];
   if (onProbation) {
@@ -70,15 +71,18 @@ function checkEligibility({ semester, gpa, graduatingWithinYear, currentExtraHou
     );
   }
 
-  return { passed: reasons.length === 0, reasons, standardAllowance, maxTotalAllowed, onProbation };
+  return { passed: reasons.length === 0, reasons, standardAllowance, maxTotalAllowed, onProbation, selectedHours: newTotal };
 }
 
 // Req 83 pricing. Prices come only from config, never from the client.
-function calculateCost(courses) {
+function calculateCost(courses, requestedHours) {
   if (!Array.isArray(courses) || courses.length === 0) {
     throw inputError('At least one course is required.');
   }
 
+  const availableHours = courses.reduce((total, course) => total + (course.creditHours || 0), 0);
+  let remaining = requestedHours ?? availableHours;
+  if (!isWholeNumber(remaining, 1) || remaining > availableHours) throw inputError('Choose courses covering all the extra hours needed.');
   const priced = courses.map((c, i) => {
     if (!c || !isWholeNumber(c.creditHours, 1)) {
       throw inputError(`Course ${i + 1}: credit hours must be a whole number of 1 or more.`);
@@ -87,12 +91,14 @@ function calculateCost(courses) {
       throw inputError(`Course ${i + 1}: isRepeat must be true or false.`);
     }
     const pricePerHour = c.isRepeat ? PRICE_REPEAT : PRICE_NEW;
-    return { ...c, pricePerHour, subtotal: c.creditHours * pricePerHour };
-  });
+    const hours = Math.min(c.creditHours, remaining);
+    remaining -= hours;
+    return { ...c, requestedHours: hours, pricePerHour, subtotal: hours * pricePerHour };
+  }).filter(course => course.requestedHours > 0);
 
   return {
     courses: priced,
-    totalHours: priced.reduce((sum, c) => sum + c.creditHours, 0),
+    totalHours: priced.reduce((sum, c) => sum + c.requestedHours, 0),
     totalCost: priced.reduce((sum, c) => sum + c.subtotal, 0),
   };
 }

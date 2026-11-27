@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { creditLimitMessage, creditHoursSummary, focusError, readableError, readScheduleResponse } from '../src/features/student-details/selectionFeedback.js'
+import { creditLimitMessage, creditHoursSummary, approvedCreditHours, focusError, readableError, readScheduleResponse } from '../src/features/student-details/selectionFeedback.js'
 
 test('Req 73 totals distinguish standard excess, remaining allowance and bachelor extra hours', () => {
   assert.deepEqual(creditHoursSummary(20, 28), { selected: 20, allowed: 28, extra: 0, remaining: 8 })
@@ -32,6 +32,14 @@ test('Duplicate approvals cannot hide an excess selection and the overall cap re
   const approvals = [{ courses: ['optional'], hours: 6 }, { courses: ['optional'], hours: 6 }]
   assert.match(creditLimitMessage(courses, 28, approvals), /limit is 34/)
   assert.match(creditLimitMessage(courses, null), /allowance is unavailable/)
+})
+
+test('a two-hour settled increase unlocks a four-credit course when the saved draft has two unused hours', () => {
+  const courses = [{ id: 'saved', creditHours: 26 }, { id: 'unchecked', creditHours: 4 }]
+  assert.match(creditLimitMessage(courses, 28), /Remove at least 2/)
+  const approvals = [{ courses: ['unchecked'], hours: 2 }]
+  assert.equal(approvedCreditHours(courses, approvals), 2)
+  assert.equal(creditLimitMessage(courses, 28, approvals), '')
 })
 
 test('Save errors scroll into view and receive keyboard focus', () => {

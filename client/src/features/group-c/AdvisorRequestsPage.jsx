@@ -1,5 +1,6 @@
 import '../../styles/AdvisorPortal.css'
 import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import api from '../../api/axios'
 import DataTable from '../../components/DataTable'
 import { EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../../components/ui'
@@ -10,11 +11,13 @@ import { CourseCell, StatusBadge, errorText, formatDate } from './shared'
 const emptyForm = { courseId: '', caseType: '', reason: '' }
 
 export default function AdvisorRequestsPage() {
-  const [tab, setTab] = useState('removal')
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState(params.get('type') === 'exit' ? 'exit' : 'removal')
   const [students, setStudents] = useState([])
   const [studentsError, setStudentsError] = useState('')
   const [loadingStudents, setLoadingStudents] = useState(true)
-  const [studentKey, setStudentKey] = useState('')
+  const [studentKey, setStudentKey] = useState(params.get('student') || '')
+  const [exitEligibility, setExitEligibility] = useState(null)
   const [candidates, setCandidates] = useState(null)
   const [candidatesError, setCandidatesError] = useState('')
   const [removalEligibility, setRemovalEligibility] = useState(null)
@@ -38,18 +41,29 @@ export default function AdvisorRequestsPage() {
     if (!studentKey) return
     const controller = new AbortController()
     setCandidates(null); setCandidatesError(''); setExitRequests(null)
+    setExitEligibility(null)
     setRemovalEligibility(null); setEligibilityError('')
+    if (tab === 'exit') {
+      api.get(`/students/${studentKey}/exit-exam-eligibility`, { signal: controller.signal })
+        .then(({ data }) => {
+          if (controller.signal.aborted) return
+          setExitEligibility(data)
+          setCandidates(data.course ? [{ id: String(data.course.id), code: data.course.courseCode, name: data.course.name, reasons: ['failed'] }] : [])
+        })
+        .catch(error => { if (!controller.signal.aborted) setCandidatesError(errorText(error)) })
+    } else {
     api.get(`/mandatory-removals/eligibility/${studentKey}`, { signal: controller.signal })
       .then(({ data }) => { if (!controller.signal.aborted) setRemovalEligibility(data) })
       .catch((error) => { if (!controller.signal.aborted) setEligibilityError(errorText(error)) })
     fetchAcademic(`students/${encodeURIComponent(studentKey)}/mandatory-courses`, { signal: controller.signal })
       .then((data) => setCandidates(data.candidates || []))
       .catch((error) => { if (!controller.signal.aborted) setCandidatesError(error.message) })
+    }
     api.get(`/students/${studentKey}/exit-exam-requests`, { signal: controller.signal })
       .then(({ data }) => setExitRequests(data.requests || []))
       .catch(() => { if (!controller.signal.aborted) setExitRequests([]) })
     return () => controller.abort()
-  }, [studentKey, reload])
+  }, [studentKey, reload, tab])
 
   const switchTab = (next) => { setTab(next); setForm(emptyForm); setResult(null) }
   const chooseStudent = (id) => { setStudentKey(id); setForm(emptyForm); setResult(null) }
@@ -95,7 +109,7 @@ export default function AdvisorRequestsPage() {
                   <h2>{tab === 'removal' ? 'New removal request' : 'New exit exam request'}</h2>
                   <p>{tab === 'removal'
                     ? 'Choose the student and an eligible mandatory course. Available removal cases are checked automatically.'
-                    : 'Only allowed when the course is the student’s single remaining failed course and it is not offered in an upcoming term.'}</p>
+                    : 'Check the remaining failed course, explain why it cannot be repeated, then send it for review.'}</p>
                 </div>
               </div>
               <form className="panel-body" onSubmit={submit}>
@@ -114,8 +128,9 @@ export default function AdvisorRequestsPage() {
                       {courseOptions.map((course) => <option key={course.id} value={course.id}>{course.code} · {course.name}</option>)}
                     </select>
                     {candidatesError && <p className="field-error">{candidatesError}</p>}
+                    {tab === 'exit' && exitEligibility && <p className="field-hint" role="status">{exitEligibility.reason}</p>}
                     {tab === 'removal' && eligibilityError && <p className="field-error">{eligibilityError}</p>}
-                    {studentKey && candidates && (tab !== 'removal' || removalEligibility) && courseOptions.length === 0 && (
+                    {studentKey && candidates && (tab !== 'removal' || removalEligibility) && courseOptions.length === 0 && (tab === 'removal' || !exitEligibility?.reason) && (
                       <p className="field-hint">{tab === 'removal' ? 'No mandatory course currently qualifies for removal under these rules.' : 'This student has no failed course that is still remaining.'}</p>
                     )}
                   </div>
@@ -132,11 +147,12 @@ export default function AdvisorRequestsPage() {
                 </div>
                 <div className="field" style={{ marginTop: 16 }}>
                   <label className="field-label" htmlFor="req-reason">Reason</label>
-                  <textarea id="req-reason" required rows={3} style={{ resize: 'none' }} value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} disabled={busy}
+                  <textarea id="req-reason" required rows={3} maxLength={1000} style={{ resize: 'none' }} value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} disabled={busy}
                     placeholder={tab === 'removal' ? 'Why this course should be removed from the student’s mandatory list' : 'Why the student cannot repeat this course'} />
                 </div>
                 <div className="form-actions">
-                  <button type="submit" className="btn btn-primary" disabled={busy || !form.courseId || !form.reason.trim() || (tab === 'removal' && !selectedCase)}>{busy ? 'Sending…' : 'Send to coordinator'}</button>
+                  <button type="submit" className="btn btn-primary" disabled={busy || !form.courseId || !form.reason.trim() || (tab === 'removal' ? !selectedCase : !exitEligibility?.eligible)}>{busy ? 'Sending…' : 'Send to coordinator'}</button>
+                  {tab === 'exit' && params.get('plan') && <Link className="btn btn-secondary" to={`/advisor/graduation-plans/${params.get('plan')}`}>Back to graduation plan</Link>}
                 </div>
                 {result && <div style={{ marginTop: 16 }}><Notice tone={result.ok ? 'success' : 'error'}>{result.text}</Notice></div>}
               </form>

@@ -1,3 +1,4 @@
+const notifications = require('../services/notificationDispatcher')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const mongoose = require('mongoose')
@@ -8,7 +9,8 @@ const CourseResult = require('../models/CourseResult')
 const { Slot } = require('../models/Slot')
 const { assignStudentToGroup } = require('../controllers/studentScheduleController')
 
-test('Deferring the project assigns semester-10 coursework to semester 8 without the project course cap; prerequisites still block assignment', async () => {
+test('Deferring the project assigns semester-10 coursework to semester 8 without the project course cap; prerequisites still block assignment', async t => {
+  t.mock.method(notifications, 'safeEmit', async () => ({ delivered: 1 }))
   const id = n => String(n).padStart(24, '0')
   const student = { _id: id(1), studentType: 'Normal', currentSemester: 8, bachelorSemester: 10, major: 'CS', isActive: true }
   const term = id(2)
@@ -56,6 +58,8 @@ test('Deferring the project assigns semester-10 coursework to semester 8 without
     assert.equal(saved.courses.length, 5)
     assert.equal(saved.totalCreditHours, 20)
     assert.equal(saved.status, 'Processed')
+    assert.equal(notifications.safeEmit.mock.calls[0].arguments[0], 'SCHEDULE_PROCESSED')
+    assert.equal(notifications.safeEmit.mock.calls[0].arguments[1].studentId, student._id)
     assert.equal(student.currentSemester, 8)
     assert.ok(slots.every(slot => slot.assignedCount === 1))
     for (const semester of [7, 9]) {

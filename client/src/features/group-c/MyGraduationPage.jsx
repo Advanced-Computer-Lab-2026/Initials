@@ -40,7 +40,7 @@ export default function MyGraduationPage() {
                   Planned by {plan.advisor?.fullName || 'your advisor'} · {totalHours} credit hours in {plan.terms.length} {plan.terms.length === 1 ? 'term' : 'terms'}
                   {plan.responseNote ? ` · Coordinator: “${plan.responseNote}”` : ''}
                 </p>
-                <PlanTerms terms={plan.terms} />
+                <PlanTerms terms={plan.terms} exitExam={plan.exitExam} />
               </div>
             )}
         </section>

@@ -1,7 +1,16 @@
 .schedule-builder .workflow-checks-heading { margin-bottom: 8px; }
 .schedule-builder .workflow-issue-group { padding: 0; border: 0; border-radius: 0; background: transparent; }
 .workflow-issue-heading { display: flex; justify-content: flex-start; align-items: center; gap: 12px; padding: 4px 0 8px; }
-.advising-workspace .schedule-builder .workflow-issue-heading h4 { margin: 0; font-size: .8rem; font-weight: 600; color: var(--text); }
+.advising-workspace .schedule-builder .workflow-issue-heading h4,
+.advising-workspace .schedule-builder .workflow-primary-action h4,
+.advising-workspace .schedule-builder .workflow-checks-heading h3 {
+  margin: 0;
+  color: var(--text);
+  font-family: inherit;
+  font-size: .95rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
 .workflow-issue-heading > span { color: var(--text-muted); font-size: .75rem; }
 .schedule-builder .workflow-issue-group ul { list-style: none; margin: 0; padding: 0; }
 .schedule-builder .workflow-issue-group li { display: grid; align-items: center; gap: 8px 12px; margin: 0; padding: 9px 0; border-top: 1px solid var(--border-subtle); font-size: .85rem; line-height: 1.5; }
@@ -14,7 +23,7 @@
 .workflow-validation-summary { display: flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--text-muted); }
 .workflow-validation-summary svg { width: 17px; height: 17px; color: var(--accent); }
 .builder-request-section { padding: 14px 16px; }
-.schedule-builder .builder-tab-panel--review:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.schedule-builder .builder-tab-panel--review:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
 .schedule-builder .builder-tab-panel--review > .builder-request-section { border-top: 0; border-left: 1px solid var(--border-subtle); }
 .request-session-grid { display: grid; grid-template-columns: repeat(var(--request-columns, 2), minmax(0, 1fr)); gap: 12px 0; margin: 0; }
 .request-session-grid > div { min-width: 0; }
@@ -42,10 +51,8 @@
 .workflow-issue-text > .workflow-issue-owner { flex-basis: 100%; }
 .workflow-next-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--border-subtle); }
 .workflow-primary-action { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
-.advising-workspace .schedule-builder .workflow-primary-action h4 { margin: 0; color: var(--text); font-size: .9rem; font-weight: 600; }
 .workflow-primary-action p { flex: 1; margin: 0; color: var(--text-muted); font-size: .8rem; line-height: 1.5; }
 .workflow-primary-action > .btn { margin: 0; font-size: .8rem; }
-.advising-workspace .schedule-builder .workflow-checks-heading h3 { font-size: .95rem; font-weight: 600; margin: 0; }
 .workflow-next-actions .workflow-deferred { padding-top: 10px; font-size: .8rem; }
 .workflow-next-actions .workflow-deferred summary { font-size: .8rem; font-weight: 500; }
 .workflow-next-actions .workflow-deferred ul { margin: 8px 0 0; padding-left: 18px; }
@@ -98,3 +105,53 @@
   .request-list .request-session-grid { grid-template-columns: minmax(0, 1fr); }
   .request-list .request-session-grid > div + div { border-left: 0; border-top: 1px solid var(--border-subtle); padding: 8px 0 0; }
 }
+
+.schedule-builder .request-empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  flex: 1;
+  min-height: 100px;
+  margin: 0 0 12px;
+  padding: 16px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: center;
+}
+.schedule-builder .request-empty-state > p {
+  margin: 0;
+  font-family: inherit;
+  font-size: .9rem;
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: center;
+}
+.workflow-action-heading {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+
+.workflow-action-heading > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.workflow-processing-checks {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.workflow-success-message { margin: 0 0 12px; padding: 8px 0; color: var(--accent); font-weight: 500; }
+
+.schedule-builder .builder-request-section { display: flex; flex-direction: column; }
+.schedule-builder .builder-request-section > .session-requests { display: flex; flex-direction: column; flex: 1; }
+
+.workflow-return-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.workflow-return-warning { color: var(--warning); font-size: .8rem; font-weight: 500; }

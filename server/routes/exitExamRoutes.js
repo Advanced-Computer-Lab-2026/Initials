@@ -1,9 +1,10 @@
 const express = require('express');
-const { requestExitExam, reviewExitExam, getMyExitExamRequests } = require('../controllers/exitExamController');
+const { requestExitExam, reviewExitExam, getMyExitExamRequests, getEligibility } = require('../controllers/exitExamController');
 const { protect, authorizeRoles } = require('../middleware/authMiddleware');
 const requireAdvisor = require('../middleware/requireAdvisor');
 
 const router = express.Router();
+router.get('/students/:studentId/exit-exam-eligibility', protect, requireAdvisor, getEligibility);
 
 // Req 108: Advisor (ta) requests exit exam
 router.post(

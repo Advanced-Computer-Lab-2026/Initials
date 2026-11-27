@@ -63,9 +63,9 @@ export default function NotificationCenter({ fullPage = false }) {
 
   useEffect(() => {
     Promise.resolve().then(fetchCount)
-    const timer = setInterval(fetchCount, 30000)
-    const refresh = () => { fetchCount(); if (fullPage || open) fetchList() }
-    const onVisible = () => { if (!document.hidden) fetchCount() }
+    const refresh = () => { if (!document.hidden) { fetchCount(); if (fullPage || open) fetchList() } }
+    const timer = setInterval(refresh, 30000)
+    const onVisible = () => { if (!document.hidden) refresh() }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('notifications-updated', refresh)
     return () => { clearInterval(timer); window.removeEventListener('notifications-updated', refresh); document.removeEventListener('visibilitychange', onVisible) }
@@ -115,6 +115,20 @@ export default function NotificationCenter({ fullPage = false }) {
     finally { setBusy(false) }
   }
 
+  async function decidePlanHours(notification, decision) {
+    if (busy) return
+    setBusy(true); setActionError(''); setFeedback('')
+    try {
+      const { data } = await api.patch(`/notifications/${notification._id}/plan-hours`, { decision }, { feedback: false })
+      setFeedback(data.message)
+      await fetchList()
+      window.dispatchEvent(new Event('notifications-updated'))
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Could not save the decision. Try again.')
+      if (err.response?.status === 409) await fetchList()
+    } finally { setBusy(false) }
+  }
+
   const visible = notifications.filter(item => (filter === 'all' || !item.isRead)
     && (category === 'all' || categoryOf(item) === category)
     && `${item.title || ''} ${item.message || ''}`.toLowerCase().includes(search.trim().toLowerCase()))
@@ -136,6 +150,12 @@ export default function NotificationCenter({ fullPage = false }) {
         {linked && <span className="inbox-item-chevron"><Icon name="chevron-right" /></span>}
       </button>
       {!notification.isRead && <button type="button" className="inbox-read-button" disabled={busy} onClick={() => read(notification, false)} aria-label={`Mark as read: ${notification.title}`} title="Mark as read"><Icon name="check" /></button>}
+      {user.role === 'coordinator' && notification.planHours?.plan && <div className="inbox-plan-actions">
+        {notification.planHours.status === 'Pending' ? <>
+          <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => decidePlanHours(notification, 'Approved')}>Approve extra hours</button>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => decidePlanHours(notification, 'Rejected')}>Reject</button>
+        </> : <span className="inbox-plan-decision">{['Approved', 'Rejected'].includes(notification.planHours.status) ? `Extra hours ${notification.planHours.status.toLowerCase()}` : 'Plan changed. The advisor must send an updated notification.'}</span>}
+      </div>}
     </article>
   }
 

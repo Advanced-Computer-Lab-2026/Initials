@@ -76,7 +76,7 @@ export default function MandatoryCourseSelection({ studentId, termId, onSaved, o
         </div>
         {!currentCandidates.length && <p className="field-hint">No required courses are available for selection in this term.</p>}
         {currentCandidates.map(course => <label key={course.id} className="bachelor-course">
-          <input type="checkbox" checked={selectedIds.includes(String(course.offeringId))} disabled={disabled || saving || data.schedule?.status !== 'Draft' || (Boolean(course.unavailableReason) && !selectedIds.includes(String(course.offeringId)))} onChange={() => {
+          <input type="checkbox" checked={selectedIds.includes(String(course.offeringId))} disabled={disabled || saving || data.schedule?.status !== 'Draft' || (Boolean(course.unavailableReason || course.selectionMessage) && !selectedIds.includes(String(course.offeringId)))} onChange={() => {
             setError(''); setMessage('')
             const id = String(course.offeringId)
             const next = selectedIds.includes(id) ? selectedIds.filter(value => value !== id) : [...selectedIds, id]
@@ -84,11 +84,11 @@ export default function MandatoryCourseSelection({ studentId, termId, onSaved, o
             const saved = data.candidates.filter(candidate => data.schedule.courses.some(assignment => String(assignment.courseOffering) === String(candidate.offeringId))).map(candidate => String(candidate.offeringId))
             onSelectionChange?.({ termId, offeringIds: next, hours: otherHours + data.candidates.filter(candidate => next.includes(String(candidate.offeringId))).reduce((hours, candidate) => hours + candidate.creditHours, 0), dirty: next.length !== saved.length || next.some(value => !saved.includes(value)) })
           }} />
-          <span><strong>{course.code} - {course.name}</strong><small style={{ display: 'block', color: 'var(--text-muted)' }}>{course.creditHours} hours - {course.reasons.map(reason => reason === 'failed' ? 'Failed' : 'Unattended').join(', ')}</small>{course.unavailableReason && <small style={{ display: 'block', color: 'var(--text-muted)' }}>{course.unavailableReason}</small>}</span>
-          <Badge plain>{course.removalApproved ? 'Optional — removal approved' : course.unavailableReason ? 'Unavailable this term' : 'Required'}</Badge>
+          <span><strong>{course.code} - {course.name}</strong><small style={{ display: 'block', color: 'var(--text-muted)' }}>{course.creditHours} hours - {course.reasons.map(reason => reason === 'failed' ? 'Failed' : 'Unattended').join(', ')}</small>{course.unavailableReason && <small style={{ display: 'block', color: 'var(--text-muted)' }}>{course.unavailableReason}</small>}{course.selectionMessage && <small style={{ display: 'block' }} className="selection-help">{course.selectionMessage}</small>}</span>
+          <Badge plain>{course.settlementMessage ? 'Awaiting student settlement' : course.selectionMessage ? 'Extra hours required' : course.removalApproved ? 'Optional — removal approved' : course.unavailableReason ? 'Unavailable this term' : 'Required'}</Badge>
         </label>)}
         {deferredCandidates.length > 0 && <details className="workflow-deferred"><summary>Later courses ({deferredCandidates.length})</summary><ul>{deferredCandidates.map(course => <li key={course.id}><strong>{course.code}</strong> — {course.unavailableReason}</li>)}</ul></details>}
-        {data.schedule?.status !== 'Draft' && <p className="field-hint">Create or reopen a draft before selecting mandatory courses.</p>}
+        {!readOnly && !data.schedule && <p className="field-hint">Create a draft to select required courses.</p>}
       </form>}
     </div>
   </section>

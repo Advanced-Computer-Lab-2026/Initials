@@ -1,3 +1,4 @@
+const notifications = require('../services/notificationDispatcher');
 const mongoose = require('mongoose')
 const StudentSchedule = require('../models/StudentSchedule')
 const CourseOffering = require('../models/CourseOffering')
@@ -86,6 +87,7 @@ async function submitSlotRequest(req, res, next, preferenceOnly) {
         performedBy: { name: req.user.fullName, role: req.user.role },
       }], { session })
     })
+    await notifications.safeEmit('SLOT_CHANGE_SUBMITTED', { studentId: req.user._id, dedupeKey: String(request._id) });
     return res.status(201).json({ message: 'Slot-change request submitted. Your assigned session stays unchanged until approval.', request })
   } catch (err) { sendError(err, res, next) }
   finally { if (session) await session.endSession() }
@@ -110,6 +112,7 @@ async function withdrawRequest(req, res, next) {
         student: req.user._id, term: schedule.term, action: 'SENT_FOR_REVIEW', performedBy: { name: req.user.fullName, role: req.user.role },
       }], { session })
     })
+    await notifications.safeEmit('SLOT_CHANGE_WITHDRAWN', { studentId: req.user._id, dedupeKey: req.params.requestId });
     return res.json({ message: 'Slot-change request withdrawn.' })
   } catch (err) { sendError(err, res, next) }
   finally { if (session) await session.endSession() }

@@ -7,6 +7,7 @@ const { requiredSessionsOf, findOverlap } = require('../utils/groupRules')
 const { offeringMatchesStudent, bachelorSemesterProblem } = require('./normalBachelorPlan')
 const { validateBachelorCourses } = require('./bachelorProjectService')
 const { calculateAllowance } = require('./advisingEligibility')
+const { settlementMessage } = require('./advisingApprovals')
 
 const idOf = value => String(value?._id ?? value)
 const fields = { lecture: 'lectureSlots', tutorial: 'tutorialSlots', lab: 'labSlots' }
@@ -93,9 +94,13 @@ function collectScheduleIssues({ student, term, schedule, selection, slots, depe
     if (!['Winter', 'Spring'].includes(term.season) || schedule.bachelorProject.season !== term.season) add('BACHELOR_SEASON', 'The bachelor project must match a Winter or Spring term.')
   }
   const extraHours = bachelor ? totalCreditHours : allowedHours === null ? 0 : Math.max(0, totalCreditHours - allowedHours)
+  const unsettledExtraHours = selection.unsettledExtraHours || []
+  for (const request of unsettledExtraHours) add('PAYMENT_CHOICE', settlementMessage(request), {}, false)
   if (extraHours > 0) {
-    if (!selection.allowance.increaseAllowed || approvedHours < extraHours || schedule.extraHours?.approvalStatus !== 'Approved') add('EXTRA_APPROVAL', `${extraHours} extra hours require approved, course-specific coverage before processing.`, {}, false)
-    if (!['Paid', 'Deferred'].includes(schedule.extraHours?.paymentStatus)) add('PAYMENT_CHOICE', 'Choose and complete payment, or confirm deferment to the next installment, before processing.', {}, false)
+    const settledHours = selectionService.approvedHoursFor(selectedCourses, (selection.approvals || []).filter(approval => approval.activatedAt))
+    const pendingHours = selectionService.approvedHoursFor(selectedCourses, unsettledExtraHours.map(request => ({ hours: request.totalHours, courses: request.courses.map(row => row.course) })))
+    if (!selection.allowance.increaseAllowed || approvedHours + pendingHours < extraHours) add('EXTRA_APPROVAL', `${extraHours} extra hours require approved, course-specific coverage before processing.`, {}, false)
+    if (settledHours < extraHours && !unsettledExtraHours.length && !['Paid', 'Deferred'].includes(schedule.extraHours?.paymentStatus)) add('PAYMENT_CHOICE', 'Waiting for the student to complete payment or confirm deferral.', {}, false)
     if (schedule.extraHours?.total !== extraHours) add('EXTRA_HOURS_CHANGED', 'The saved extra-hour amount no longer matches the selected courses. Recalculate approval and payment before processing.', {}, false)
   }
   if (dependencies.pendingSlotRequests > 0) add('PENDING_SLOT_REQUESTS', `${dependencies.pendingSlotRequests} slot-change request(s) are Pending. Resolve or withdraw them before processing.`, {}, false)

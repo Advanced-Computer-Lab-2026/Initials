@@ -20,6 +20,7 @@ const requestedCourseSchema = new mongoose.Schema(
   {
     course: { type: mongoose.Schema.Types.ObjectId, ref: 'Course', required: true },
     creditHours: { type: Number, required: true, min: 1 },
+    requestedHours: { type: Number, min: 1 },
     isRepeat: { type: Boolean, required: true },
     pricePerHour: { type: Number, required: true, min: 0 },
     subtotal: { type: Number, required: true, min: 0 },
@@ -58,6 +59,10 @@ const eligibilitySchema = new mongoose.Schema(
     gpa: { type: Number, min: 0.7, max: 5 },
     onProbation: { type: Boolean },
     standardAllowance: { type: Number, min: 0 },
+    selectedHours: { type: Number, min: 0 },
+    projectedHours: { type: Number, min: 0 },
+    extraHoursNeeded: { type: Number, min: 0 },
+    requestedHours: { type: Number, min: 0 },
     currentExtraHours: { type: Number, min: 0 },
     graduatingWithinYear: { type: Boolean },
     maxTotalAllowed: { type: Number, min: 0 },
@@ -73,6 +78,7 @@ const extraHoursRequestSchema = new mongoose.Schema(
     advisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     // There is no AcademicTerm model in this codebase; the team's term model is named 'Term'.
     term: { type: mongoose.Schema.Types.ObjectId, ref: 'Term' },
+    graduationPlan: { type: mongoose.Schema.Types.ObjectId, ref: 'GraduationPlan' },
     courses: { type: [requestedCourseSchema], default: [] },
     totalHours: { type: Number, min: 0, default: 0 },
     totalCost: { type: Number, min: 0, default: 0 },

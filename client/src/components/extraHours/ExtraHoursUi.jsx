@@ -1,4 +1,5 @@
 import { courseLabel, formatEGP, formatNumber, statusLabel } from './extraHoursFormat'
+import './ExtraHours.css'
 
 export function Badge({ tone = 'neutral', children }) {
   return <span className={`badge badge-${tone}`}>{children}</span>
@@ -25,13 +26,14 @@ export function SettlementBadge({ status }) {
 
 export function CostTable({ courses = [], totalHours, totalCost }) {
   return (
-    <div className="table-wrap">
+    <div className="table-wrap extra-cost-table">
       <table className="data-table">
         <caption>Cost of the requested courses</caption>
         <thead>
           <tr>
             <th>Course</th>
             <th className="num">Credit hours</th>
+            <th className="num">Requested extra hours</th>
             <th>Repeat or new</th>
             <th className="num">Price per hour (EGP)</th>
             <th className="num">Subtotal (EGP)</th>
@@ -42,6 +44,7 @@ export function CostTable({ courses = [], totalHours, totalCost }) {
             <tr key={`${row.courseId ?? row.course?.id ?? 'course'}-${index}`}>
               <td>{courseLabel(row)}</td>
               <td className="num">{formatNumber(row.creditHours)}</td>
+              <td className="num">{formatNumber(row.requestedHours ?? row.creditHours)}</td>
               <td>{row.isRepeat ? 'Repeat' : 'New'}</td>
               <td className="num">{formatNumber(row.pricePerHour)}</td>
               <td className="num">{formatNumber(row.subtotal)}</td>
@@ -51,6 +54,7 @@ export function CostTable({ courses = [], totalHours, totalCost }) {
         <tfoot>
           <tr>
             <th scope="row">Total</th>
+            <td />
             <td className="num">{formatNumber(totalHours)}</td>
             <td />
             <td />
@@ -74,6 +78,7 @@ export function EligibilitySummary({ eligibility }) {
     ['GPA', typeof eligibility.gpa === 'number' ? eligibility.gpa.toFixed(2) : '—'],
     ['On probation', yesNo(eligibility.onProbation)],
     ['Standard allowance', hours(eligibility.standardAllowance)],
+    ...(eligibility.selectedHours != null ? [['Selected in saved draft', hours(eligibility.selectedHours)], ...(eligibility.projectedHours != null ? [['Total with requested courses', hours(eligibility.projectedHours)]] : []), ['Extra hours needed', hours(eligibility.extraHoursNeeded)], ['Requested extra hours', hours(eligibility.requestedHours)]] : []),
     ['Extra hours already active', hours(eligibility.currentExtraHours)],
     ['Graduating within one year', yesNo(eligibility.graduatingWithinYear)],
     ['Maximum total allowed', hours(eligibility.maxTotalAllowed)],

@@ -20,6 +20,7 @@ function toAdvisingStudent(student, latest) {
     fullName: student.fullName,
     email: student.email,
     major: student.major,
+    currentSemester: student.currentSemester,
     assignedAdvisor: student.advisor ? { fullName: student.advisor.fullName, email: student.advisor.email } : null,
     workflowStatus: status,
     blockingStep: blockingStep || '',
