@@ -59,9 +59,9 @@ export default function MyCourses() {
                   </DataTable>
                 )}
                 <div className="panel-body">
-                  <Link className="btn btn-secondary btn-sm" to={'/teaching/jta?course=' + encodeURIComponent(course.offeringId)}>
+                  {course.isCurrentTerm ? <Link className="btn btn-secondary btn-sm" to={'/teaching/jta?course=' + encodeURIComponent(course.offeringId)}>
                     JTA recruitment
-                  </Link>
+                  </Link> : <button type="button" className="btn btn-secondary btn-sm" disabled>JTA recruitment</button>}
                 </div>
               </details>
             ))}

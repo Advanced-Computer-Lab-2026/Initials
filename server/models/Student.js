@@ -7,6 +7,7 @@ const { STUDENT_TYPES, MAJORS, ACADEMIC_STANDINGS, ADVISING_REASONS } = require(
 // fullName, email, password and isActive come from User. Workflow status is not
 // stored here: it is derived from WorkflowAction (see services/workflowStatus.js).
 const studentSchema = new mongoose.Schema({
+  jtaAssignmentVersion: { type: Number, select: false },
   // sparse: staff users in the same collection have no studentId.
   studentId: {
     type: String,

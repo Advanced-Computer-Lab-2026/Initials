@@ -72,6 +72,7 @@ const slotSchema = new mongoose.Schema(
             default: 0,
             min: 0
         },
+        jtaAssignmentVersion: { type: Number, select: false },
 
         /*
          Instructor is optional,

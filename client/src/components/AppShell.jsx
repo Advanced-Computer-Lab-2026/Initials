@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { navigationFor } from '../navigation'
 import Icon from './Icon'
@@ -28,12 +28,14 @@ export default function AppShell() {
   const profilePath = account[1].path
 
   const allLinks = [home, ...groups.flatMap((group) => group.items), ...account]
-  const current = allLinks.filter((link) => matches(location.pathname, link, home)).at(-1)
+  const pathname = location.pathname.replace(/\/$/, '').toLowerCase()
+  const current = allLinks.reduce((best, link) =>
+    matches(pathname, link, home) && (!best || link.path.length > best.path.length) ? link : best, null)
   const breadcrumbs = detailTrail?.pathname === location.pathname
     ? [{ label: 'Home', to: home.path }, ...detailTrail.items]
     : buildBreadcrumbs(location.pathname, user)
   const pageTitle = breadcrumbs.at(-1)?.label || current?.name
-  const currentSection = groups.find((group) => group.items.some((link) => matches(location.pathname, link, home)))?.label
+  const currentSection = groups.find((group) => group.items.includes(current))?.label
   const [openGroup, setOpenGroup] = useState(currentSection || groups[0]?.label)
 
   useEffect(() => { document.title = pageTitle ? pageTitle + ' · GUC Portal' : 'GUC Portal' }, [pageTitle])
@@ -92,10 +94,10 @@ export default function AppShell() {
   }, [menuOpen])
 
   const renderLink = (link) => (
-    <NavLink
+    <Link
       key={link.path}
       to={link.path}
-      end={link === home}
+      aria-current={link === current ? 'page' : undefined}
       className="nav-link"
       aria-label={link.name}
       title={link.description}
@@ -103,7 +105,7 @@ export default function AppShell() {
     >
       <Icon name={link.icon} />
       <span>{link.name}</span>
-    </NavLink>
+    </Link>
   )
 
   return (
