@@ -54,6 +54,7 @@ async function startServer() {
 
   require('./services/deadlineReminders').startReminderScheduler()
   require('./services/courseProjects').startProjectScheduler()
+  require('./services/jtaRecruitment').startJTANotificationScheduler()
 }
 
 if (require.main === module) {

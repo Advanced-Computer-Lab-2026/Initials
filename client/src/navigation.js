@@ -86,6 +86,7 @@ export function navigationFor(user) {
       hint: 'The courses and sessions you teach.',
       items: [
         { name: 'My courses', path: '/teaching', icon: 'book', description: 'The courses you are on and the sessions you teach.' },
+        { name: 'JTA recruitment', path: '/teaching/jta', icon: 'users', description: user.role === 'dr' ? 'Publish JTA vacancies for your labs.' : 'Review JTA applications for your courses.' },
       ],
     })
   }
@@ -112,6 +113,7 @@ export function navigationFor(user) {
         { name: 'My schedule', path: '/student/schedule', icon: 'calendar', description: 'See your week, then print it or save it as a PDF.' },
         { name: 'Registered courses', path: '/student/courses', icon: 'book', description: 'Your courses this term and where each session meets.' },
         { name: 'Course projects', path: '/student/projects', icon: 'users', description: 'Find project partners, manage applications, and view your team.' },
+        { name: 'JTA recruitment', path: '/student/jta', icon: 'users', description: 'Browse lab vacancies and track your JTA applications.' },
         ...(advising ? [{ name: 'Scheduling preferences', path: '/scheduling-preferences', icon: 'sliders', description: 'Tell your advisor which days and times suit you.' }] : []),
         ...(advising ? [{ name: 'Slot-change requests', path: '/student/slot-change-requests', icon: 'swap', description: 'Review or withdraw a pending request to change a course slot.' }] : []),
       ],
@@ -163,16 +165,16 @@ export function navigationFor(user) {
     ['Requests & approvals', ['/coordinator/slot-change-requests', '/coordinator/mandatory-removals', '/coordinator/extra-hours', '/coordinator/exit-exams']],
   ])
   if (user.role === 'ta' && user.inAdvisingSystem) regroup([
-    ['Students & teaching', ['/advisor/students', '/teaching', '/advisor/graduation-plans']],
+    ['Students & teaching', ['/advisor/students', '/teaching', '/teaching/jta', '/advisor/graduation-plans']],
     ['Requests', ['/advisor/requests', '/advisor/extra-hours', '/advisor/slot-change-requests']],
   ])
   if (user.role === 'student') regroup(advising ? [
     ['Classes & scheduling', ['/student/schedule', '/student/courses', '/scheduling-preferences', '/student/slot-change-requests']],
-    ['Studies & advising', ['/student/projects', '/academic-records', '/graduation-plan']],
+    ['Studies & advising', ['/student/projects', '/student/jta', '/academic-records', '/graduation-plan']],
     ['Extra hours & payments', ['/student/extra-hours', '/payments', '/wallet']],
   ] : [
     ['My classes', ['/student/schedule', '/student/courses', '/student/swap-request']],
-    ['Coursework', ['/student/projects']],
+    ['Coursework', ['/student/projects', '/student/jta']],
   ])
 
   return {
