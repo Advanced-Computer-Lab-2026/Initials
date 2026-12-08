@@ -3,13 +3,15 @@ const { isObjectIdOrHexString, Types } = require('mongoose');
 const { protect, authorizeRoles } = require('../middleware/authMiddleware');
 const Instructor = require('../models/Instructor');
 const Student = require('../models/Student');
+const User = require('../models/User');
 const CourseOffering = require('../models/CourseOffering');
 const CourseResult = require('../models/CourseResult');
 const JTAOffer = require('../models/JTAOffer');
 const { Slot } = require('../models/Slot');
 const { assertJTA, sameId, labAvailability, editOffer } = require('../services/jtaRecruitment');
 
-const staffOnly = authorizeRoles('dr', 'ta');
+const instructorOnly = authorizeRoles('dr');
+const taOnly = authorizeRoles('ta');
 const studentOnly = authorizeRoles('student');
 const offerRoles = authorizeRoles('dr', 'ta', 'student');
 const labFields = 'day startTime endTime room groupNumber';
@@ -108,12 +110,12 @@ async function profilesFor(students, course) {
 
 router.use(protect);
 
-router.get('/course-offerings/:id/labs', staffOnly, handler(async (req, res) => {
+router.get('/course-offerings/:id/labs', instructorOnly, handler(async (req, res) => {
   const offering = await requireOffering(objectId(req.params.id), req.user);
   res.json({ labs: await labsFor(offering) });
 }));
 
-router.post('/offers', staffOnly, handler(async (req, res) => {
+router.post('/offers', instructorOnly, handler(async (req, res) => {
   const { courseOfferingId, labs, deadline } = req.body ?? {};
   const ids = slotIds(Array.isArray(labs) ? labs.map(lab => lab?.slotId) : null);
   for (const lab of labs) {
@@ -179,16 +181,20 @@ router.post('/offers/:id/applications', studentOnly, handler(async (req, res) =>
     assertJTA((await labsFor(offering, selected)).length === selected.length, 409, 'A selected lab is no longer scheduled.');
     const row = offer.applications.create({ student: req.user._id, selectedLabSlotIds: selected });
     offer.applications.push(row);
-    offer.pendingNotifications.push({
-      recipient: offer.createdBy, title: 'New JTA application',
-      message: req.user.fullName + ' applied for your JTA offer.',
-    });
+    const taEmails = await Instructor.distinct('email', { _id: { $in: offering.instructors }, staffType: 'ta' });
+    const taIds = await User.distinct('_id', { email: { $in: taEmails }, role: 'ta', isActive: true });
+    for (const recipient of taIds) {
+      offer.pendingNotifications.push({
+        recipient, title: 'New JTA application',
+        message: req.user.fullName + ' applied for a JTA offer in one of your courses.',
+      });
+    }
     return applicationView(row);
   }, { applying: true });
   res.status(201).json({ application });
 }));
 
-router.get('/offers/:id/applications', staffOnly, handler(async (req, res) => {
+router.get('/offers/:id/applications', taOnly, handler(async (req, res) => {
   const offer = await withOfferDetails(JTAOffer.findById(objectId(req.params.id)));
   assertJTA(offer?.courseOffering, 404, 'JTA offer not found.');
   await requireOffering(offer.courseOffering._id, req.user);
@@ -201,7 +207,7 @@ router.get('/offers/:id/applications', staffOnly, handler(async (req, res) => {
   });
 }));
 
-router.patch('/applications/:id', staffOnly, handler(async (req, res) => {
+router.patch('/applications/:id', taOnly, handler(async (req, res) => {
   const id = objectId(req.params.id);
   const { status, acceptedLabSlotIds } = req.body ?? {};
   assertJTA(status === 'accepted' || status === 'rejected', 400, 'Choose accepted or rejected.');

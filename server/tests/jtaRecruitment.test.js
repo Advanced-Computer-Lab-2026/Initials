@@ -6,6 +6,7 @@ const Instructor = require('../models/Instructor');
 const CourseOffering = require('../models/CourseOffering');
 const JTAOffer = require('../models/JTAOffer');
 const Notification = require('../models/Notification');
+const User = require('../models/User');
 const { Slot } = require('../models/Slot');
 const { labAvailability } = require('../services/jtaRecruitment');
 
@@ -19,7 +20,9 @@ async function request(method, path, req) {
     status(code) { this.statusCode = code; return this; },
     json(body) { this.body = body; },
   };
-  await layer.route.stack.at(-1).handle(req, res, error => { throw error; });
+  let authorized = false;
+  layer.route.stack[0].handle(req, res, () => { authorized = true; });
+  if (authorized) await layer.route.stack.at(-1).handle(req, res, error => { throw error; });
   return res;
 }
 
@@ -40,7 +43,7 @@ test('publishing rejects lecture slots and staff outside the offering', async t 
   });
   const create = t.mock.method(JTAOffer, 'create', async () => assert.fail('Invalid offer was published.'));
   const req = {
-    user: { _id: newId(), role: 'ta', email: 'ta@example.com' },
+    user: { _id: newId(), role: 'dr', email: 'instructor@example.com' },
     body: { courseOfferingId: offering._id, labs: [{ slotId: lab }, { slotId: lecture }] },
   };
   assert.equal((await request('post', '/offers', req)).statusCode, 400);
@@ -57,7 +60,7 @@ test('an application cannot include an unoffered lab, duplicate submission, or e
   });
   t.mock.method(JTAOffer, 'findById', async () => offer);
   const apply = (id, slotId) => request('post', '/offers/:id/applications', {
-    user: { _id: id }, params: { id: offer._id }, body: { selectedLabSlotIds: [slotId], previousGrade: 'A+' },
+    user: { _id: id, role: 'student' }, params: { id: offer._id }, body: { selectedLabSlotIds: [slotId], previousGrade: 'A+' },
   });
   assert.equal((await apply(newId(), otherLab)).statusCode, 400);
   assert.equal((await apply(student, lab)).statusCode, 409);
@@ -98,4 +101,41 @@ test('simultaneous staff decisions cannot both claim the last lab vacancy', asyn
   assert.equal(labAvailability(saved).get(String(lab)).remaining, 0);
   assert.equal(notify.mock.callCount(), 1);
   assert.match(notify.mock.calls[0].arguments[1].$setOnInsert.message, /Monday.*C1/);
+});
+
+test('TAs cannot publish and instructors cannot review or decide applications', async () => {
+  assert.equal((await request('post', '/offers', { user: { role: 'ta' } })).statusCode, 403);
+  assert.equal((await request('get', '/offers/:id/applications', { user: { role: 'dr' } })).statusCode, 403);
+  assert.equal((await request('patch', '/applications/:id', { user: { role: 'dr' } })).statusCode, 403);
+});
+
+test('new applications notify the active TA accounts assigned to the course offering', async t => {
+  const [lab, studentId, taId, publisherId] = [newId(), newId(), newId(), newId()];
+  const offering = assignedStaff(t, [lab]);
+  const offer = JTAOffer.hydrate(new JTAOffer({
+    courseOffering: offering._id, createdBy: publisherId, labs: [{ slot: lab }],
+  }).toObject());
+  t.mock.method(JTAOffer, 'findById', async () => offer);
+  t.mock.method(offer, 'save', async () => offer);
+  t.mock.method(JTAOffer, 'updateOne', async () => ({}));
+  t.mock.method(Slot, 'find', () => leanQuery([{ _id: lab }]));
+  t.mock.method(Instructor, 'distinct', async (field, filter) => {
+    assert.equal(field, 'email');
+    assert.deepEqual(filter, { _id: { $in: offering.instructors }, staffType: 'ta' });
+    return ['ta@example.com'];
+  });
+  t.mock.method(User, 'distinct', async (field, filter) => {
+    assert.equal(field, '_id');
+    assert.deepEqual(filter, { email: { $in: ['ta@example.com'] }, role: 'ta', isActive: true });
+    return [taId];
+  });
+  const notify = t.mock.method(Notification, 'updateOne', async () => ({}));
+  const response = await request('post', '/offers/:id/applications', {
+    user: { _id: studentId, role: 'student', fullName: 'Student Name' },
+    params: { id: offer._id },
+    body: { selectedLabSlotIds: [lab] },
+  });
+  assert.equal(response.statusCode, 201);
+  assert.equal(notify.mock.callCount(), 1);
+  assert.equal(String(notify.mock.calls[0].arguments[0].recipient), String(taId));
 });

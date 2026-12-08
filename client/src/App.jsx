@@ -24,6 +24,7 @@ const AdvisingStudents = lazy(() => import('./pages/AdvisingStudents'))
 const StaffSlotChangeRequests = lazy(() => import('./pages/StaffSlotChangeRequests'))
 const AdvisorsPage = lazy(() => import('./pages/AdvisorsPage'))
 const MyCourses = lazy(() => import('./pages/MyCourses'))
+const JTARecruitment = lazy(() => import('./pages/JTARecruitment'))
 const Wallet = lazy(() => import('./pages/Wallet'))
 const ExtraHoursPayments = lazy(() => import('./pages/ExtraHoursPayments'))
 const ExtraHoursFinancialRecordsPage = lazy(() => import('./pages/ExtraHoursFinancialRecordsPage'))
@@ -94,6 +95,7 @@ function App() {
       <Route element={<ProtectedRoute roles={['ta', 'dr']} />}>
         <Route element={<AppShell />}>
           <Route path="/teaching" element={<MyCourses />} />
+          <Route path="/teaching/jta" element={<JTARecruitment />} />
         </Route>
       </Route>
 
@@ -120,6 +122,7 @@ function App() {
           <Route path="/payments" element={<AdvisingStudentOnly><ExtraHoursPayments /></AdvisingStudentOnly>} />
           <Route path="/student/extra-hours" element={<AdvisingStudentOnly><MyExtraHours /></AdvisingStudentOnly>} />
           <Route path="/scheduling-preferences" element={<SchedulingPreferences />} />
+          <Route path="/student/jta" element={<JTARecruitment />} />
           {studentScheduleRoutes}
           {studentGroupCRoutes}
         </Route>

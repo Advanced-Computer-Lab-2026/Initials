@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import api from '../api/axios'
 import DataTable from '../components/DataTable'
 import PaginatedList from '../components/PaginatedList'
@@ -57,6 +58,11 @@ export default function MyCourses() {
                     ))}</tbody>
                   </DataTable>
                 )}
+                <div className="panel-body">
+                  <Link className="btn btn-secondary btn-sm" to={'/teaching/jta?course=' + encodeURIComponent(course.offeringId)}>
+                    JTA recruitment
+                  </Link>
+                </div>
               </details>
             ))}
           </PaginatedList>
