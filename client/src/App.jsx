@@ -41,10 +41,12 @@ const ScheduleHistoryPage = lazy(() => import('./features/schedule-history/Sched
 const StudentSearch = lazy(() => import('./features/student-search/StudentSearch'))
 const StudentDetails = lazy(() => import('./features/student-details/StudentDetails'))
 const AcademicRecordsHome = lazy(() => import('./features/academic/AcademicRecordsHome'))
+const RoomAvailability = lazy(() => import('./pages/RoomAvailability'))
 
 function AccountPage({ page }) {
   const { user } = useAuth()
   if (user.role === 'administrator') return <Navigate to={'/admin/' + page} replace />
+  if (page === 'rooms') return <RoomAvailability />
   return page === 'profile' ? <Profile /> : <Notifications />
 }
 function HomePage() {
@@ -77,6 +79,8 @@ function App() {
           <Route path="/dashboard" element={<HomePage />} />
           <Route path="/profile" element={<AccountPage page="profile" />} />
           <Route path="/notifications" element={<AccountPage page="notifications" />} />
+          {/* Feature 02: every signed-in user (administrators use /admin/rooms). */}
+          <Route path="/rooms" element={<AccountPage page="rooms" />} />
         </Route>
       </Route>
 
@@ -151,6 +155,7 @@ function App() {
           <Route path="extra-hours-financial-records" element={<ExtraHoursFinancialRecordsPage />} />
           <Route path="extra-hours-financial-records/:chargeId" element={<ExtraHoursFinancialRecordsPage />} />
           <Route path="schedule-history" element={<ScheduleHistoryPage />} />
+          <Route path="rooms" element={<RoomAvailability />} />
           <Route path="profile" element={<Profile />} />
           <Route path="notifications" element={<Notifications />} />
         </Route>
