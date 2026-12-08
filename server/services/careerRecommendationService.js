@@ -161,4 +161,4 @@ async function recommendElectives(studentId, body) {
   return response;
 }
 
-module.exports = { listCareerPaths, recommendElectives };
+module.exports = { listCareerPaths, recommendElectives, validateSelection };
