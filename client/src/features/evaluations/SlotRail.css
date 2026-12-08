@@ -18,8 +18,11 @@
 /* In dark mode the rail and the page surface are nearly the same colour, so the tab uses the raised surface. */
 :root[data-theme="dark"] .slot-rail { --tab-bg: var(--bg-raised); }
 
+.slot-rail-side { min-width: 0; background: var(--rail-bg); }
+
 .slot-rail-list {
-  position: relative;
+  position: sticky;
+  top: 0;
   max-height: 540px;
   overflow-y: auto;
   padding: 16px 0 16px 12px;
@@ -169,24 +172,46 @@
   from { opacity: 0; transform: translateX(-10px); }
 }
 
+/* Legend: one soft pill per status, with its count in a small number badge (like the tab counts). */
 .slot-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
-  color: var(--text-muted);
+  color: var(--text);
   font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 .slot-legend li {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
+  padding: 5px 6px 5px 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--bg-surface);
 }
 
-.slot-legend strong { color: var(--text); font-weight: 650; }
+/* Items without a count keep even padding. */
+.slot-legend li:not(:has(strong)) { padding-right: 12px; }
+
+.slot-legend .slot-legend-dot { width: 8px; height: 8px; }
+
+.slot-legend strong {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .slot-rail-tab[data-animate],

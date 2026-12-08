@@ -65,28 +65,48 @@ export function WindowsEditor({ windows, onChange, disabled, idPrefix = 'window'
   )
 }
 
-// Room codes as removable chips. Enter or comma adds the typed room.
+// Room codes, entered like teammates' IDs on the student page: type a code, press Enter or Add.
+// Each added room is shown as a card that can be removed.
 export function RoomsEditor({ rooms, onChange, disabled, id = 'eval-rooms' }) {
   const [draft, setDraft] = useState('')
+  const [problem, setProblem] = useState('')
+
   const add = () => {
-    const added = draft.split(',').map((room) => room.trim().toUpperCase()).filter(Boolean)
-    if (added.length) onChange([...new Set([...rooms, ...added])])
+    const typed = draft.split(/[\s,]+/).map((room) => room.trim().toUpperCase()).filter(Boolean)
+    if (!typed.length) { setProblem(''); return }
+    const accepted = typed.filter((room, i) => !rooms.includes(room) && typed.indexOf(room) === i)
+    if (accepted.length) onChange([...rooms, ...accepted])
     setDraft('')
+    setProblem(accepted.length < typed.length ? `${typed.filter((room) => rooms.includes(room)).join(', ') || 'That room'} is already added.` : '')
   }
+
   return (
-    <div className="field">
-      <label className="field-label" htmlFor={id}>Rooms</label>
-      <div className="eval-chip-input">
-        {rooms.map((room) => (
-          <span className="eval-chip" key={room}>{room}
-            <button type="button" aria-label={`Remove room ${room}`} disabled={disabled} onClick={() => onChange(rooms.filter((r) => r !== room))}><Icon name="close" /></button>
-          </span>
-        ))}
-        <input id={id} value={draft} disabled={disabled} placeholder={rooms.length ? 'Add another room' : 'e.g. C7.301'}
-          onChange={(e) => setDraft(e.target.value)} onBlur={add}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add() } else if (e.key === 'Backspace' && !draft && rooms.length) onChange(rooms.slice(0, -1)) }} />
+    <div className="field eval-id-field">
+      <label className="eval-id-label" htmlFor={id}>Rooms</label>
+      <p className="eval-id-help" id={`${id}-help`}>
+        Each room gets its own set of slots, and times when a room has a class are skipped automatically.
+      </p>
+      <div className="eval-id-row">
+        <input id={id} value={draft} disabled={disabled} autoComplete="off" placeholder="C7.301"
+          aria-describedby={`${id}-help ${id}-error`} aria-invalid={Boolean(problem)} className={problem ? 'is-invalid' : undefined}
+          onChange={(e) => { setDraft(e.target.value); setProblem('') }}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add() } }} />
+        <button type="button" className="btn btn-secondary" disabled={disabled || !draft.trim()} onClick={add}><Icon name="plus" />Add</button>
       </div>
-      <p className="field-hint">Each room gets its own set of slots. Times when a room has a class are skipped automatically.</p>
+      <p id={`${id}-error`} className="eval-id-error" role="alert">{problem}</p>
+      {rooms.length === 0
+        ? <p className="eval-rooms-empty">No rooms yet. Add at least one.</p>
+        : (
+          <ul className="eval-seats eval-room-cards" aria-label="Rooms">
+            {rooms.map((room) => (
+              <li className="eval-seat" key={room}>
+                <span className="eval-avatar" aria-hidden="true"><Icon name="home" /></span>
+                <span className="eval-seat-text"><strong>{room}</strong></span>
+                <button type="button" className="eval-seat-remove" aria-label={`Remove room ${room}`} disabled={disabled} onClick={() => onChange(rooms.filter((r) => r !== room))}><Icon name="close" /></button>
+              </li>
+            ))}
+          </ul>
+        )}
     </div>
   )
 }

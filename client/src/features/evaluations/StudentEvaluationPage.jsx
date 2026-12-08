@@ -6,23 +6,43 @@ import { getErrorMessage } from '../../utils/feedback'
 import { courseLabel, dateTimeLabel, dayLabel, rangeLabel } from './cairoFormat'
 import { bookSlot, cancelMyBooking, getCommonSlots, getEvaluation, saveTeam } from './evaluationApi'
 import SlotRail, { STUDENT_STATUSES, SlotLegend } from './SlotRail'
+import { BusyIllustration, ClosedIllustration } from './EvaluationsIllustration'
 import './Evaluations.css'
 
 const same = (a, b) => String(a?._id ?? a) === String(b?._id ?? b)
+
+// GUC student IDs look like 58-1001 or 64-10001.
+const STUDENT_ID = /^\d{2}-\d{4,5}$/
 
 function TeamForm({ event, team, onSaved, onCancel }) {
   const { user } = useAuth()
   const [ids, setIds] = useState(() => (team?.members || []).filter((m) => !same(m, user._id)).map((m) => m.studentId).filter(Boolean))
   const [draft, setDraft] = useState('')
+  const [inputError, setInputError] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const size = ids.length + 1
+  const full = size >= event.maxTeamSize
   const fits = size >= event.minTeamSize && size <= event.maxTeamSize
+  const needed = Math.max(event.minTeamSize - size, 0)
+  const emptySeats = Math.max(event.maxTeamSize - size, 0)
 
+  // Adds every ID typed or pasted (separated by spaces or commas). Bad IDs stay in the box with a message.
   const add = () => {
-    const added = draft.split(/[\s,]+/).map((id) => id.trim()).filter((id) => id && id !== user.studentId)
-    if (added.length) setIds((current) => [...new Set([...current, ...added])])
-    setDraft('')
+    const typed = draft.split(/[\s,]+/).map((id) => id.trim()).filter(Boolean)
+    if (!typed.length) { setInputError(''); return }
+    const problems = []
+    const accepted = []
+    for (const id of typed) {
+      if (!STUDENT_ID.test(id)) problems.push(`“${id}” is not a student ID. Use the format 61-1005.`)
+      else if (id === user.studentId) problems.push('You are already in the team.')
+      else if (ids.includes(id) || accepted.includes(id)) problems.push(`${id} is already added.`)
+      else if (size + accepted.length >= event.maxTeamSize) problems.push(`The team is full (${event.maxTeamSize} members at most).`)
+      else accepted.push(id)
+    }
+    if (accepted.length) setIds((current) => [...current, ...accepted])
+    setDraft(typed.filter((id) => !accepted.includes(id)).join(', '))
+    setInputError(problems[0] || '')
   }
 
   async function submit(e) {
@@ -36,27 +56,58 @@ function TeamForm({ event, team, onSaved, onCancel }) {
     }
   }
 
+  const nameFor = (id) => team?.members?.find((m) => m.studentId === id)?.fullName
+
   return (
     <form className="eval-team-form" onSubmit={submit} noValidate>
-      <div className="field">
-        <label className="field-label" htmlFor="team-ids">Teammates’ student IDs</label>
-        <div className="eval-chip-input">
-          <span className="eval-chip is-fixed">You{user.studentId ? ` · ${user.studentId}` : ''}</span>
-          {ids.map((id) => (
-            <span className="eval-chip" key={id}>{id}
-              <button type="button" aria-label={`Remove ${id}`} disabled={busy} onClick={() => setIds(ids.filter((x) => x !== id))}><Icon name="close" /></button>
-            </span>
-          ))}
-          <input id="team-ids" value={draft} disabled={busy || size >= event.maxTeamSize} placeholder={size >= event.maxTeamSize ? 'Team is full' : 'e.g. 61-1005, then Enter'}
-            onChange={(e) => setDraft(e.target.value)} onBlur={add}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add() } else if (e.key === 'Backspace' && !draft && ids.length) setIds(ids.slice(0, -1)) }} />
+      <div className="field eval-id-field">
+        <label className="eval-id-label" htmlFor="team-ids">Add a teammate</label>
+        <p className="eval-id-help" id="team-ids-help">
+          Type their student ID, for example <kbd>61-1005</kbd>, then press <kbd>Enter</kbd> or select <strong>Add</strong>.
+          You can paste several IDs separated by commas.
+        </p>
+        <div className="eval-id-row">
+          <input id="team-ids" className={inputError ? 'is-invalid' : undefined} value={draft} disabled={busy || full}
+            inputMode="numeric" autoComplete="off" placeholder={full ? 'Your team is full' : '61-1005'}
+            aria-describedby="team-ids-help team-ids-error" aria-invalid={Boolean(inputError)}
+            onChange={(e) => { setDraft(e.target.value); setInputError('') }}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add() } }} />
+          <button type="button" className="btn btn-secondary" disabled={busy || full || !draft.trim()} onClick={add}><Icon name="plus" />Add</button>
         </div>
-        <p className={fits ? 'field-hint' : 'field-error'}>{size} {size === 1 ? 'member' : 'members'} including you. Teams need {event.minTeamSize}–{event.maxTeamSize}.</p>
+        <p id="team-ids-error" className="eval-id-error" role="alert">{inputError}</p>
       </div>
+
+      <div className="eval-seats-head">
+        <span className="eval-seats-title">Your team</span>
+        <span className={fits ? 'eval-seats-count is-ok' : 'eval-seats-count'}>
+          {size} of {event.maxTeamSize}{needed > 0 ? ` · add ${needed} more` : fits ? ' · ready to register' : ''}
+        </span>
+      </div>
+      <ul className="eval-seats" aria-label="Team members">
+        <li className="eval-seat is-you">
+          <span className="eval-avatar" aria-hidden="true">{(user.fullName || 'Y').slice(0, 1)}</span>
+          <span className="eval-seat-text"><strong>{user.fullName || 'You'}</strong><small>{user.studentId ? `${user.studentId} · ` : ''}Leader (you)</small></span>
+        </li>
+        {ids.map((id) => (
+          <li className="eval-seat" key={id}>
+            <span className="eval-avatar" aria-hidden="true">{(nameFor(id) || '#').slice(0, 1)}</span>
+            <span className="eval-seat-text"><strong>{nameFor(id) || id}</strong><small>{nameFor(id) ? id : 'Checked when you register'}</small></span>
+            <button type="button" className="eval-seat-remove" aria-label={`Remove ${id}`} disabled={busy} onClick={() => setIds(ids.filter((x) => x !== id))}><Icon name="close" /></button>
+          </li>
+        ))}
+        {Array.from({ length: emptySeats }, (_, i) => (
+          <li className="eval-seat is-empty" key={`empty-${i}`} aria-hidden="true">
+            <span className="eval-avatar"><Icon name="plus" /></span>
+            <span className="eval-seat-text"><strong>Open spot</strong><small>{size + i < event.minTeamSize ? 'Required' : 'Optional'}</small></span>
+          </li>
+        ))}
+      </ul>
+
       {error && <Notice tone="error" title="The team was not saved">{error}</Notice>}
       <div className="form-actions">
-        <button type="submit" className="btn btn-primary" disabled={busy || !fits}>{busy ? 'Checking teammates…' : team ? 'Save team' : 'Register team'}</button>
+        <button type="submit" className="btn btn-primary" disabled={busy || !fits || Boolean(draft.trim())}>{busy ? 'Checking teammates…' : team ? 'Save team' : 'Register team'}</button>
         {onCancel && <button type="button" className="btn btn-secondary" disabled={busy} onClick={onCancel}>Cancel</button>}
+        {draft.trim() && !busy && <span className="eval-id-pending">Add the ID in the box first, or clear it.</span>}
       </div>
     </form>
   )
@@ -70,11 +121,17 @@ function SlotDetail({ slot, team, locked, busy, onBook, onCancel }) {
   return (
     <>
       <p className="eval-detail-eyebrow">{dayLabel(slot.start)}</p>
-      <h3 className="eval-detail-title">{rangeLabel(slot.start, slot.end)} <span>in {slot.room}</span></h3>
+      {/* The time and its status side by side; the status wraps below on narrow screens. */}
+      <div className="eval-detail-head">
+        <h3 className="eval-detail-title">{rangeLabel(slot.start, slot.end)} <span>in {slot.room}</span></h3>
+        {slot.status === 'yours' && <p className="eval-detail-state is-yours"><Icon name="check" />Your team is booked here. Everyone was notified.</p>}
+        {slot.status === 'free' && <p className="eval-detail-state is-free"><Icon name="users" />All {team.members.length} members are free at this time.</p>}
+        {slot.status === 'busy' && <p className="eval-detail-state is-busy"><Icon name="clock" />Not everyone is free at this time.</p>}
+        {slot.status === 'taken' && <p className="eval-detail-state is-taken"><Icon name="close" />Another team booked this slot, or it has already started.</p>}
+      </div>
       {slot.offered && slot.status !== 'yours' && <p className="eval-offered"><Badge tone="success">Offered by the course staff</Badge></p>}
 
       {slot.status === 'yours' && <>
-        <p className="eval-detail-state is-yours"><Icon name="check" />Your team is booked here. Everyone was notified.</p>
         {team.isLeader && !locked && (confirming
           ? <div className="eval-confirm"><span>Cancel this booking? The slot becomes free for other teams.</span>
             <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={onCancel}>{busy ? 'Cancelling…' : 'Yes, cancel'}</button>
@@ -83,7 +140,6 @@ function SlotDetail({ slot, team, locked, busy, onBook, onCancel }) {
       </>}
 
       {slot.status === 'free' && <>
-        <p className="eval-detail-state is-free"><Icon name="users" />All {team.members.length} members are free at this time.</p>
         {locked ? null : team.isLeader
           ? <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onBook(slot)}>
             {busy ? 'Booking…' : team.slot ? 'Move our booking here' : 'Book this slot'}
@@ -92,14 +148,16 @@ function SlotDetail({ slot, team, locked, busy, onBook, onCancel }) {
       </>}
 
       {slot.status === 'busy' && <>
-        <p className="eval-detail-state is-busy"><Icon name="clock" />Not everyone is free at this time.</p>
+        {/* One chip per busy teammate; the chips wrap onto more lines when several are busy. */}
+        <p className="eval-busy-label">Busy teammate(s)</p>
         <ul className="eval-busy-list" aria-label="Members who are busy">
-          {slot.busyMembers.map((name) => <li key={name}>{name}</li>)}
+          {slot.busyMembers.map((name) => (
+            <li key={name}><span className="eval-avatar" aria-hidden="true">{name.slice(0, 1)}</span>{name}</li>
+          ))}
         </ul>
-        <p className="muted">They have a class or another evaluation then. Their courses are not shown.</p>
+        <BusyIllustration />
+        <p className="eval-busy-note">{slot.busyMembers.length === 1 ? 'They have' : 'They each have'} a class or another evaluation then. Their courses are not shown.</p>
       </>}
-
-      {slot.status === 'taken' && <p className="eval-detail-state is-taken"><Icon name="close" />Another team booked this slot, or it has already started.</p>}
     </>
   )
 }
@@ -114,6 +172,7 @@ export default function StudentEvaluationPage({ id }) {
   const [filter, setFilter] = useState('all')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState(null)
+  const [tab, setTab] = useState('')
 
   const loadEvent = useCallback(() => getEvaluation(id).then((d) => { setInfo(d); setLoadError(null); return d }).catch(setLoadError), [id])
   const loadSlots = useCallback(() => getCommonSlots(id).then((d) => { setSlotData(d); setSlotError(null); return d }).catch(setSlotError), [id])
@@ -148,7 +207,7 @@ export default function StudentEvaluationPage({ id }) {
     setBusy(true); setResult(null)
     try {
       const data = await bookSlot(event._id, slot._id)
-      setResult({ tone: 'success', text: `${data.message}: ${dayLabel(slot.start)}, ${rangeLabel(slot.start, slot.end)} in ${slot.room}. Your teammates were notified.` })
+      setResult({ tone: 'success', text: `${data.message}. Your teammates were notified.` })
       await refresh(false)
     } catch (bookError) {
       setResult({ tone: 'error', text: getErrorMessage(bookError) })
@@ -169,12 +228,14 @@ export default function StudentEvaluationPage({ id }) {
 
   const counts = slotData?.counts || {}
   const leader = team?.members.find((m) => same(m, team.leader))
+  // Open on "Book a slot" once there is a team, otherwise on "Your team".
+  const activeTab = tab || (team ? 'slots' : 'team')
 
   return (
     <div className="page evaluations-page">
       <PageHeader backTo="/evaluations" backLabel="Back to evaluations"
-        title={`${courseLabel(event)} · ${event.title}`}
-        description={`${event.slotMinutes}-minute slots · Teams of ${event.minTeamSize}–${event.maxTeamSize} · ${deadlinePassed ? 'Registration closed' : 'Book before'} ${dateTimeLabel(event.registrationDeadline)}`} />
+        title={`${courseLabel(event)} | ${event.title}`}
+        description={team?.slot ? undefined : `${deadlinePassed ? 'Registration closed' : 'Book before'} ${dateTimeLabel(event.registrationDeadline)}`} />
 
       {staffCancel && (
         <Notice tone="error" title="The course staff cancelled your booking">
@@ -195,58 +256,79 @@ export default function StudentEvaluationPage({ id }) {
         </section>
       )}
 
-      <ol className="eval-steps">
-        <li className={team ? 'is-done' : 'is-current'}>
-          <section className="panel">
-            <header className="panel-header">
-              <div><h2>1 · Your team</h2><p>{team ? (team.isLeader ? 'You are the leader. Only you can book or move the slot.' : `${leader?.fullName || 'Your leader'} registered this team and books the slot.`) : 'Add your teammates by student ID. You become the team leader.'}</p></div>
-              {team && team.isLeader && !team.slot && !deadlinePassed && !editing && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(true)}>Edit team</button>}
-            </header>
-            <div className="panel-body">
-              {(!team || editing) && !deadlinePassed
-                ? <TeamForm event={event} team={editing ? team : null} onCancel={editing ? () => setEditing(false) : null}
-                  onSaved={() => { setEditing(false); setResult(null); refresh(true) }} />
-                : team
-                  ? <ul className="eval-members">
+      <div className="eval-tabs" role="tablist" aria-label="Evaluation sections">
+        <button type="button" role="tab" id="eval-tab-team" aria-controls="eval-panel-team"
+          aria-selected={activeTab === 'team'} onClick={() => setTab('team')}>
+          <Icon name="users" />Your team
+        </button>
+        <button type="button" role="tab" id="eval-tab-slots" aria-controls="eval-panel-slots"
+          aria-selected={activeTab === 'slots'} onClick={() => setTab('slots')}>
+          <Icon name="calendar" />Book a slot
+        </button>
+      </div>
+
+      {activeTab === 'team' ? (
+        <section className="panel" role="tabpanel" id="eval-panel-team" aria-labelledby="eval-tab-team">
+          <div className="panel-body">
+            {(!team || editing) && !deadlinePassed
+              ? <TeamForm event={event} team={editing ? team : null} onCancel={editing ? () => setEditing(false) : null}
+                onSaved={() => { if (!team) setTab('slots'); setEditing(false); setResult(null); refresh(true) }} />
+              : team
+                ? <>
+                  <ul className="eval-members">
                     {team.members.map((m) => (
                       <li key={m._id}><span className="eval-avatar" aria-hidden="true">{(m.fullName || '?').slice(0, 1)}</span>
                         <span><span className="eval-member-name"><strong>{m.fullName}</strong>{same(m, team.leader) && <Badge tone="success">Leader</Badge>}</span><small>{[m.studentId, m.email].filter(Boolean).join(' · ')}</small></span></li>
                     ))}
                   </ul>
-                  : <p className="muted">You did not register a team before the deadline.</p>}
-              {team?.isLeader && team.slot && !locked && <p className="field-hint eval-hint">To change members, cancel the booking first.</p>}
+                  {team.isLeader && !team.slot && !deadlinePassed && (
+                    <div className="eval-team-actions">
+                      <button type="button" className="btn btn-primary" onClick={() => setEditing(true)}><Icon name="users" />Edit team</button>
+                    </div>
+                  )}
+                </>
+                : (
+                  <div className="eval-closed-state">
+                    <ClosedIllustration />
+                    <strong>You did not register a team before the deadline</strong>
+                    <p>Registration closed {dateTimeLabel(event.registrationDeadline)}. Contact the course staff if you still need an evaluation time.</p>
+                  </div>
+                )}
+            {team?.isLeader && team.slot && !locked && <p className="field-hint eval-hint">To change members, cancel the booking first.</p>}
+          </div>
+        </section>
+      ) : (
+        <section className="eval-section" role="tabpanel" id="eval-panel-slots" aria-labelledby="eval-tab-slots">
+          <header className="eval-section-header">
+            <div>
+              {deadlinePassed && !locked && <p className="muted">Only the times the course staff offered your team.</p>}
+              {locked ? <p className="muted">Registration closed {dateTimeLabel(event.registrationDeadline)}. Slots are no longer shown.</p>
+                : team ? <SlotLegend statuses={STUDENT_STATUSES} counts={counts} />
+                : <p className="muted">Register your team to see when everyone is free.</p>}
             </div>
-          </section>
-        </li>
+            {team && !locked && <div className="segmented" role="group" aria-label="Show slots">
+              <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All slots</button>
+              <button type="button" aria-pressed={filter === 'free'} onClick={() => setFilter('free')}>Free for everyone</button>
+            </div>}
+            {!team && !deadlinePassed && <button type="button" className="btn btn-primary btn-sm" onClick={() => setTab('team')}>Register your team</button>}
+          </header>
 
-        <li className={!team ? 'is-locked' : team.slot ? 'is-done' : 'is-current'}>
-          <section className="eval-section">
-            <header className="eval-section-header">
-              <div><h2>2 · Choose a time</h2>{deadlinePassed && !locked && <p className="muted">Only the times the course staff offered your team.</p>}{locked ? <p className="muted">Registration closed {dateTimeLabel(event.registrationDeadline)}. Slots are no longer shown.</p>
-                : team ? <SlotLegend statuses={STUDENT_STATUSES} counts={counts} /> : <p className="muted">Register your team to see when everyone is free.</p>}</div>
-              {team && !locked && <div className="segmented" role="group" aria-label="Show slots">
-                <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All slots</button>
-                <button type="button" aria-pressed={filter === 'free'} onClick={() => setFilter('free')}>Free for everyone</button>
-              </div>}
-            </header>
+          {result && <Notice tone={result.tone}>{result.text}</Notice>}
+          {team && slotData && !counts.free && !counts.yours && !locked && (
+            <Notice title="No time works for the whole team">Every remaining slot clashes with someone’s class or is taken. Ask the course staff to add more slots.</Notice>
+          )}
 
-            {result && <Notice tone={result.tone}>{result.text}</Notice>}
-            {team && slotData && !counts.free && !counts.yours && !locked && (
-              <Notice title="No time works for the whole team">Every remaining slot clashes with someone’s class or is taken. Ask the course staff to add more slots.</Notice>
+          {!team || locked ? null
+            : slotError ? <ErrorNotice error={slotError} title="The slots could not be loaded" onRetry={loadSlots} />
+            : !slotData ? <Loading label="Checking everyone’s schedule…" />
+            : shown.length === 0 ? <EmptyState title="No slots to show">{filter === 'free' ? 'Show all slots to see why.' : 'The course staff have not added any slots.'}</EmptyState>
+            : (
+              <SlotRail slots={shown} selectedId={selected?._id} onSelect={setSelectedId} statuses={STUDENT_STATUSES} label="Evaluation slots">
+                {selected && <SlotDetail key={selected._id} slot={selected} team={team} locked={locked} busy={busy} onBook={book} onCancel={cancel} />}
+              </SlotRail>
             )}
-
-            {!team || locked ? null
-              : slotError ? <ErrorNotice error={slotError} title="The slots could not be loaded" onRetry={loadSlots} />
-              : !slotData ? <Loading label="Checking everyone’s schedule…" />
-              : shown.length === 0 ? <EmptyState title="No slots to show">{filter === 'free' ? 'Show all slots to see why.' : 'The course staff have not added any slots.'}</EmptyState>
-              : (
-                <SlotRail slots={shown} selectedId={selected?._id} onSelect={setSelectedId} statuses={STUDENT_STATUSES} label="Evaluation slots">
-                  {selected && <SlotDetail key={selected._id} slot={selected} team={team} locked={locked} busy={busy} onBook={book} onCancel={cancel} />}
-                </SlotRail>
-              )}
-          </section>
-        </li>
-      </ol>
+        </section>
+      )}
     </div>
   )
 }

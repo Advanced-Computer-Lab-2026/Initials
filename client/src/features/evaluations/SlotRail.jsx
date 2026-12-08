@@ -71,6 +71,8 @@ export default function SlotRail({ slots, selectedId, onSelect, statuses = STUDE
 
   return (
     <div className="slot-rail">
+      {/* The side column carries the dark background so it reaches the bottom of a tall detail panel. */}
+      <div className="slot-rail-side">
       <div className="slot-rail-list" ref={listRef} role="listbox" aria-label={label} onKeyDown={onKeyDown}>
         {tab && <span className="slot-rail-tab" data-animate={tab.animate || undefined} style={{ '--tab-y': `${tab.y}px`, '--tab-h': `${tab.h}px` }} aria-hidden="true" />}
         {days.map((day) => (
@@ -92,6 +94,7 @@ export default function SlotRail({ slots, selectedId, onSelect, statuses = STUDE
             })}
           </div>
         ))}
+      </div>
       </div>
       <div className="slot-rail-detail" aria-live="polite">
         <div key={selectedId || 'none'} className="slot-rail-detail-inner">{children}</div>
