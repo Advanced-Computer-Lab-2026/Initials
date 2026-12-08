@@ -10,6 +10,7 @@
     "seed:academic-demo": "node seed/seedAcademicDemoData.js",
     "seed:bachelor-demo": "node seed/seedNormalBachelorDemo.js",
     "seed:courses": "node seed/seedCourses.js",
+    "seed:career": "node scripts/seedCareerPaths.js",
     "seed:pending-work": "node seed/pendingWorkSeed.js",
     "seed:wallets": "node seed/seedWallets.js",
     "seed:payments": "node seed/seedExtraHoursPayments.js",
