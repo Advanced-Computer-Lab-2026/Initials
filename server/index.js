@@ -53,6 +53,7 @@ async function startServer() {
   app.listen(port, () => console.log(`Server listening on port ${port}`))
 
   require('./services/deadlineReminders').startReminderScheduler()
+  require('./services/courseProjects').startProjectScheduler()
 }
 
 if (require.main === module) {
