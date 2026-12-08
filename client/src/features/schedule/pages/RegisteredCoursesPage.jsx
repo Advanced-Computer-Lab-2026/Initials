@@ -80,6 +80,8 @@ export default function RegisteredCoursesPage() {
   const { data, error, loading, reload } = useApiQuery(path);
 
   const registered = data?.registeredCourses;
+  const { data: projectData } = useApiQuery(studentId && termId ? '/course-projects' : null);
+  const projectOfferings = new Set((projectData?.projects || []).map(project => project.courseOffering?._id));
   const header = <>
     <PageHeader title="Registered courses" description={registered
       ? `${placementLabel(registered.studyGroup)}. Select a course to view its sessions.`
@@ -126,6 +128,12 @@ export default function RegisteredCoursesPage() {
                         {course.courseCode}
                       </Link>
                       <p className="text-muted">{course.courseName}</p>
+                      {projectOfferings.has(course.courseOfferingId) && <Link
+                        to={'/student/projects?course=' + encodeURIComponent(course.courseOfferingId)}
+                        className="mt-1 inline-flex font-medium text-brand underline underline-offset-2"
+                        aria-label={'Open project for ' + course.courseName}
+                        onClick={event => event.stopPropagation()}
+                      >View project</Link>}
                     </td>
                     <td className="px-4 py-3 text-right font-medium tabular-nums">{course.creditHours}</td>
                   </tr>

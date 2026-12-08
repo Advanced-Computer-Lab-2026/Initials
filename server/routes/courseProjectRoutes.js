@@ -3,6 +3,7 @@ const { isObjectIdOrHexString, Types } = require('mongoose');
 const CourseProject = require('../models/CourseProject');
 const CourseOffering = require('../models/CourseOffering');
 const Instructor = require('../models/Instructor');
+const Term = require('../models/Term');
 const StudentSchedule = require('../models/StudentSchedule');
 const Student = require('../models/Student');
 const { protect, authorizeRoles } = require('../middleware/authMiddleware');
@@ -42,10 +43,10 @@ function projectSummary(project) {
   };
 }
 
-function studentInfo(student, showEmail = false) {
+function studentInfo(student, showEmail = false, randomlyAssigned = false) {
   if (!student) return null;
   const { _id: id, fullName, studentId, email } = student;
-  return { id, fullName, studentId, ...(showEmail && { email }) };
+  return { id, fullName, studentId, ...(showEmail && { email, randomlyAssigned }) };
 }
 
 async function assignedOfferings(user) {
@@ -67,6 +68,10 @@ function canRecruit(project, team) {
   return team.recruiting && placesLeft(project, team) > 0;
 }
 
+function blocksApplication(application) {
+  return application && !['closed', 'withdrawn'].includes(application.status);
+}
+
 function ownedTeam(project, id, user) {
   const team = project.teams.id(id);
   requireCondition(team, 404, 'Team not found.');
@@ -80,21 +85,64 @@ function notify(project, recipient, title, message) {
 
 router.use(protect);
 
-router.post('/', instructorOnly, handler(async (req, res) => {
-  const { courseOfferingId, title, teamSize, formationDeadline } = req.body ?? {};
-  const offering = objectId(courseOfferingId);
+function projectFields({ title, teamSize, formationDeadline }) {
   requireCondition(typeof title === 'string' && title.trim() && title.trim().length <= 120,
     400, 'Enter a project title of up to 120 characters.');
   requireCondition(Number.isSafeInteger(teamSize) && teamSize >= 1, 400, 'Enter a positive whole team size.');
   const deadline = new Date(formationDeadline);
   requireCondition(typeof formationDeadline === 'string' && /(?:Z|[+-]\d{2}:\d{2})$/i.test(formationDeadline)
     && deadline > new Date(), 400, 'Enter a future formation deadline with a time zone.');
-  const offerings = await assignedOfferings(req.user);
+  return { title: title.trim(), teamSize, formationDeadline: deadline };
+}
+
+async function requireCurrentTeachingOffering(user, offering, deadline) {
+  const offerings = await assignedOfferings(user);
   requireCondition(offerings.some(id => sameId(id, offering)), 403, 'You must teach this course offering.');
-  const project = await CourseProject.create({
-    courseOffering: offering, title, teamSize, formationDeadline: deadline, createdBy: req.user._id,
-  });
+  const currentTerm = await Term.findOne({ isCurrent: true }).select('termStart termEnd').lean();
+  requireCondition(currentTerm && await CourseOffering.exists({ _id: offering, term: currentTerm._id }),
+    409, 'Projects can only be changed for the current semester.');
+  requireCondition(currentTerm.termStart <= deadline && deadline <= currentTerm.termEnd,
+    400, 'Choose a deadline between the semester start and end.');
+}
+
+router.post('/', instructorOnly, handler(async (req, res) => {
+  const offering = objectId(req.body?.courseOfferingId);
+  const fields = projectFields(req.body);
+  await requireCurrentTeachingOffering(req.user, offering, fields.formationDeadline);
+  const duplicateMessage = 'This course offering already has a project.';
+  requireCondition(!await CourseProject.exists({ courseOffering: offering }), 409, duplicateMessage);
+  await CourseProject.init();
+  let project;
+  try {
+    project = await CourseProject.create({
+      courseOffering: offering, ...fields, createdBy: req.user._id,
+    });
+  } catch (error) {
+    if (error.code !== 11000 || !error.keyPattern?.courseOffering) throw error;
+    requireCondition(false, 409, duplicateMessage);
+  }
   res.status(201).json({ project: projectSummary(project) });
+}));
+
+router.patch('/:projectId', instructorOnly, handler(async (req, res) => {
+  const fields = projectFields(req.body ?? {});
+  const id = objectId(req.params.projectId);
+  const existing = await CourseProject.findById(id).select('courseOffering').lean();
+  requireCondition(existing, 404, 'Project not found.');
+  await requireCurrentTeachingOffering(req.user, existing.courseOffering, fields.formationDeadline);
+  const project = await editProject(id, current => {
+    requireCondition(current.teams.every(team => team.members.length <= fields.teamSize),
+      409, 'The team size cannot be smaller than an existing team.');
+    current.set(fields);
+    for (const team of current.teams) {
+      if (placesLeft(current, team) === 0) {
+        team.recruiting = false;
+        closePending(team);
+      }
+    }
+    return projectSummary(current);
+  }, { recruiting: true });
+  res.json({ project });
 }));
 
 router.get('/', authorizeRoles('dr', 'student'), handler(async (req, res) => {
@@ -136,7 +184,8 @@ router.get('/:projectId', studentOnly, handler(async (req, res) => {
   const teamView = (team, showEmails) => ({
     id: team._id,
     ownerId: team.owner,
-    members: team.members.map(member => studentInfo(identity.get(String(member)), showEmails)),
+    members: team.members.map(member => studentInfo(identity.get(String(member)), showEmails,
+      team.randomlyAssignedMembers?.some(id => sameId(id, member)))),
     placesLeft: placesLeft(project, team),
     status: !placesLeft(project, team) ? 'full' : summary.recruiting && team.recruiting ? 'open' : 'closed',
   });
@@ -144,7 +193,8 @@ router.get('/:projectId', studentOnly, handler(async (req, res) => {
     ? project.teams.filter(team => canRecruit(project, team))
       .map(team => ({
         ...teamView(team, false),
-        canApply: !team.applications.some(application => sameId(application.applicant, req.user._id)),
+        canApply: !team.applications.some(application =>
+          sameId(application.applicant, req.user._id) && blocksApplication(application)),
       }))
     : [];
   const myApplications = project.teams.flatMap(team => team.applications
@@ -165,8 +215,8 @@ router.get('/:projectId', studentOnly, handler(async (req, res) => {
           && enrolledIds.has(String(application.applicant)),
       }))
       : [],
-    availableTeammates: own ? [] : roster.filter(student =>
-      !sameId(student._id, req.user._id) && !assigned.has(String(student._id))).map(student => studentInfo(student)),
+    classmates: own ? [] : roster.filter(student => !sameId(student._id, req.user._id))
+      .map(student => ({ ...studentInfo(student), alreadyOnTeam: assigned.has(String(student._id)) })),
     myEmail: req.user.email,
   });
 }));
@@ -178,11 +228,13 @@ router.post('/:projectId/teams', studentOnly, handler(async (req, res) => {
   requireCondition(new Set(members.map(String)).size === members.length, 400, 'Each teammate can be added once.');
   const teamId = await editProject(objectId(req.params.projectId), async project => {
     requireCondition(members.length <= project.teamSize, 400, 'The roster exceeds the project team size.');
-    const enrolled = new Set((await enrolledStudents(project.courseOffering)).map(student => String(student._id)));
+    const enrolled = new Map((await enrolledStudents(project.courseOffering)).map(student => [String(student._id), student]));
     requireCondition(enrolled.has(String(req.user._id)), 403, 'You must be enrolled in this course offering.');
     for (const member of members) {
       requireCondition(enrolled.has(String(member)), 400, 'Every teammate must be enrolled in this course offering.');
-      requireCondition(!teamFor(project, member), 409, 'A selected teammate already belongs to a project team.');
+      requireCondition(!teamFor(project, member), 409, sameId(member, req.user._id)
+        ? 'You already belong to a team for this project.'
+        : enrolled.get(String(member)).fullName + ' is already in a team for this project.');
       for (const team of project.teams) closePending(team, member);
     }
     const team = project.teams.create({
@@ -201,10 +253,12 @@ router.post('/:projectId/teams/:teamId/applications', studentOnly, handler(async
     const team = project.teams.id(teamId);
     requireCondition(team && canRecruit(project, team), 409, 'This offer is closed.');
     requireCondition(!teamFor(project, req.user._id), 409, 'You already belong to a project team.');
-    requireCondition(!team.applications.some(application => sameId(application.applicant, req.user._id)),
-      409, 'You already applied to this team.');
-    const application = team.applications.create({ applicant: req.user._id });
-    team.applications.push(application);
+    const existing = team.applications.findLast(application => sameId(application.applicant, req.user._id)
+      && application.status !== 'withdrawn');
+    requireCondition(!blocksApplication(existing), 409, 'You already applied to this team.');
+    const application = existing || team.applications.create({ applicant: req.user._id });
+    if (existing) application.status = 'pending';
+    else team.applications.push(application);
     notify(project, team.owner, 'New team application', req.user.fullName + ' applied to your team for ' + project.title + '.');
     return application._id;
   }, { recruiting: true });
@@ -243,15 +297,59 @@ router.patch('/:projectId/teams/:teamId/applications/:applicationId', studentOnl
   res.json({ status });
 }));
 
+router.patch('/:projectId/teams/:teamId/applications/:applicationId/withdraw', studentOnly, handler(async (req, res) => {
+  const teamId = objectId(req.params.teamId);
+  const applicationId = objectId(req.params.applicationId);
+  await editProject(objectId(req.params.projectId), async project => {
+    await requireEnrollment(project, req.user);
+    const application = project.teams.id(teamId)?.applications.id(applicationId);
+    requireCondition(application && sameId(application.applicant, req.user._id), 404, 'Application not found.');
+    if (application.status === 'withdrawn') return;
+    requireCondition(application.status === 'pending', 409, 'Only pending applications can be withdrawn.');
+    application.status = 'withdrawn';
+  }, { recruiting: true });
+  res.json({ status: 'withdrawn' });
+}));
+
 router.patch('/:projectId/teams/:teamId/close', studentOnly, handler(async (req, res) => {
   const teamId = objectId(req.params.teamId);
   await editProject(objectId(req.params.projectId), async project => {
     await requireEnrollment(project, req.user);
     const team = ownedTeam(project, teamId, req.user);
     team.recruiting = false;
-    closePending(team);
   }, { recruiting: true });
   res.json({ recruiting: false });
+}));
+
+router.patch('/:projectId/teams/:teamId/reopen', studentOnly, handler(async (req, res) => {
+  const teamId = objectId(req.params.teamId);
+  await editProject(objectId(req.params.projectId), async project => {
+    await requireEnrollment(project, req.user);
+    const team = ownedTeam(project, teamId, req.user);
+    requireCondition(placesLeft(project, team) > 0, 409, 'This team is full.');
+    team.recruiting = true;
+  }, { recruiting: true });
+  res.json({ recruiting: true });
+}));
+
+router.delete('/:projectId/teams/:teamId/membership', studentOnly, handler(async (req, res) => {
+  const teamId = objectId(req.params.teamId);
+  await editProject(objectId(req.params.projectId), async project => {
+    await requireEnrollment(project, req.user);
+    const team = project.teams.id(teamId);
+    requireCondition(team && sameId(teamFor(project, req.user._id)?._id, teamId),
+      404, 'You are not a member of this team.');
+
+    team.members = team.members.filter(member => !sameId(member, req.user._id));
+    if (!team.members.length) {
+      team.deleteOne();
+      return;
+    }
+    if (sameId(team.owner, req.user._id)) team.owner = team.members[0];
+    const application = team.applications.find(item => sameId(item.applicant, req.user._id) && item.status === 'accepted');
+    if (application) application.status = 'closed';
+  }, { recruiting: true });
+  res.status(204).end();
 }));
 
 module.exports = router;

@@ -100,7 +100,7 @@ function App() {
 
       <Route element={<ProtectedRoute roles={['dr']} />}>
         <Route element={<AppShell />}>
-          <Route path="/teaching/projects" element={<CourseProjects />} />
+          <Route path="/teaching/projects" element={<Navigate to="/teaching" replace />} />
         </Route>
       </Route>
 

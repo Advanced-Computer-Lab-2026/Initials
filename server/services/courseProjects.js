@@ -67,13 +67,16 @@ function assignRemainingStudents(project, studentIds) {
   for (const team of project.teams) {
     const newMembers = remaining.slice(assignedCount, assignedCount + placesLeft(project, team));
     team.members.push(...newMembers);
+    team.randomlyAssignedMembers.push(...newMembers);
     assignedCount += newMembers.length;
     team.recruiting = false;
     closePending(team);
   }
   while (assignedCount < remaining.length) {
+    const members = remaining.slice(assignedCount, assignedCount + project.teamSize);
     project.teams.push({
-      members: remaining.slice(assignedCount, assignedCount + project.teamSize),
+      members,
+      randomlyAssignedMembers: members,
       recruiting: false,
     });
     assignedCount += project.teamSize;

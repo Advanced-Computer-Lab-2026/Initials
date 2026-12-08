@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import api from '../api/axios'
 import { useAuth } from '../context/AuthContext'
+import Icon from '../components/Icon'
 import { Badge, EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../components/ui'
 import './CourseProjects.css'
 
@@ -10,10 +11,16 @@ const inlineFeedback = { feedback: false }
 const deadlineText = value => new Date(value).toLocaleString(undefined, {
   dateStyle: 'medium', timeStyle: 'short',
 })
+function localDeadlineValue(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+const isFutureDeadline = value => value.getTime() > Date.now()
 const courseText = (code, name, term) => [code, name, term].filter(Boolean).join(' · ')
 const statusLabel = {
   open: 'Open', full: 'Full', closed: 'Closed',
-  pending: 'Pending', accepted: 'Accepted', rejected: 'Rejected',
+  pending: 'Pending', accepted: 'Accepted', rejected: 'Rejected', withdrawn: 'Withdrawn',
 }
 
 function useProjectData(load, version) {
@@ -31,49 +38,66 @@ function useProjectData(load, version) {
 }
 
 const loadProjects = async signal => (await api.get(endpoint, { signal })).data.projects
-const loadTeaching = async signal => (await api.get('/teaching/me', { signal })).data.courses
 
 function ProjectStatus({ project }) {
-  return <Badge tone={project.recruiting ? 'success' : 'neutral'}>
-    {project.finalizedAt ? 'Teams finalized' : project.recruiting ? 'Team formation open' : 'Finalizing teams'}
-  </Badge>
+  const status = project.finalizedAt ? 'finalized' : project.recruiting ? 'open' : 'finalizing'
+  return <span className={'project-status project-status-' + status}>
+    <Icon name={status === 'finalized' ? 'check' : status === 'open' ? 'users' : 'clock'} />
+    {status === 'finalized' ? 'Teams finalized' : status === 'open' ? 'Team formation open' : 'Finalizing teams'}
+  </span>
 }
 
-function InstructorProjects() {
-  const [params, setParams] = useSearchParams()
-  const [version, setVersion] = useState(0)
+function ProjectFacts({ project }) {
+  return <dl className="project-facts">
+    <div className="project-fact-size">
+      <Icon name="users" />
+      <div><dt>Team size</dt><dd>{project.teamSize} {project.teamSize === 1 ? 'student' : 'students'}</dd></div>
+    </div>
+    <div className="project-fact-deadline">
+      <Icon name="clock" />
+      <div><dt>Formation deadline</dt><dd><time dateTime={project.formationDeadline}>
+        {deadlineText(project.formationDeadline)}
+      </time></dd></div>
+    </div>
+  </dl>
+}
+
+export function InstructorCourseProject({ course, project, projectsReady, onSave }) {
+  const [formOpen, setFormOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [success, setSuccess] = useState('')
-  const teaching = useProjectData(loadTeaching, version)
-  const projects = useProjectData(loadProjects, version)
-  const courseId = teaching.data?.find(course => course.offeringId === params.get('course'))?.offeringId
-    || teaching.data?.[0]?.offeringId || ''
-  const visibleProjects = projects.data?.filter(project => project.courseOffering?._id === courseId)
-  const refresh = () => setVersion(value => value + 1)
+  const canEdit = course.isCurrentTerm && project?.recruiting
+  const canCreate = course.isCurrentTerm && projectsReady && !project
 
-  async function createProject(event) {
+  async function saveProject(event) {
     event.preventDefault()
-    const form = event.currentTarget
-    const values = new FormData(form)
+    if (!canEdit && !canCreate) return
+    const values = new FormData(event.currentTarget)
     const deadline = new Date(values.get('deadline'))
     setSuccess('')
-    if (!Number.isFinite(deadline.getTime()) || deadline <= new Date()) {
+    if (!isFutureDeadline(deadline)) {
       setError('Choose a team formation deadline in the future.')
+      return
+    }
+    if (deadline < new Date(course.termStart) || deadline > new Date(course.termEnd)) {
+      setError('Choose a deadline between the semester start and end.')
       return
     }
     setBusy(true)
     setError(null)
     try {
-      const { data } = await api.post(endpoint, {
-        courseOfferingId: courseId,
+      const fields = {
         title: values.get('title'),
         teamSize: Number(values.get('size')),
         formationDeadline: deadline.toISOString(),
-      }, inlineFeedback)
-      form.reset()
-      setSuccess(data.project.title + ' was created.')
-      refresh()
+      }
+      const { data } = project
+        ? await api.patch(endpoint + '/' + project.id, fields, inlineFeedback)
+        : await api.post(endpoint, { courseOfferingId: course.offeringId, ...fields }, inlineFeedback)
+      onSave(data.project)
+      setSuccess(data.project.title + (project ? ' was updated.' : ' was created.'))
+      setFormOpen(false)
     } catch (requestError) {
       setError(requestError)
     } finally {
@@ -81,49 +105,62 @@ function InstructorProjects() {
     }
   }
 
-  return <>
-    <PageHeader title="Course projects" />
-    {teaching.error ? <ErrorNotice error={teaching.error} title="Could not load your courses" onRetry={refresh} />
-      : !teaching.data ? <Loading label="Loading your courses…" />
-      : !teaching.data.length ? <EmptyState title="No assigned courses">Projects can be created for courses you teach.</EmptyState>
-      : <div className="project-layout">
-        <form className="panel project-panel" onSubmit={createProject}>
-          <h2>Create a project</h2>
-          {error && <ErrorNotice error={error} title="Could not create the project" />}
-          {success && <Notice tone="success">{success}</Notice>}
-          <fieldset disabled={busy} className="project-fields">
-            <label>Course offering
-              <select value={courseId} onChange={event => setParams({ course: event.target.value })}>
-                {teaching.data.map(course => <option key={course.offeringId} value={course.offeringId}>
-                  {courseText(course.courseCode, course.courseName, course.term)}
-                </option>)}
-              </select>
-            </label>
-            <label>Project title<input name="title" maxLength={120} required /></label>
-            <label>Students per team<input name="size" type="number" min={1} step={1} required /></label>
-            <label>Team formation deadline<input name="deadline" type="datetime-local" required />
-              <small>{Intl.DateTimeFormat().resolvedOptions().timeZone}</small>
-            </label>
-            <button className="btn btn-primary" type="submit">{busy ? 'Creating…' : 'Create project'}</button>
-          </fieldset>
-        </form>
-        <section className="panel project-panel" aria-label="Projects for the selected course">
-          <h2>Projects for this course</h2>
-          {projects.error ? <ErrorNotice error={projects.error} onRetry={refresh} />
-            : !visibleProjects ? <Loading label="Loading projects…" />
-            : !visibleProjects.length ? <EmptyState boxed={false} title="No projects for this course yet" />
-            : <ul className="project-list">{visibleProjects.map(project => <li key={project.id}>
-              <div><strong>{project.title}</strong><p>{project.teamSize} per team · {deadlineText(project.formationDeadline)}</p></div>
-              <ProjectStatus project={project} />
-            </li>)}</ul>}
-        </section>
-      </div>}
-  </>
+  function openForm() {
+    setFormOpen(true)
+    setError(null)
+    setSuccess('')
+  }
+
+  return <section className="course-project-inline" aria-label={course.courseCode + ' project'}>
+    {success && <Notice tone="success">{success}</Notice>}
+    <div className="course-project-row">
+      <div className="course-project-label">
+        <Icon name="records" />
+        <div>
+          <h3>{project?.title || 'Course project'}</h3>
+          {project ? <ProjectFacts project={project} />
+            : !course.isCurrentTerm && <small>Project setup is available in the current semester.</small>}
+        </div>
+      </div>
+      <div className="project-actions">
+        {project && <ProjectStatus project={project} />}
+        {!formOpen && (canEdit
+          ? <button type="button" className="btn btn-secondary btn-sm" onClick={openForm}>Edit project</button>
+          : !project && <button type="button" className="btn btn-secondary btn-sm"
+            disabled={!canCreate} onClick={openForm}>Add project</button>)}
+      </div>
+    </div>
+    {formOpen && <form className="course-project-form" onSubmit={saveProject}>
+      <h3>{project ? 'Edit project' : 'Add project'}</h3>
+      {error && <ErrorNotice error={error} title={project ? 'Could not save the project' : 'Could not create the project'} />}
+      <fieldset disabled={busy} className="project-fields">
+        <div className="course-project-inputs">
+          <label>Project title<input name="title" maxLength={120} defaultValue={project?.title} required /></label>
+          <label>Students per team<input name="size" type="number" min={1} step={1} defaultValue={project?.teamSize} required /></label>
+          <label>Team formation deadline<input name="deadline" type="datetime-local"
+            min={localDeadlineValue(course.termStart)} max={localDeadlineValue(course.termEnd)}
+            defaultValue={localDeadlineValue(project?.formationDeadline)} required />
+            <small>{course.termStart && course.termEnd
+              ? deadlineText(course.termStart) + ' to ' + deadlineText(course.termEnd) + ' · '
+              : ''}{Intl.DateTimeFormat().resolvedOptions().timeZone}</small>
+          </label>
+        </div>
+        <div className="project-actions">
+          <button className="btn btn-primary" type="submit">
+            {busy ? 'Saving…' : project ? 'Save changes' : 'Create project'}
+          </button>
+          <button className="btn btn-secondary" type="button" onClick={() => setFormOpen(false)}>Cancel</button>
+        </div>
+      </fieldset>
+    </form>}
+  </section>
 }
 
 function Roster({ members }) {
   return <ul className="project-list project-roster">{members.filter(Boolean).map(member => <li key={member.id}>
-    <div><strong>{member.fullName}</strong><p>{member.studentId}</p></div>
+    <div><div className="project-actions"><strong>{member.fullName}</strong>
+      {member.randomlyAssigned && <Badge tone="neutral">Randomly assigned</Badge>}
+    </div><p>{member.studentId}</p></div>
     {member.email && <a href={'mailto:' + member.email}>{member.email}</a>}
   </li>)}</ul>
 }
@@ -131,47 +168,52 @@ function Roster({ members }) {
 function TeamForm({ data, busy, post }) {
   const [selected, setSelected] = useState([])
   const [query, setQuery] = useState('')
-  const available = data.availableTeammates
-  const members = available.filter(person => selected.includes(person.id))
-  const places = data.project.teamSize - members.length - 1
-  const matches = query.trim() ? available.filter(person =>
+  const classmates = data.classmates
+  const members = classmates.filter(person => selected.includes(person.id))
+  const eligibleMembers = members.filter(person => !person.alreadyOnTeam)
+  const hasUnavailableMember = members.length !== eligibleMembers.length
+  const places = data.project.teamSize - eligibleMembers.length - 1
+  const matches = query.trim() ? classmates.filter(person =>
     !selected.includes(person.id)
     && [person.fullName, person.studentId].some(value => value?.toLowerCase().includes(query.trim().toLowerCase()))
   ).slice(0, 8) : []
 
   return <form className="panel project-panel" onSubmit={event => {
     event.preventDefault()
-    post(members.map(person => person.id))
+    if (!hasUnavailableMember) post(eligibleMembers.map(person => person.id))
   }}>
     <div className="project-heading">
       <h2>Form a team</h2>
-      <Badge tone="neutral">{members.length + 1}/{data.project.teamSize} members</Badge>
+      <Badge tone="neutral">{eligibleMembers.length + 1}/{data.project.teamSize} members</Badge>
     </div>
     <p>Your team includes you. Add any classmates who have already agreed to join.</p>
     <fieldset disabled={busy} className="project-fields">
-      {data.project.teamSize > 1 && <label>Find an existing teammate
+      {data.project.teamSize > 1 && <label>Add an existing teammate
         <input type="search" placeholder="Name or student ID" value={query}
-          onChange={event => setQuery(event.target.value)} disabled={places === 0} />
+          onChange={event => setQuery(event.target.value)} />
       </label>}
-      {query.trim() && places > 0 && (matches.length ? <ul className="project-list">
+      {query.trim() && (matches.length ? <ul className="project-list">
         {matches.map(person => <li key={person.id}>
           <span>{person.fullName} · {person.studentId}</span>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => {
+          {person.alreadyOnTeam ? <Badge tone="neutral">Already in a team</Badge>
+            : <button type="button" className="btn btn-secondary btn-sm" disabled={places === 0} onClick={() => {
             setSelected(previous => [...previous, person.id])
             setQuery('')
-          }} aria-label={'Add ' + person.fullName}>Add</button>
+          }} aria-label={'Add ' + person.fullName}>Add</button>}
         </li>)}
-      </ul> : <p>No available classmates match your search.</p>)}
+      </ul> : <p role="status">No classmates in this course match your search.</p>)}
       {members.length > 0 && <ul className="project-list" aria-label="Selected teammates">
         {members.map(person => <li key={person.id}>
-          <span>{person.fullName} · {person.studentId}</span>
+          <div><span>{person.fullName} · {person.studentId}</span>
+            {person.alreadyOnTeam && <p>Already in a team. Remove this classmate to continue.</p>}
+          </div>
           <button type="button" className="btn btn-secondary btn-sm"
             onClick={() => setSelected(previous => previous.filter(id => id !== person.id))}
             aria-label={'Remove ' + person.fullName}>Remove</button>
         </li>)}
       </ul>}
       <div className="project-actions">
-        <button type="submit" className="btn btn-primary">{places ? 'Post offer' : 'Create team'}</button>
+        <button type="submit" className="btn btn-primary" disabled={hasUnavailableMember}>{places ? 'Post offer' : 'Create team'}</button>
         <span>{places} {places === 1 ? 'place' : 'places'} left</span>
       </div>
     </fieldset>
@@ -186,6 +228,7 @@ function StudentProject({ projectId }) {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const [applyTo, setApplyTo] = useState(null)
+  const [confirmLeave, setConfirmLeave] = useState(false)
   const [success, setSuccess] = useState('')
   const url = endpoint + '/' + projectId
   const refresh = () => setVersion(value => value + 1)
@@ -213,6 +256,7 @@ function StudentProject({ projectId }) {
       await request()
       setSuccess(message)
       setApplyTo(null)
+      setConfirmLeave(false)
       refresh()
     } catch (requestError) {
       setError(requestError)
@@ -225,34 +269,59 @@ function StudentProject({ projectId }) {
   function retry() { setError(null); refresh() }
   if (!data) return error ? <ErrorNotice error={error} onRetry={retry} /> : <Loading label="Loading your project…" />
   const { project, myTeam, offers, myApplications, incomingApplications } = data
+  const canBrowse = project.recruiting && !myTeam
+  const activeTab = tab === 'browse' && !canBrowse ? 'team' : tab
   const teamUrl = myTeam && url + '/teams/' + myTeam.id
+  const canManageOffer = project.recruiting && myTeam?.placesLeft > 0 && myTeam.ownerId === (user.id || user._id)
+  const offerAction = myTeam?.status === 'open' ? 'close' : 'reopen'
+  const isOwner = myTeam?.ownerId === (user.id || user._id)
   return <>
     <section className="panel project-panel project-overview">
       <div className="project-heading"><h2>{project.title}</h2><ProjectStatus project={project} /></div>
-      <dl><div><dt>Team size</dt><dd>{project.teamSize} students</dd></div>
-        <div><dt>Formation deadline</dt><dd>{deadlineText(project.formationDeadline)}</dd></div></dl>
+      <ProjectFacts project={project} />
     </section>
     <nav className="project-tabs" aria-label="Project views">
-      {[['team', 'My team'], ['browse', 'Browse offers'], ['applications', 'Applications']].map(([id, label]) =>
-        <button key={id} type="button" className="btn btn-secondary" aria-pressed={tab === id}
+      {[['team', 'Team'], ...(canBrowse ? [['browse', 'Browse offers']] : []), ['applications', 'Applications']].map(([id, label]) =>
+        <button key={id} type="button" className="btn btn-secondary" aria-pressed={activeTab === id}
           onClick={() => { setTab(id); setApplyTo(null) }}>{label}</button>
       )}
     </nav>
     {error && <ErrorNotice error={error} onRetry={retry} />}
     {success && <Notice tone="success">{success}</Notice>}
-    {tab === 'team' && (myTeam ? <section className="panel project-panel">
+    {activeTab === 'team' && (myTeam ? <section className="panel project-panel">
       <div className="project-heading">
         <h2>Team roster</h2>
         <Badge tone={myTeam.status === 'full' ? 'success' : 'neutral'}>{statusLabel[myTeam.status]}</Badge>
       </div>
       <Roster members={myTeam.members} />
       {myTeam.status === 'open' && <p>{myTeam.placesLeft} {myTeam.placesLeft === 1 ? 'place' : 'places'} left</p>}
+      {project.recruiting && <div className="project-actions">
+        {canManageOffer && <button className="btn btn-secondary" type="button" disabled={busy}
+          onClick={() => change(() => api.patch(teamUrl + '/' + offerAction, {}, inlineFeedback),
+            offerAction === 'close' ? 'Offer closed.' : 'Offer reopened.')}>
+          {offerAction === 'close' ? 'Close offer' : 'Reopen offer'}
+        </button>}
+        {!confirmLeave && <button className="btn btn-secondary" type="button" disabled={busy}
+          onClick={() => setConfirmLeave(true)}>Leave team</button>}
+      </div>}
+      {project.recruiting && confirmLeave && <div className="project-fields">
+        <p>{isOwner && (myTeam.members.length === 1
+          ? 'Leaving will remove this team. '
+          : 'The next teammate on the roster will become the owner. ')}
+          You can join another team before the deadline.</p>
+        <div className="project-actions">
+          <button className="btn btn-primary" type="button" disabled={busy}
+            onClick={() => change(() => api.delete(teamUrl + '/membership', inlineFeedback), 'You left the team.')}>Confirm leave</button>
+          <button className="btn btn-secondary" type="button" disabled={busy}
+            onClick={() => setConfirmLeave(false)}>Cancel</button>
+        </div>
+      </div>}
     </section> : project.recruiting ? <TeamForm data={data} busy={busy} post={teammateIds =>
       change(() => api.post(url + '/teams', { teammateIds }, inlineFeedback), 'Your team was created.')
     } /> : <EmptyState title={project.finalizedAt ? 'No team assigned' : 'Team assignment is in progress'}>
       {project.finalizedAt ? 'Check with your instructor about your project team.' : 'Check back here for your team roster.'}
     </EmptyState>)}
-    {tab === 'browse' && (offers.length ? <div className="project-offers">{offers.map(offer => <section className="panel project-panel" key={offer.id}>
+    {activeTab === 'browse' && (offers.length ? <div className="project-offers">{offers.map(offer => <section className="panel project-panel" key={offer.id}>
       <div className="project-heading"><h2>{offer.members.find(member => member?.id === offer.ownerId)?.fullName || 'Project'}’s team</h2>
         <Badge tone="success">{offer.placesLeft} {offer.placesLeft === 1 ? 'place' : 'places'} left</Badge></div>
       <Roster members={offer.members} />
@@ -265,11 +334,11 @@ function StudentProject({ projectId }) {
           <button className="btn btn-secondary" type="button" onClick={() => setApplyTo(null)}>Cancel</button>
         </div>
       </div> : <button className="btn btn-primary" type="button" disabled={busy} onClick={() => setApplyTo(offer.id)}>Apply</button>
-        : <Badge tone="neutral">{statusLabel[myApplications.find(application => application.teamId === offer.id)?.status] || 'Applied'}</Badge>}
-    </section>)}</div> : <EmptyState title={myTeam ? 'You already have a team' : 'No open offers'}>
-      {myTeam ? 'Open My team to see your roster.' : project.recruiting ? 'You can form a team while recruiting is open.' : 'Team formation has ended.'}
+        : <Badge tone="neutral">{statusLabel[myApplications.findLast(application => application.teamId === offer.id)?.status] || 'Applied'}</Badge>}
+    </section>)}</div> : <EmptyState title="No open offers">
+      You can form a team from the Team view.
     </EmptyState>)}
-    {tab === 'applications' && <div className="project-layout">
+    {activeTab === 'applications' && <div className="project-layout">
       <section className="panel project-panel">
         <h2>Incoming applications</h2>
         {!incomingApplications.length ? <EmptyState boxed={false} title="No incoming applications" />
@@ -282,8 +351,6 @@ function StudentProject({ projectId }) {
                 }>{status === 'accepted' ? 'Accept' : 'Reject'}</button>
             )}</div> : <Badge tone="neutral">{statusLabel[application.status]}</Badge>}
           </li>)}</ul>}
-        {myTeam?.status === 'open' && myTeam.ownerId === (user.id || user._id) && <button className="btn btn-secondary"
-          type="button" disabled={busy} onClick={() => change(() => api.patch(teamUrl + '/close', {}, inlineFeedback), 'Offer closed.')}>Close offer</button>}
       </section>
       <section className="panel project-panel">
         <h2>My applications</h2>
@@ -293,7 +360,13 @@ function StudentProject({ projectId }) {
             const owner = offer?.members.find(member => member?.id === offer.ownerId)
             return <li key={application.id}>
               <strong>{owner ? owner.fullName + '’s team' : 'Application ' + (index + 1)}</strong>
-              <Badge tone={application.status === 'accepted' ? 'success' : 'neutral'}>{statusLabel[application.status]}</Badge>
+              <div className="project-actions">
+                <Badge tone={application.status === 'accepted' ? 'success' : 'neutral'}>{statusLabel[application.status]}</Badge>
+                {project.recruiting && application.status === 'pending' && <button className="btn btn-secondary btn-sm"
+                  type="button" disabled={busy} onClick={() => change(() => api.patch(
+                    url + '/teams/' + application.teamId + '/applications/' + application.id + '/withdraw',
+                    {}, inlineFeedback), 'Application withdrawn.')}>Withdraw</button>}
+              </div>
             </li>
           })}</ul>}
       </section>
@@ -311,7 +384,7 @@ function StudentProjects() {
   const projects = data?.filter(project => project.courseOffering?._id === courseId) || []
   const project = projects.find(item => item.id === params.get('project')) || projects[0]
   return <>
-    <PageHeader title="My team" />
+    <PageHeader title="Course projects" />
     {error ? <ErrorNotice error={error} title="Could not load your projects" onRetry={() => setVersion(value => value + 1)} />
       : !data ? <Loading label="Loading your projects…" />
       : !project ? <EmptyState title="No course projects yet">Projects appear here when an instructor creates one for a course you are enrolled in.</EmptyState>
@@ -334,8 +407,5 @@ function StudentProjects() {
 }
 
 export default function CourseProjects() {
-  const { user } = useAuth()
-  return <div className="page project-page">
-    {user.role === 'dr' ? <InstructorProjects /> : <StudentProjects />}
-  </div>
+  return <div className="page project-page"><StudentProjects /></div>
 }

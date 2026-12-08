@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import api from '../api/axios'
 import DataTable from '../components/DataTable'
 import PaginatedList from '../components/PaginatedList'
 import '../styles/AdvisorPortal.css'
 import { Badge, EmptyState, ErrorNotice, Loading, PageHeader } from '../components/ui'
+import { InstructorCourseProject } from './CourseProjects'
 
 const TYPE_LABELS = { lecture: 'Lecture', tutorial: 'Tutorial', lab: 'Lab' }
 const DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']
@@ -16,6 +16,10 @@ export default function MyCourses() {
   const [courses, setCourses] = useState(null)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
+  const [projects, setProjects] = useState(null)
+  const [projectError, setProjectError] = useState(null)
+  const [projectReload, setProjectReload] = useState(0)
+  const isInstructor = user.role === 'dr'
 
   useEffect(() => {
     const controller = new AbortController()
@@ -25,9 +29,44 @@ export default function MyCourses() {
     return () => controller.abort()
   }, [reload])
 
+  useEffect(() => {
+    if (!isInstructor) return
+    let activeRequest
+    function loadProjects() {
+      activeRequest?.abort()
+      const controller = new AbortController()
+      activeRequest = controller
+      api.get('/course-projects', { signal: controller.signal })
+        .then(({ data }) => {
+          if (controller.signal.aborted) return
+          setProjects(data.projects)
+          setProjectError(null)
+        })
+        .catch(err => { if (!controller.signal.aborted) setProjectError(err) })
+    }
+    loadProjects()
+    window.addEventListener('focus', loadProjects)
+    const refresh = window.setInterval(() => {
+      if (!document.hidden) loadProjects()
+    }, 30_000)
+    return () => {
+      activeRequest?.abort()
+      window.removeEventListener('focus', loadProjects)
+      window.clearInterval(refresh)
+    }
+  }, [isInstructor, projectReload])
+
+  const projectOfferingId = project => project.courseOffering?._id || project.courseOffering
+  function saveProject(project) {
+    setProjects(previous => [...(previous || []).filter(item => item.id !== project.id), project])
+    setProjectReload(value => value + 1)
+  }
+
   return (
     <div className="page advisor-portal">
       <PageHeader title="My courses" />
+      {projectError && <ErrorNotice error={projectError} title="Could not load course projects"
+        onRetry={() => setProjectReload(value => value + 1)} />}
 
       {error ? <ErrorNotice error={error} title="Your courses could not be loaded" onRetry={() => { setCourses(null); setReload((value) => value + 1) }} />
         : !courses ? <Loading label="Loading your courses…" />
@@ -44,11 +83,6 @@ export default function MyCourses() {
                   </div>
                   <Badge tone={course.isPublished ? 'success' : 'neutral'}>{course.isPublished ? 'Published' : 'Draft'}</Badge>
                 </summary>
-                {user.role === 'dr' && (
-                  <div className="panel-body">
-                    <Link className="btn btn-secondary" to={'/teaching/projects?course=' + course.offeringId}>Course projects</Link>
-                  </div>
-                )}
                 {course.sessions.length === 0 ? (
                   <EmptyState boxed={false} title="No sessions assigned to you yet">You’re on this course’s teaching team, but none of its sessions has your name on it.</EmptyState>
                 ) : (
@@ -65,6 +99,9 @@ export default function MyCourses() {
                     ))}</tbody>
                   </DataTable>
                 )}
+                {isInstructor && <InstructorCourseProject course={course}
+                  project={projects?.find(project => projectOfferingId(project) === course.offeringId)}
+                  projectsReady={Boolean(projects) && !projectError} onSave={saveProject} />}
               </details>
             ))}
           </PaginatedList>

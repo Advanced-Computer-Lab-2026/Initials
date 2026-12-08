@@ -60,7 +60,7 @@ async function getTeachingFor(user) {
 
   const offerings = await CourseOffering.find({ instructors: entry._id })
     .populate('course', 'courseCode name creditHours')
-    .populate('term', 'season academicYear termStart')
+    .populate('term', 'season academicYear termStart termEnd isCurrent')
     .populate('slots')
     .lean();
 
@@ -72,6 +72,9 @@ async function getTeachingFor(user) {
       courseName: offering.course?.name || '',
       creditHours: offering.course?.creditHours ?? null,
       term: offering.term ? `${offering.term.season} ${offering.term.academicYear}` : '',
+      isCurrentTerm: offering.term?.isCurrent === true,
+      termStart: offering.term?.termStart,
+      termEnd: offering.term?.termEnd,
       isPublished: !!offering.isPublished,
       sessions: (offering.slots || [])
         .filter((slot) => String(slot.instructor || '') === String(entry._id))

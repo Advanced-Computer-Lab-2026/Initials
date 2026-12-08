@@ -1,7 +1,47 @@
-.project-page {
+.page.project-page {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-3);
   align-content: start;
+  max-width: none;
+}
+
+.project-page > .page-header { margin-bottom: var(--space-2); }
+
+.course-project-inline {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+}
+
+.course-project-row,
+.course-project-label {
+  display: flex;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.course-project-row { align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.course-project-label { align-items: flex-start; }
+.course-project-label > svg { width: 1.1rem; height: 1.1rem; flex: none; margin-top: .125rem; color: var(--accent); }
+.course-project-label > div { min-width: 0; overflow-wrap: anywhere; }
+.course-project-inline h3 { margin: 0; font-size: .95rem; }
+.course-project-inline small { color: var(--text-muted); }
+.course-project-inline .project-facts { margin-top: .2rem; }
+.course-project-inline .project-facts > div { font-size: .8rem; }
+
+.course-project-form,
+.course-project-inputs {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.course-project-form { padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
+
+.course-project-inputs {
+  grid-template-columns: minmax(0, 1.25fr) minmax(8rem, .65fr) minmax(0, 1fr);
+  align-items: start;
 }
 
 .project-layout,
@@ -14,8 +54,8 @@
 
 .project-panel {
   display: grid;
-  gap: 1rem;
-  padding: clamp(1rem, 2vw, 1.5rem);
+  gap: var(--space-3);
+  padding: var(--space-4);
   min-width: 0;
   align-content: start;
   justify-items: start;
@@ -26,20 +66,50 @@
 .project-panel p { margin: 0; }
 
 .project-overview {
-  border-inline-start: 4px solid var(--accent);
+  gap: var(--space-3);
 }
 
-.project-overview dl {
+.project-overview h2 { overflow-wrap: anywhere; }
+
+.project-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: .75rem 2rem;
+  gap: .35rem 1.25rem;
   margin: 0;
 }
 
-.project-overview dt,
+.project-facts > div {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  min-width: 0;
+  font-size: .875rem;
+}
+
+.project-facts > div > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: .1rem .35rem; }
+.project-facts svg,
+.project-status svg { width: .9rem; height: .9rem; flex: none; }
+.project-fact-size svg { color: var(--accent); }
+.project-fact-deadline svg { color: var(--warning); }
+.project-facts dt { color: var(--text-muted); }
+.project-facts dd { margin: 0; font-weight: 600; }
+
+.project-status {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .25rem .55rem;
+  border-radius: 999px;
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+.project-status-open { color: var(--success); background: var(--success-soft); }
+.project-status-finalizing { color: var(--warning); background: var(--warning-soft); }
+.project-status-finalized { color: var(--accent); background: var(--accent-soft); }
+
 .project-list p,
 .project-fields small { color: var(--text-muted); }
-.project-overview dd { margin: .2rem 0 0; font-weight: 600; }
 
 .project-fields,
 .project-selectors label,
@@ -111,5 +181,5 @@
 .project-roster a { color: var(--accent); text-decoration: underline; }
 
 @media (max-width: 780px) {
-  .project-layout, .project-offers { grid-template-columns: 1fr; }
+  .project-layout, .project-offers, .course-project-inputs { grid-template-columns: minmax(0, 1fr); }
 }

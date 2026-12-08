@@ -7,7 +7,7 @@ const applicationSchema = new Schema({
   applicant: studentRef,
   status: {
     type: String,
-    enum: ['pending', 'accepted', 'rejected', 'closed'],
+    enum: ['pending', 'accepted', 'rejected', 'closed', 'withdrawn'],
     default: 'pending',
   },
 }, { timestamps: true });
@@ -15,6 +15,7 @@ const applicationSchema = new Schema({
 const teamSchema = new Schema({
   owner: { ...studentRef, required: false },
   members: [studentRef],
+  randomlyAssignedMembers: [studentRef],
   recruiting: { type: Boolean, default: true },
   applications: [applicationSchema],
 });
@@ -36,7 +37,7 @@ const courseProjectSchema = new Schema({
   pendingNotifications: [notificationSchema],
 }, { timestamps: true, optimisticConcurrency: true });
 
-courseProjectSchema.index({ courseOffering: 1 });
+courseProjectSchema.index({ courseOffering: 1 }, { unique: true, name: 'one_project_per_course_offering' });
 courseProjectSchema.index({ finalizedAt: 1, formationDeadline: 1 });
 
 module.exports = mongoose.model('CourseProject', courseProjectSchema);
