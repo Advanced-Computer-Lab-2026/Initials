@@ -113,6 +113,7 @@ export function navigationFor(user) {
         { name: 'Registered courses', path: '/student/courses', icon: 'book', description: 'Your courses this term and where each session meets.' },
         ...(advising ? [{ name: 'Scheduling preferences', path: '/scheduling-preferences', icon: 'sliders', description: 'Tell your advisor which days and times suit you.' }] : []),
         ...(advising ? [{ name: 'Slot-change requests', path: '/student/slot-change-requests', icon: 'swap', description: 'Review or withdraw a pending request to change a course slot.' }] : []),
+        { name: 'Career Path', path: '/career-path', icon: 'layers', description: 'Find electives that match your career goals and skills.' },
       ],
     })
     if (!advising) {
@@ -167,10 +168,10 @@ export function navigationFor(user) {
   ])
   if (user.role === 'student') regroup(advising ? [
     ['Classes & scheduling', ['/student/schedule', '/student/courses', '/scheduling-preferences', '/student/slot-change-requests']],
-    ['Studies & advising', ['/academic-records', '/graduation-plan']],
+    ['Studies & advising', ['/academic-records', '/graduation-plan', '/career-path']],
     ['Extra hours & payments', ['/student/extra-hours', '/payments', '/wallet']],
   ] : [
-    ['My classes', ['/student/schedule', '/student/courses', '/student/swap-request']],
+    ['My classes', ['/student/schedule', '/student/courses', '/student/swap-request', '/career-path']],
   ])
 
   return {

@@ -24,6 +24,7 @@ const AdvisingStudents = lazy(() => import('./pages/AdvisingStudents'))
 const StaffSlotChangeRequests = lazy(() => import('./pages/StaffSlotChangeRequests'))
 const AdvisorsPage = lazy(() => import('./pages/AdvisorsPage'))
 const MyCourses = lazy(() => import('./pages/MyCourses'))
+const CareerPathPage = lazy(() => import('./pages/CareerPathPage'))
 const Wallet = lazy(() => import('./pages/Wallet'))
 const ExtraHoursPayments = lazy(() => import('./pages/ExtraHoursPayments'))
 const ExtraHoursFinancialRecordsPage = lazy(() => import('./pages/ExtraHoursFinancialRecordsPage'))
@@ -120,6 +121,7 @@ function App() {
           <Route path="/payments" element={<AdvisingStudentOnly><ExtraHoursPayments /></AdvisingStudentOnly>} />
           <Route path="/student/extra-hours" element={<AdvisingStudentOnly><MyExtraHours /></AdvisingStudentOnly>} />
           <Route path="/scheduling-preferences" element={<SchedulingPreferences />} />
+          <Route path="/career-path" element={<CareerPathPage />} />
           {studentScheduleRoutes}
           {studentGroupCRoutes}
         </Route>

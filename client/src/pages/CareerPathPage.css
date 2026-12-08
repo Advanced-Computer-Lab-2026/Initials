@@ -1,0 +1,34 @@
+/* Two columns on a wide screen (choices, then results), one column on a narrow one. */
+.career-layout { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.career-selection { display: grid; gap: var(--space-5); }
+.career-results { min-width: 0; }
+
+.career-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.career-fieldset legend { margin-bottom: var(--space-3); padding: 0; font-size: 0.9375rem; font-weight: 650; }
+
+.career-path-list { display: grid; gap: var(--space-2); }
+.career-path-option { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-input); cursor: pointer; }
+.career-path-option input { margin-top: 4px; accent-color: var(--accent); }
+.career-path-option strong { display: block; font-size: 0.875rem; }
+.career-path-option small { display: block; color: var(--text-muted); font-size: 0.8125rem; }
+.career-path-option:hover { border-color: var(--accent); }
+.career-path-option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.career-path-option:has(input:focus-visible), .career-fieldset .choice:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.career-save { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.career-save .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.career-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--space-3); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+.career-card { display: grid; align-content: start; gap: var(--space-3); padding: var(--space-4); }
+.career-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.career-card h3 { margin: 2px 0 0; font-size: 1rem; font-weight: 650; }
+.career-code { color: var(--text-muted); font-size: 0.8125rem; font-weight: 600; }
+.career-card .chip-row { margin: 0; }
+.career-explanation { margin: 0; color: var(--text-muted); font-size: 0.875rem; }
+.career-missing { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--warning-soft); color: var(--warning); font-size: 0.8125rem; }
+
+.career-footnote { margin: var(--space-6) 0 0; color: var(--text-muted); font-size: 0.8125rem; }
+
+@media (max-width: 900px) {
+  .career-layout { grid-template-columns: minmax(0, 1fr); }
+}
