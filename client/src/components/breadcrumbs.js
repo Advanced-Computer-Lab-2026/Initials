@@ -19,6 +19,8 @@ const extraPages = [
   ['/coordinator/tutorials/:templateId/edit', '/coordinator/groups', 'Groups and tutorials', 'Edit tutorial'],
   ['/advisor/graduation-plans/new', '/advisor/graduation-plans', 'Graduation plans', 'New graduation plan'],
   ['/advisor/graduation-plans/:planId', '/advisor/graduation-plans', 'Graduation plans', 'Edit graduation plan'],
+  ['/evaluations/new', '/evaluations', 'Evaluations', 'New evaluation'],
+  ['/evaluations/:id', '/evaluations', 'Evaluations', 'Evaluation'],
 ]
 
 export function buildBreadcrumbs(pathname, user) {

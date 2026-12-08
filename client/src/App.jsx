@@ -13,6 +13,7 @@ import { studentScheduleRoutes, coordinatorScheduleRoutes } from './features/sch
 
 import './styles/TermControls.css'
 import { advisorGroupCRoutes, coordinatorGroupCRoutes, studentGroupCRoutes } from './features/group-c/routes.jsx'
+import { evaluationRoutes } from './features/evaluations/routes.jsx'
 
 const Login = lazy(() => import('./pages/Login'))
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
@@ -94,6 +95,12 @@ function App() {
       <Route element={<ProtectedRoute roles={['ta', 'dr']} />}>
         <Route element={<AppShell />}>
           <Route path="/teaching" element={<MyCourses />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute roles={['student', 'ta', 'dr']} />}>
+        <Route element={<AppShell />}>
+          {evaluationRoutes}
         </Route>
       </Route>
 

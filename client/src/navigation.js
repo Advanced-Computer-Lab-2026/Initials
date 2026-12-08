@@ -86,6 +86,7 @@ export function navigationFor(user) {
       hint: 'The courses and sessions you teach.',
       items: [
         { name: 'My courses', path: '/teaching', icon: 'book', description: 'The courses you are on and the sessions you teach.' },
+        { name: 'Evaluations', path: '/evaluations', icon: 'clock', description: 'Open evaluation slots for a course and see which teams booked.' },
       ],
     })
   }
@@ -113,6 +114,7 @@ export function navigationFor(user) {
         { name: 'Registered courses', path: '/student/courses', icon: 'book', description: 'Your courses this term and where each session meets.' },
         ...(advising ? [{ name: 'Scheduling preferences', path: '/scheduling-preferences', icon: 'sliders', description: 'Tell your advisor which days and times suit you.' }] : []),
         ...(advising ? [{ name: 'Slot-change requests', path: '/student/slot-change-requests', icon: 'swap', description: 'Review or withdraw a pending request to change a course slot.' }] : []),
+        { name: 'Evaluations', path: '/evaluations', icon: 'clock', description: 'Register your project team and book an evaluation slot.' },
       ],
     })
     if (!advising) {
@@ -162,15 +164,15 @@ export function navigationFor(user) {
     ['Requests & approvals', ['/coordinator/slot-change-requests', '/coordinator/mandatory-removals', '/coordinator/extra-hours', '/coordinator/exit-exams']],
   ])
   if (user.role === 'ta' && user.inAdvisingSystem) regroup([
-    ['Students & teaching', ['/advisor/students', '/teaching', '/advisor/graduation-plans']],
+    ['Students & teaching', ['/advisor/students', '/teaching', '/evaluations', '/advisor/graduation-plans']],
     ['Requests', ['/advisor/requests', '/advisor/extra-hours', '/advisor/slot-change-requests']],
   ])
   if (user.role === 'student') regroup(advising ? [
-    ['Classes & scheduling', ['/student/schedule', '/student/courses', '/scheduling-preferences', '/student/slot-change-requests']],
+    ['Classes & scheduling', ['/student/schedule', '/student/courses', '/evaluations', '/scheduling-preferences', '/student/slot-change-requests']],
     ['Studies & advising', ['/academic-records', '/graduation-plan']],
     ['Extra hours & payments', ['/student/extra-hours', '/payments', '/wallet']],
   ] : [
-    ['My classes', ['/student/schedule', '/student/courses', '/student/swap-request']],
+    ['My classes', ['/student/schedule', '/student/courses', '/evaluations', '/student/swap-request']],
   ])
 
   return {

@@ -1,0 +1,92 @@
+import { useState } from 'react'
+import Icon from '../../components/Icon'
+import { toMinutes } from './cairoFormat'
+
+const nextDay = (day) => {
+  if (!day) return ''
+  const date = new Date(`${day}T12:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + 1)
+  return date.toISOString().slice(0, 10)
+}
+
+export const emptyWindow = () => ({ date: '', startTime: '10:00', endTime: '13:00' })
+
+// How many slots the windows produce per room, the same way the server counts them
+// (a last piece shorter than the slot length is dropped).
+export function slotsPerRoom(windows, slotMinutes) {
+  const length = Number(slotMinutes)
+  if (!Number.isInteger(length) || length < 5) return 0
+  return windows.reduce((sum, w) => {
+    if (!w.date || !w.startTime || !w.endTime) return sum
+    const span = toMinutes(w.endTime) - toMinutes(w.startTime)
+    return sum + (span > 0 ? Math.floor(span / length) : 0)
+  }, 0)
+}
+
+export function windowProblem(windows) {
+  if (windows.length === 0) return 'Add at least one day.'
+  const bad = windows.find((w) => !w.date || !w.startTime || !w.endTime)
+  if (bad) return 'Every day needs a date, a start time and an end time.'
+  const backwards = windows.find((w) => w.startTime >= w.endTime)
+  if (backwards) return `On ${backwards.date} the end time must be after the start time.`
+  return ''
+}
+
+// Days with a start and end time, in Cairo time.
+export function WindowsEditor({ windows, onChange, disabled, idPrefix = 'window' }) {
+  const update = (index, patch) => onChange(windows.map((w, i) => (i === index ? { ...w, ...patch } : w)))
+  const addDay = () => {
+    const last = windows[windows.length - 1]
+    onChange([...windows, last ? { ...last, date: nextDay(last.date) } : emptyWindow()])
+  }
+  return (
+    <fieldset className="eval-fieldset" disabled={disabled}>
+      <legend className="field-label">Days and times (Cairo time)</legend>
+      <div className="eval-windows">
+        {windows.map((w, index) => (
+          <div className="eval-window-row" key={index}>
+            <label className="field" htmlFor={`${idPrefix}-date-${index}`}><span className="field-label">Date</span>
+              <input id={`${idPrefix}-date-${index}`} type="date" required value={w.date} onChange={(e) => update(index, { date: e.target.value })} />
+            </label>
+            <label className="field" htmlFor={`${idPrefix}-start-${index}`}><span className="field-label">From</span>
+              <input id={`${idPrefix}-start-${index}`} type="time" required value={w.startTime} onChange={(e) => update(index, { startTime: e.target.value })} />
+            </label>
+            <label className="field" htmlFor={`${idPrefix}-end-${index}`}><span className="field-label">To</span>
+              <input id={`${idPrefix}-end-${index}`} type="time" required value={w.endTime} onChange={(e) => update(index, { endTime: e.target.value })} />
+            </label>
+            <button type="button" className="icon-button" aria-label={`Remove day ${index + 1}`} disabled={windows.length === 1} onClick={() => onChange(windows.filter((_, i) => i !== index))}>
+              <Icon name="close" />
+            </button>
+          </div>
+        ))}
+      </div>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={addDay}><Icon name="plus" />Add a day</button>
+    </fieldset>
+  )
+}
+
+// Room codes as removable chips. Enter or comma adds the typed room.
+export function RoomsEditor({ rooms, onChange, disabled, id = 'eval-rooms' }) {
+  const [draft, setDraft] = useState('')
+  const add = () => {
+    const added = draft.split(',').map((room) => room.trim().toUpperCase()).filter(Boolean)
+    if (added.length) onChange([...new Set([...rooms, ...added])])
+    setDraft('')
+  }
+  return (
+    <div className="field">
+      <label className="field-label" htmlFor={id}>Rooms</label>
+      <div className="eval-chip-input">
+        {rooms.map((room) => (
+          <span className="eval-chip" key={room}>{room}
+            <button type="button" aria-label={`Remove room ${room}`} disabled={disabled} onClick={() => onChange(rooms.filter((r) => r !== room))}><Icon name="close" /></button>
+          </span>
+        ))}
+        <input id={id} value={draft} disabled={disabled} placeholder={rooms.length ? 'Add another room' : 'e.g. C7.301'}
+          onChange={(e) => setDraft(e.target.value)} onBlur={add}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add() } else if (e.key === 'Backspace' && !draft && rooms.length) onChange(rooms.slice(0, -1)) }} />
+      </div>
+      <p className="field-hint">Each room gets its own set of slots. Times when a room has a class are skipped automatically.</p>
+    </div>
+  )
+}

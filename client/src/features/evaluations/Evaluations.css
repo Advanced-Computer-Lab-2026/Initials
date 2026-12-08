@@ -1,0 +1,464 @@
+/* Feature 5: team evaluation scheduling pages. */
+.evaluations-page > * + *:not(.page-header) { margin-top: 20px; }
+.evaluations-page .page-header { margin-bottom: 4px; }
+
+/* ---------- Create form ---------- */
+.eval-create { display: grid; gap: 20px; }
+.eval-create .form-actions { margin-top: 0; }
+
+.eval-slot-setup { display: grid; gap: 22px; }
+.eval-slot-length { max-width: 220px; }
+
+.eval-fieldset {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.eval-fieldset legend { margin-bottom: 8px; padding: 0; }
+.eval-windows { display: grid; gap: 10px; width: 100%; }
+
+.eval-window-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.3fr) minmax(110px, 1fr) minmax(110px, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  max-width: 640px;
+}
+
+.eval-preview {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--accent-soft);
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.eval-preview strong {
+  color: var(--accent);
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* Chip input for rooms and student IDs */
+.eval-chip-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-input);
+  cursor: text;
+}
+
+.eval-chip-input:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.eval-chip-input input {
+  flex: 1 1 140px;
+  min-width: 120px;
+  min-height: 30px;
+  padding: 2px 6px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.eval-chip-input input:focus { outline: none; box-shadow: none; }
+
+.eval-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  animation: eval-chip-in 220ms var(--ease-out);
+}
+
+.eval-chip.is-fixed { padding-right: 10px; background: var(--bg-raised); color: var(--text-muted); }
+
+.eval-chip button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+
+.eval-chip button:hover:not(:disabled) { background: color-mix(in srgb, currentColor 15%, transparent); }
+.eval-chip svg { width: 12px; height: 12px; }
+
+@keyframes eval-chip-in { from { opacity: 0; transform: scale(0.85); } }
+
+/* ---------- Shared pieces ---------- */
+.eval-section { display: grid; gap: 14px; }
+
+.eval-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.eval-section-header h2 { margin: 0 0 8px; font-size: 1.0625rem; font-weight: 650; }
+.eval-section-header p { margin: 0; }
+
+.eval-detail-eyebrow {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.eval-detail-title {
+  margin: 4px 0 18px;
+  font-size: 1.625rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.eval-detail-title span { color: var(--text-muted); font-size: 1.0625rem; font-weight: 500; }
+
+.eval-detail-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+}
+
+.eval-detail-state svg { width: 18px; height: 18px; flex-shrink: 0; }
+.eval-detail-state.is-free { background: var(--success-soft); color: var(--success); }
+.eval-detail-state.is-yours { background: var(--warning-soft); color: var(--warning); }
+.eval-detail-state.is-busy { background: var(--bg-raised); color: var(--text-muted); }
+.eval-detail-state.is-taken { background: var(--danger-soft); color: var(--danger); }
+
+.eval-offered { margin: -10px 0 14px; }
+
+.eval-busy-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.eval-busy-list li {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-raised);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.eval-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  font-size: 0.875rem;
+}
+
+.eval-confirm span { flex: 1 1 220px; }
+
+.eval-members {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.eval-members li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.eval-members li > span:last-child { display: grid; min-width: 0; }
+.eval-member-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.eval-members small { color: var(--text-muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
+
+.eval-avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.eval-hint { margin-top: 12px; }
+
+/* ---------- Student page ---------- */
+.eval-booked-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--chrome-bg);
+  color: var(--chrome-text);
+}
+
+.eval-booked-banner svg { width: 26px; height: 26px; color: #f4d06f; }
+.eval-booked-banner p { margin: 0; color: var(--chrome-muted); font-size: 0.8125rem; }
+.eval-booked-banner strong { font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
+
+.eval-steps {
+  display: grid;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.eval-steps > li { transition: opacity 240ms ease; }
+.eval-steps > li.is-locked { opacity: 0.6; }
+
+.eval-team-form .form-actions { margin-top: 16px; }
+
+/* ---------- Staff dashboard ---------- */
+.eval-stats { border-top: 0; }
+.eval-stats dd { font-variant-numeric: tabular-nums; }
+.eval-stats dd small { color: var(--text-muted); font-size: 0.875rem; font-weight: 500; }
+
+.eval-cancel {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.eval-cancel .field { width: 100%; }
+.eval-offer { width: 100%; }
+.eval-offer .field-hint { margin: -4px 0 2px; }
+.eval-offer-list { display: grid; gap: 6px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.eval-offer-list label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+.eval-offer-list label:hover { border-color: var(--accent); }
+.eval-offer-list label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.eval-offer-list input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+
+.eval-two-col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  align-items: start;
+  gap: 20px;
+}
+
+.eval-team-list { margin: 0; padding: 0; list-style: none; }
+
+.eval-team-list li {
+  display: grid;
+  gap: 2px;
+  padding: 12px 22px;
+}
+
+.eval-team-list li + li { border-top: 1px solid var(--border-subtle); }
+.eval-team-list span { color: var(--text-muted); font-size: 0.875rem; }
+.eval-scroll { max-height: 320px; overflow-y: auto; }
+
+.eval-add-slots summary { cursor: pointer; list-style: none; }
+.eval-add-slots summary::-webkit-details-marker { display: none; }
+.eval-add-slots summary svg { width: 18px; height: 18px; color: var(--accent); transition: transform 200ms var(--ease-out); }
+.eval-add-slots[open] summary svg { transform: rotate(45deg); }
+.eval-add-slots:not([open]) summary { border-bottom: 0; }
+
+/* ---------- List page (students) ---------- */
+.eval-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.eval-card {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  height: 100%;
+  padding: 20px 44px 20px 22px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 160ms ease, transform 200ms var(--ease-out), box-shadow 200ms ease;
+}
+
+.eval-card:hover { border-color: var(--accent); box-shadow: var(--shadow-card); transform: translateY(-2px); }
+.eval-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.eval-card strong { font-size: 1.0625rem; }
+.eval-card .badge { margin-top: 6px; }
+
+.eval-card-course {
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+}
+
+.eval-card-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.eval-card-meta svg { width: 15px; height: 15px; }
+
+.eval-card-arrow {
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  width: 18px;
+  height: 18px;
+  color: var(--text-muted);
+  transform: translateY(-50%);
+  transition: transform 200ms var(--ease-out), color 160ms ease;
+}
+
+.eval-card:hover .eval-card-arrow { color: var(--accent); transform: translate(3px, -50%); }
+
+/* ---------- Empty state with illustration ---------- */
+.eval-empty { gap: 8px; padding: 36px 24px 44px; }
+.eval-empty strong { font-size: 1.0625rem; }
+
+.eval-ill { width: min(300px, 100%); height: auto; margin-bottom: 8px; overflow: visible; }
+.eval-ill-ground { fill: var(--accent-soft); }
+.eval-ill-card { fill: var(--bg-surface); stroke: var(--border); stroke-width: 1.5; }
+.eval-ill-header { fill: var(--accent); }
+.eval-ill-ring { fill: var(--chrome-bg); }
+.eval-ill-ink { fill: #1d2b26; }
+.eval-ill-ink-line { stroke: #1d2b26; }
+
+.eval-ill-slot { fill: var(--accent-soft); }
+.eval-ill-slot.is-busy { fill: color-mix(in srgb, var(--text-muted) 24%, var(--bg-surface)); }
+.eval-ill-slot.is-scan { animation: eval-ill-scan 6s ease-in-out infinite; }
+.eval-ill-slot.is-found { animation: eval-ill-found 6s ease-in-out infinite; }
+
+.eval-ill-check {
+  fill: none;
+  stroke: var(--bg-surface);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: eval-ill-check 6s ease-out infinite;
+}
+
+.eval-ill-sparkles path { fill: var(--warning); opacity: 0; transform-box: fill-box; transform-origin: center; animation: eval-ill-twinkle 6s ease-out infinite; }
+.eval-ill-sparkles path:nth-child(2) { animation-delay: 0.1s; }
+.eval-ill-sparkles path:nth-child(3) { animation-delay: 0.2s; }
+
+.eval-ill-clock-face { fill: var(--bg-surface); stroke: var(--accent); stroke-width: 3; }
+.eval-ill-clock-dot { fill: var(--accent); }
+.eval-ill-clock-hand { stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; transform-box: view-box; transform-origin: 268px 40px; }
+.eval-ill-clock-hand.is-fast { stroke-width: 1.8; animation: eval-ill-spin 6s linear infinite; }
+.eval-ill-clock-hand.is-slow { animation: eval-ill-spin 72s linear infinite; }
+
+.eval-ill-cheer, .eval-ill-bob { transform-box: fill-box; transform-origin: 50% 100%; }
+.eval-ill-cheer { animation: eval-ill-cheer 6s ease-out infinite; }
+.eval-ill-bob { animation: eval-ill-bob 2.4s ease-in-out infinite alternate; }
+.eval-ill-wave { transform-box: fill-box; transform-origin: 0% 100%; animation: eval-ill-wave 1.2s ease-in-out infinite alternate; }
+
+/* One 6-second story: scan the slots, find the common one, everyone cheers. */
+@keyframes eval-ill-scan {
+  0%, 12%, 100% { fill: var(--accent-soft); }
+  6% { fill: color-mix(in srgb, var(--accent) 40%, var(--accent-soft)); }
+}
+@keyframes eval-ill-found {
+  0%, 36% { fill: var(--accent-soft); }
+  42%, 88% { fill: var(--success); }
+  96%, 100% { fill: var(--accent-soft); }
+}
+@keyframes eval-ill-check {
+  0%, 42% { stroke-dashoffset: 1; opacity: 1; }
+  50%, 86% { stroke-dashoffset: 0; opacity: 1; }
+  94%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes eval-ill-twinkle {
+  0%, 44% { opacity: 0; transform: scale(0.3); }
+  52% { opacity: 1; transform: scale(1.15); }
+  62% { opacity: 1; transform: scale(1); }
+  74%, 100% { opacity: 0; transform: scale(0.6); }
+}
+@keyframes eval-ill-cheer {
+  0%, 44% { transform: translateY(0); }
+  49% { transform: translateY(-14px); }
+  54% { transform: translateY(0); }
+  58% { transform: translateY(-6px); }
+  62%, 100% { transform: translateY(0); }
+}
+@keyframes eval-ill-bob { to { transform: translateY(-3px) scaleY(1.02); } }
+@keyframes eval-ill-wave { from { transform: rotate(-6deg); } to { transform: rotate(14deg); } }
+@keyframes eval-ill-spin { to { transform: rotate(360deg); } }
+
+/* Without motion the picture shows the end of the story: the common slot found. */
+@media (prefers-reduced-motion: reduce) {
+  .eval-ill * { animation: none !important; }
+  .eval-ill-slot.is-found { fill: var(--success); }
+  .eval-ill-check { stroke-dashoffset: 0; }
+  .eval-ill-sparkles path { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eval-chip, .eval-card, .eval-card-arrow { animation: none; transition: none; }
+  .eval-card:hover { transform: none; }
+}
+
+@media (max-width: 640px) {
+  .eval-window-row { grid-template-columns: 1fr 1fr auto; }
+  .eval-window-row > .field:first-child { grid-column: 1 / -1; }
+}

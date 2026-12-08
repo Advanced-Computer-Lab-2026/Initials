@@ -1,0 +1,204 @@
+/* SlotRail: dark rail of slots; the selected slot is a light tab with curved
+   (concave) corners that slides to it and opens into the detail panel. */
+.slot-rail {
+  --rail-bg: var(--chrome-bg);
+  --rail-text: var(--chrome-text);
+  --rail-muted: var(--chrome-muted);
+  --tab-bg: var(--bg-surface);
+  --tab-radius: 999px;
+  --curve: 18px;
+  display: grid;
+  grid-template-columns: minmax(230px, 300px) minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--tab-bg);
+}
+
+/* In dark mode the rail and the page surface are nearly the same colour, so the tab uses the raised surface. */
+:root[data-theme="dark"] .slot-rail { --tab-bg: var(--bg-raised); }
+
+.slot-rail-list {
+  position: relative;
+  max-height: 540px;
+  overflow-y: auto;
+  padding: 16px 0 16px 12px;
+  background: var(--rail-bg);
+  scrollbar-width: none;
+}
+
+.slot-rail-list::-webkit-scrollbar { display: none; }
+
+.slot-rail-day + .slot-rail-day { margin-top: 14px; }
+
+.slot-rail-day-label {
+  margin: 0 12px 6px 10px;
+  color: var(--rail-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* The sliding tab. It ends exactly at the rail's right edge so it merges with the detail panel. */
+.slot-rail-tab {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 12px;
+  z-index: 0;
+  height: var(--tab-h);
+  border-radius: var(--tab-radius) 0 0 var(--tab-radius);
+  background: var(--tab-bg);
+  transform: translateY(var(--tab-y));
+  pointer-events: none;
+}
+
+.slot-rail-tab[data-animate] {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1); /* ease-out-quint */
+}
+
+/* Concave corners above and below the tab, like the sidebar in the design reference. */
+.slot-rail-tab::before,
+.slot-rail-tab::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  width: var(--curve);
+  height: var(--curve);
+}
+
+.slot-rail-tab::before {
+  top: calc(var(--curve) * -1);
+  background: radial-gradient(circle at 0 0, transparent calc(var(--curve) - 0.5px), var(--tab-bg) var(--curve));
+}
+
+.slot-rail-tab::after {
+  bottom: calc(var(--curve) * -1);
+  background: radial-gradient(circle at 0 100%, transparent calc(var(--curve) - 0.5px), var(--tab-bg) var(--curve));
+}
+
+.slot-rail-item {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 18px 11px 14px;
+  border: 0;
+  border-radius: var(--tab-radius) 0 0 var(--tab-radius);
+  background: transparent;
+  color: var(--rail-text);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+  transition: color 220ms ease, background-color 140ms ease;
+}
+
+/* The selected slot's content shifts right as the tab arrives (transform, not padding). */
+.slot-rail-item > * { transition: transform 320ms var(--ease-out); }
+.slot-rail-item[aria-selected="true"] > :not(.slot-rail-room) { transform: translateX(8px); }
+
+.slot-rail-item:hover:not([aria-selected="true"]) { background: var(--chrome-hover); }
+
+.slot-rail-item:focus-visible {
+  outline: 2px solid var(--chrome-mark-bg);
+  outline-offset: -2px;
+}
+
+.slot-rail-item[aria-selected="true"] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.slot-rail-item[aria-selected="true"]:focus-visible { outline-color: var(--focus); }
+
+.slot-rail-time { font-variant-numeric: tabular-nums; }
+
+.slot-rail-room {
+  overflow: hidden;
+  color: var(--rail-muted);
+  font-size: 0.8125rem;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slot-rail-item[aria-selected="true"] .slot-rail-room { color: var(--text-muted); }
+
+.slot-rail-item[data-tone="taken"]:not([aria-selected="true"]) .slot-rail-time {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+/* Status colours: bright on the dark rail, theme colours on the light tab and the legend. */
+.slot-rail-item[data-tone="free"] { --dot: #74d9a0; }
+.slot-rail-item[data-tone="busy"] { --dot: var(--rail-muted); }
+.slot-rail-item[data-tone="taken"] { --dot: #f39a9a; }
+.slot-rail-item[data-tone="yours"] { --dot: #f4d06f; }
+.slot-rail-item[aria-selected="true"][data-tone="free"],
+.slot-legend [data-tone="free"] { --dot: var(--success); }
+.slot-rail-item[aria-selected="true"][data-tone="busy"],
+.slot-legend [data-tone="busy"] { --dot: var(--text-muted); }
+.slot-rail-item[aria-selected="true"][data-tone="taken"],
+.slot-legend [data-tone="taken"] { --dot: var(--danger); }
+.slot-rail-item[aria-selected="true"][data-tone="yours"],
+.slot-legend [data-tone="yours"] { --dot: var(--warning); }
+
+.slot-rail-dot,
+.slot-legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+.slot-rail-item[data-tone="yours"] .slot-rail-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot) 30%, transparent); }
+
+.slot-rail-detail {
+  min-width: 0;
+  padding: 26px 28px;
+}
+
+.slot-rail-detail-inner { animation: slot-detail-in 320ms var(--ease-out); }
+
+@keyframes slot-detail-in {
+  from { opacity: 0; transform: translateX(-10px); }
+}
+
+.slot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.slot-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.slot-legend strong { color: var(--text); font-weight: 650; }
+
+@media (prefers-reduced-motion: reduce) {
+  .slot-rail-tab[data-animate],
+  .slot-rail-item, .slot-rail-item > * { transition: none; }
+  .slot-rail-detail-inner { animation: none; }
+}
+
+@media (max-width: 760px) {
+  .slot-rail { grid-template-columns: 1fr; }
+  .slot-rail-list { max-height: 320px; padding-right: 12px; }
+  .slot-rail-tab { right: 12px; border-radius: var(--tab-radius); }
+  .slot-rail-tab::before, .slot-rail-tab::after { display: none; }
+  .slot-rail-item { border-radius: var(--tab-radius); }
+  .slot-rail-detail { padding: 20px; }
+}
