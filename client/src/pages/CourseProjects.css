@@ -1,0 +1,115 @@
+.project-page {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+
+.project-layout,
+.project-offers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.project-panel {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  min-width: 0;
+  align-content: start;
+  justify-items: start;
+}
+
+.project-panel > :not(button) { width: 100%; }
+.project-panel h2 { margin: 0; font-size: 1.1rem; }
+.project-panel p { margin: 0; }
+
+.project-overview {
+  border-inline-start: 4px solid var(--accent);
+}
+
+.project-overview dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem 2rem;
+  margin: 0;
+}
+
+.project-overview dt,
+.project-list p,
+.project-fields small { color: var(--text-muted); }
+.project-overview dd { margin: .2rem 0 0; font-weight: 600; }
+
+.project-fields,
+.project-selectors label,
+.project-fields label {
+  display: grid;
+  gap: .45rem;
+}
+
+.project-fields {
+  gap: 1rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.project-fields > .btn { justify-self: start; }
+
+.project-selectors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+
+.project-selectors select,
+.project-fields :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.65rem;
+  padding: .5rem .65rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: .45rem;
+  color: inherit;
+  background: var(--bg-surface);
+}
+
+.project-heading,
+.project-actions,
+.project-tabs,
+.project-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem .75rem;
+}
+
+.project-heading,
+.project-list li { justify-content: space-between; }
+
+.project-tabs .btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.project-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+.project-list li {
+  padding-block: .7rem;
+  border-block-end: 1px solid var(--border-subtle);
+  overflow-wrap: anywhere;
+}
+
+.project-roster a { color: var(--accent); text-decoration: underline; }
+
+@media (max-width: 780px) {
+  .project-layout, .project-offers { grid-template-columns: 1fr; }
+}

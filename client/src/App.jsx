@@ -24,6 +24,7 @@ const AdvisingStudents = lazy(() => import('./pages/AdvisingStudents'))
 const StaffSlotChangeRequests = lazy(() => import('./pages/StaffSlotChangeRequests'))
 const AdvisorsPage = lazy(() => import('./pages/AdvisorsPage'))
 const MyCourses = lazy(() => import('./pages/MyCourses'))
+const CourseProjects = lazy(() => import('./pages/CourseProjects'))
 const Wallet = lazy(() => import('./pages/Wallet'))
 const ExtraHoursPayments = lazy(() => import('./pages/ExtraHoursPayments'))
 const ExtraHoursFinancialRecordsPage = lazy(() => import('./pages/ExtraHoursFinancialRecordsPage'))
@@ -97,6 +98,12 @@ function App() {
         </Route>
       </Route>
 
+      <Route element={<ProtectedRoute roles={['dr']} />}>
+        <Route element={<AppShell />}>
+          <Route path="/teaching/projects" element={<CourseProjects />} />
+        </Route>
+      </Route>
+
       <Route element={<ProtectedRoute roles={['coordinator']} />}>
         <Route element={<AppShell />}>
           <Route path="/advisors" element={<AdvisorsPage />} />
@@ -111,6 +118,7 @@ function App() {
 
       <Route element={<ProtectedRoute roles={['student']} />}>
         <Route element={<AppShell />}>
+          <Route path="/student/projects" element={<CourseProjects />} />
           <Route path="/my-advisor" element={<Navigate to="/" replace />} />
           <Route path="/academic-records" element={<AcademicRecordsHome />} />
           <Route path="/course-progress" element={<Navigate to="/academic-records" replace />} />

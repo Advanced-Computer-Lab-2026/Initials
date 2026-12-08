@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 import api from '../api/axios'
 import DataTable from '../components/DataTable'
 import PaginatedList from '../components/PaginatedList'
@@ -10,6 +12,7 @@ const DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'
 const byDayThenTime = (a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || a.startTime.localeCompare(b.startTime)
 
 export default function MyCourses() {
+  const { user } = useAuth()
   const [courses, setCourses] = useState(null)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
@@ -41,6 +44,11 @@ export default function MyCourses() {
                   </div>
                   <Badge tone={course.isPublished ? 'success' : 'neutral'}>{course.isPublished ? 'Published' : 'Draft'}</Badge>
                 </summary>
+                {user.role === 'dr' && (
+                  <div className="panel-body">
+                    <Link className="btn btn-secondary" to={'/teaching/projects?course=' + course.offeringId}>Course projects</Link>
+                  </div>
+                )}
                 {course.sessions.length === 0 ? (
                   <EmptyState boxed={false} title="No sessions assigned to you yet">You’re on this course’s teaching team, but none of its sessions has your name on it.</EmptyState>
                 ) : (
