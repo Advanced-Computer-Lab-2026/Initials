@@ -45,11 +45,4 @@ const displacedDemoCourses = [
   { code: 'CSEN 1005', name: 'Natural Language Processing', demoCode: 'DEMO CSEN 1005' },
 ];
 
-const catalogueNames = new Map(electives.map(({ code, name }) => [code, name]));
-
-function isCatalogueElective(course) {
-  return course?.courseType === 'elective' && typeof course.name === 'string'
-    && catalogueNames.get(course.courseCode) === course.name;
-}
-
-module.exports = { electives, displacedDemoCourses, isCatalogueElective };
+module.exports = { electives, displacedDemoCourses };

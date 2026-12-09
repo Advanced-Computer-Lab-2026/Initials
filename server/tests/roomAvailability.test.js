@@ -52,8 +52,10 @@ test('the same room is free on a different day and in a different slot of the sa
   assert.equal(availableRooms(ROOMS, sundayLater).length, 3);
 });
 
-test('room codes match ignoring case and spaces', () => {
-  assert.equal(normalizeRoomCode(' c7-204 '), 'C7-204');
+test('room codes match ignoring case and separators', () => {
+  for (const code of [' c7-204 ', 'C7.204', 'C7_204', 'c7–204', 'C7 204', 'C7204']) {
+    assert.equal(normalizeRoomCode(code), 'C7204');
+  }
   const occupied = occupiedRoomCodes([slot('Sunday', '08:00', '10:00', 'c7-204 ')], { day: 'Sunday', startTime: '08:00', endTime: '10:00' });
   assert.equal(availableRooms(ROOMS, occupied).some((r) => r.code === 'C7-204'), false);
 });
@@ -80,6 +82,7 @@ async function startServer(t, { offerings, slots, rooms = ROOMS.map((room) => ({
       (isPublished === undefined || offering.isPublished === isPublished),
   )));
   t.mock.method(Slot, 'find', ({ _id }) => chain(slots.filter((entry) => !entry._id || _id.$in.includes(entry._id))));
+  t.mock.method(Slot, 'distinct', async () => [...new Set(slots.map((entry) => entry.room))]);
   t.mock.method(Room, 'find', () => chain(rooms));
 
   const server = app.listen(0, '127.0.0.1');
@@ -98,7 +101,7 @@ const TIMETABLE = [
   slot('Sunday', '08:00', '10:00', 'C7-205'),
   slot('Sunday', '10:00', '12:00', 'C7-204'),
   slot('Thursday', '18:00', '20:00', 'C7-204'),
-];
+].map((entry, index) => ({ ...entry, _id: `s${index + 1}` }));
 
 test('room inventory includes occupied rooms without running a timetable check', async (t) => {
   const { base, headers, offeringFind } = await startServer(t, { offerings: [], slots: TIMETABLE });
@@ -123,9 +126,9 @@ test('only overlapping lectures, tutorials and labs on published offerings reser
       { term: 'another-term', isPublished: true, slots: ['other-term'] },
     ],
     slots: [
-      { _id: 'lecture', type: 'lecture', ...slot('Sunday', '08:00', '10:00', 'C7-205') },
-      { _id: 'tutorial', type: 'tutorial', ...slot('Sunday', '08:00', '10:00', 'C7-204') },
-      { _id: 'lab', type: 'lab', ...slot('Sunday', '08:30', '09:30', 'H1') },
+      { _id: 'lecture', type: 'lecture', ...slot('Sunday', '08:00', '10:00', 'c7.205') },
+      { _id: 'tutorial', type: 'tutorial', ...slot('Sunday', '08:00', '10:00', 'C7 204') },
+      { _id: 'lab', type: 'lab', ...slot('Sunday', '08:30', '09:30', 'h-1') },
       { _id: 'unpublished-lab', type: 'lab', ...slot('Sunday', '08:15', '09:15', freeRoom.code) },
       { _id: 'other-term', type: 'lab', ...slot('Sunday', '08:00', '10:00', freeRoom.code) },
     ],
@@ -136,7 +139,7 @@ test('only overlapping lectures, tutorials and labs on published offerings reser
   const body = await response.json();
 
   const [filter] = offeringFind.mock.calls[0].arguments;
-  assert.deepEqual(filter, { term: TERM_ID, isPublished: true });
+  assert.deepEqual(filter, { term: TERM_ID });
 
   assert.deepEqual(body.slot, { number: 1, label: 'Slot 1', startTime: '08:00', endTime: '10:00' });
   assert.deepEqual(body.rooms.map((r) => r.code), [freeRoom.code]);
@@ -149,13 +152,34 @@ test('only overlapping lectures, tutorials and labs on published offerings reser
 
   const options = await fetch(`${base}/slot-options?term=${TERM_ID}`, { headers });
   assert.equal(options.status, 200);
-  assert.deepEqual((await options.json()).slots.map((entry) => entry.startTime), ['08:00', '08:30']);
+  assert.deepEqual((await options.json()).slots.map((entry) => entry.startTime), ['08:00', '08:15', '08:30']);
 });
 
 test('changing to Slot 2 makes the room that was occupied available', async (t) => {
   const { base, headers } = await startServer(t, { offerings: [{ isPublished: true, slots: ['s1', 's2', 's3'] }], slots: TIMETABLE });
   const body = await (await fetch(`${base}/availability?term=${TERM_ID}&day=Sunday&slot=2`, { headers })).json();
   assert.deepEqual(body.rooms.map((r) => r.code), ['C7-205', 'H1']);
+});
+
+test('published timetable rooms are included even without an inventory record', async t => {
+  const offering = { term: TERM_ID, isPublished: true, slots: ['new-lab'] };
+  const { base, headers } = await startServer(t, {
+    offerings: [offering],
+    slots: [{ _id: 'new-lab', ...slot('Monday', '09:00', '11:00', 'x7.305') }],
+  });
+  const inventory = await (await fetch(`${base}?term=${TERM_ID}`, { headers })).json();
+  assert.ok(inventory.rooms.some(room => room.code === 'x7.305'));
+  const free = await (await fetch(`${base}/availability?term=${TERM_ID}&day=Monday&startTime=11:00&endTime=12:00`, { headers })).json();
+  assert.ok(free.rooms.some(room => room.code === 'x7.305'));
+  const booked = await (await fetch(`${base}/availability?term=${TERM_ID}&day=Monday&startTime=10:00&endTime=12:00`, { headers })).json();
+  assert.equal(booked.rooms.some(room => room.code === 'x7.305'), false);
+  assert.equal(booked.occupiedCount, 1);
+  offering.isPublished = false;
+  const reopened = await (await fetch(`${base}/availability?term=${TERM_ID}&day=Monday&slot=1`, { headers })).json();
+  assert.ok(reopened.rooms.some(room => room.code === 'x7.305'));
+  offering.isPublished = true;
+  const republished = await (await fetch(`${base}/availability?term=${TERM_ID}&day=Monday&slot=1`, { headers })).json();
+  assert.equal(republished.rooms.some(room => room.code === 'x7.305'), false);
 });
 
 test('slot options come from the term\'s timetable', async (t) => {
@@ -166,7 +190,7 @@ test('slot options come from the term\'s timetable', async (t) => {
 });
 
 test('invalid term, day or slot is refused with a clear message', async (t) => {
-  const { base, headers } = await startServer(t, { offerings: [{ isPublished: true, slots: ['s1'] }], slots: TIMETABLE });
+  const { base, headers } = await startServer(t, { offerings: [{ isPublished: true, slots: ['s1', 's2', 's3'] }], slots: TIMETABLE });
   assert.equal((await fetch(`${base}/availability?term=bad&day=Sunday&slot=1`, { headers })).status, 400);
   assert.equal((await fetch(`${base}/availability?term=${TERM_ID}&day=Friday&slot=1`, { headers })).status, 400);
   const badSlot = await fetch(`${base}/availability?term=${TERM_ID}&day=Sunday&slot=9`, { headers });

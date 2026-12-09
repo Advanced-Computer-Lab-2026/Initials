@@ -1,9 +1,9 @@
 const Student = require('../models/Student');
 const CourseResult = require('../models/CourseResult');
+const CourseOffering = require('../models/CourseOffering');
 const CareerPath = require('../models/CareerPath');
 const Skill = require('../models/Skill');
 const ElectiveSkillMapping = require('../models/ElectiveSkillMapping');
-const { isCatalogueElective } = require('../config/careerElectives');
 
 const objectIdPattern = /^[a-f\d]{24}$/i;
 const DATA_MINING_CODES = new Set(['CSEN 911', 'DMET 911']);
@@ -73,7 +73,7 @@ async function loadStudentRecord(studentId) {
 
 // The major's catalogue includes electives outside the student's recorded requirements.
 function isRelevantElective(course, record) {
-  return isCatalogueElective(course) && (course.facultyMajor || []).includes(record.major);
+  return course?.courseType === 'elective' && (course.facultyMajor || []).includes(record.major);
 }
 
 // Step 7: highest score first, then by course code. Scores are all null when no skills are selected.
@@ -92,12 +92,17 @@ async function recommendElectives(studentId, body) {
       populate: { path: 'prerequisites', select: 'courseCode name' },
     })
     .lean();
+  const relevantMappings = mappings.filter(({ course }) => isRelevantElective(course, record));
+  const publishedCourses = new Set((await CourseOffering.distinct('course', {
+    course: { $in: relevantMappings.map(({ course }) => course._id) },
+    isPublished: true,
+  })).map(idOf));
 
   const eligible = [];
   const blocked = [];
-  for (const mapping of mappings) {
+  for (const mapping of relevantMappings) {
     const course = mapping.course;
-    if (!isRelevantElective(course, record)) continue;
+    if (!publishedCourses.has(idOf(course))) continue;
     const completed = record.completed.has(idOf(course)) || (record.completedDataMining && DATA_MINING_CODES.has(course.courseCode));
 
     const courseSkillIds = new Set(mapping.skillIds.map(idOf));

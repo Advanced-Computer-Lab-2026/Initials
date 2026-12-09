@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const jwt = require('jsonwebtoken');
 const Course = require('../models/Course');
+const CourseOffering = require('../models/CourseOffering');
 const CareerPath = require('../models/CareerPath');
 const Skill = require('../models/Skill');
 const ElectiveSkillMapping = require('../models/ElectiveSkillMapping');
@@ -16,11 +17,12 @@ test('an admin can create and edit a catalogue mapping that changes the student 
     Array.from({ length: 10 }, (_, index) => id(index + 1));
   const users = { [admin]: 'administrator', [student]: 'student' };
   const course = {
-    _id: courseId, courseCode: 'CSEN 906', name: 'Constraint Programming', courseType: 'elective', facultyMajor: ['CS'],
+    _id: courseId, courseCode: 'CSEN 1999', name: 'Applied Constraint Programming', courseType: 'elective', facultyMajor: ['CS'],
     prerequisites: [{ _id: prerequisite, courseCode: 'TEST 101', name: 'Introductory Course' }],
   };
   const demo = { ...course, _id: id(20), courseCode: 'DEMO CSEN 909', name: 'Cloud Computing' };
   const legacyDemo = { ...demo, _id: id(21), courseCode: 'CSEN 909' };
+  const core = { _id: prerequisite, courseType: 'core' };
   const paths = [
     { _id: path, name: 'Software Engineering', active: true, skillIds: [skill, secondSkill, inactiveSkill] },
     { _id: otherPath, name: 'Networking', active: true, skillIds: [outsideSkill] },
@@ -42,12 +44,21 @@ test('an admin can create and edit a catalogue mapping that changes the student 
     ...item, skillIds: item.skillIds.map((id) => skills.find((skill) => skill._id === id && skill.active)).filter(Boolean),
   });
   const mappings = new Map();
+  const published = new Set([course._id, legacyDemo._id, prerequisite]);
   let studentMajor = 'CS';
   let courseResults = [];
   t.mock.method(User, 'findById', (userId) => ({ select: async () => ({ _id: userId, role: users[userId], isActive: true }) }));
-  t.mock.method(Course, 'find', ({ courseCode }) => query(
-    [course, demo, legacyDemo].filter((item) => courseCode.$in.includes(item.courseCode)),
-  ));
+  t.mock.method(Course, 'find', (filter) => {
+    assert.equal(filter.courseType, 'elective');
+    return query([course, demo, legacyDemo, core].filter((item) =>
+      item.courseType === filter.courseType && filter._id.$in.includes(item._id)));
+  });
+  t.mock.method(CourseOffering, 'distinct', async (field, filter) => {
+    assert.equal(field, 'course');
+    assert.equal(filter.isPublished, true);
+    return [...published].filter((courseId) => !filter.course || filter.course.$in.includes(courseId));
+  });
+  t.mock.method(CourseOffering, 'exists', async ({ course, isPublished }) => isPublished && published.has(course));
   t.mock.method(Course, 'findById', (courseIdToFind) => query(
     [course, demo, legacyDemo, { _id: prerequisite, courseType: 'core' }].find((item) => item._id === courseIdToFind) ?? null,
   ));
@@ -62,11 +73,17 @@ test('an admin can create and edit a catalogue mapping that changes the student 
     return added;
   });
   t.mock.method(CareerPath, 'exists', async ({ _id }) => paths.some((item) => item._id === _id && item.active));
-  t.mock.method(CareerPath, 'findOneAndUpdate', ({ _id }, { $addToSet }) => {
+  t.mock.method(CareerPath, 'findOneAndUpdate', ({ _id }, { $addToSet, $pull }) => {
     const item = paths.find((path) => path._id === _id && path.active);
     if (!item) return query(null);
-    item.skillIds = [...new Set([...item.skillIds, $addToSet.skillIds])];
+    item.skillIds = $pull ? item.skillIds.filter((id) => id !== $pull.skillIds)
+      : [...new Set([...item.skillIds, $addToSet.skillIds])];
     return query(withSkills(item));
+  });
+  t.mock.method(CareerPath, 'updateOne', async ({ _id }, { $set }) => {
+    const item = paths.find((path) => path._id === _id);
+    if (item) Object.assign(item, $set);
+    return { matchedCount: item ? 1 : 0 };
   });
   t.mock.method(Skill, 'find', ({ _id }) => query(skills.filter((item) => item.active && _id.$in.includes(item._id))));
   t.mock.method(Skill, 'findOne', ({ name }) => query(skills.find((item) => item.name.toLowerCase() === name.toLowerCase())));
@@ -86,10 +103,10 @@ test('an admin can create and edit a catalogue mapping that changes the student 
     return query(mapping);
   });
   t.mock.method(ElectiveSkillMapping, 'find', ({ careerPathIds }) => query([...mappings.values(), {
-    course: demo._id, careerPathIds: [path], skillIds: [skill],
+    course: core._id, careerPathIds: [path], skillIds: [skill],
   }]
     .filter((mapping) => mapping.careerPathIds.includes(careerPathIds))
-    .map((mapping) => ({ ...mapping, course: mapping.course === demo._id ? demo : course }))));
+    .map((mapping) => ({ ...mapping, course: mapping.course === core._id ? core : course }))));
 
   const previousSecret = process.env.JWT_SECRET;
   process.env.JWT_SECRET = 'elective-mapping-test';
@@ -108,16 +125,19 @@ test('an admin can create and edit a catalogue mapping that changes the student 
     const response = await fetch(`http://127.0.0.1:${server.address().port}/api${routePath}`, {
       method, headers, body: JSON.stringify(payload),
     });
-    return { status: response.status, body: await response.json() };
+    return { status: response.status, body: response.status === 204 ? null : await response.json() };
   }
 
   const route = `mappings/${courseId}`;
   const initial = { careerPathIds: [path, otherPath], skillIds: [skill, outsideSkill] };
   assert.equal((await request('mappings', student)).status, 403);
   const listed = await request('mappings', admin);
-  assert.deepEqual(listed.body.map((item) => item.courseCode), [course.courseCode]);
-  assert.equal((await request(`mappings/${legacyDemo._id}`, admin)).status, 400);
-  assert.equal((await request(`mappings/${demo._id}`, admin, 'PUT', initial)).status, 400);
+  assert.deepEqual(listed.body.map((item) => item.courseCode), [course.courseCode, legacyDemo.courseCode]);
+  published.delete(legacyDemo._id);
+  assert.deepEqual((await request('mappings', admin)).body.map(item => item.courseCode), [course.courseCode]);
+  assert.equal((await request(`mappings/${legacyDemo._id}`, admin, 'PUT', initial)).status, 409);
+  published.add(legacyDemo._id);
+  assert.deepEqual(await request(`mappings/${legacyDemo._id}`, admin), { status: 200, body: null });
   assert.equal((await request(route, null)).status, 401);
   assert.equal((await request(route, student)).status, 403);
   assert.equal((await request(route, student, 'PUT', initial)).status, 403);
@@ -183,4 +203,18 @@ test('an admin can create and edit a catalogue mapping that changes the student 
   const cloudMatches = await recommend([cloudSkill._id, skill], newPath.body._id);
   assert.equal(cloudMatches.body.eligible[0].score, 50);
   assert.deepEqual(cloudMatches.body.eligible[0].matchedSkills, [cloudSkill]);
+
+  const sharedSkillRoute = `${skillsRoute}/${skill}`;
+  assert.equal((await request(sharedSkillRoute, student, 'DELETE')).status, 403);
+  const unlinked = await request(sharedSkillRoute, admin, 'DELETE');
+  assert.equal(unlinked.status, 200);
+  assert.deepEqual(unlinked.body.skills, [cloudSkill]);
+  const afterUnlink = await request('/career-paths', student);
+  assert.ok(afterUnlink.body.find((item) => item._id === path).skills.some((item) => item._id === skill));
+
+  const pathRoute = `/career-paths/${newPath.body._id}`;
+  assert.equal((await request(pathRoute, student, 'DELETE')).status, 403);
+  assert.equal((await request(pathRoute, admin, 'DELETE')).status, 204);
+  const afterRemoval = await request('/career-paths', student);
+  assert.ok(!afterRemoval.body.some((item) => item._id === newPath.body._id));
 });

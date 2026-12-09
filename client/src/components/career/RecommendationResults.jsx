@@ -4,15 +4,18 @@ function ElectiveRow({ elective }) {
   const { code, name, completed, score, explanation, matchedSkills, missingPrerequisites } = elective
   return (
     <li className="career-elective">
-      <div>
-        <span className="career-code">{code}{completed && ' · Completed'}</span>
-        <h3>{name}</h3>
+      <span className="career-code">{code}</span>
+      <div className="career-elective-details">
+        <div className="career-elective-title">
+          <h3>{name}</h3>
+          {completed && <span className="career-completed">Completed</span>}
+        </div>
         {matchedSkills.length > 0 && (
           <p className="career-matched">{matchedSkills.map((skill) => skill.name).join(' · ')}</p>
         )}
         {missingPrerequisites?.length > 0 && (
           <p className="career-prerequisites">
-            <strong>Still needed:</strong> {missingPrerequisites.map((course) => `${course.code} ${course.name}`).join(', ')}
+            <strong>Prerequisites required:</strong> {missingPrerequisites.map((course) => `${course.code} ${course.name}`).join(', ')}
           </p>
         )}
       </div>
@@ -40,21 +43,10 @@ function ElectiveList({ electives }) {
 
 export default function RecommendationResults({ result }) {
   const { eligible, blocked, message } = result
-  if (!eligible.length && !blocked.length) {
+  const electives = [...eligible, ...blocked]
+  if (!electives.length) {
     return <EmptyState title="No electives for this path" boxed={false}>{message}</EmptyState>
   }
 
-  const noSkillMatches = [...eligible, ...blocked].every((elective) => elective.score === 0)
-  return (
-    <>
-      {noSkillMatches && <p className="career-context">None of these electives match the selected skills.</p>}
-      {eligible.length > 0 && <ElectiveList electives={eligible} />}
-      {blocked.length > 0 && (
-        <section className="career-blocked" aria-labelledby="career-prerequisites-heading">
-          <h3 id="career-prerequisites-heading">Requires prerequisites</h3>
-          <ElectiveList electives={blocked} />
-        </section>
-      )}
-    </>
-  )
+  return <ElectiveList electives={electives} />
 }

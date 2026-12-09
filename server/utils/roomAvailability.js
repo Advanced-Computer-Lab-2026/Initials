@@ -8,9 +8,9 @@
 
 const { STUDY_DAYS, toMinutes } = require('./groupRules');
 
-// Rooms are matched by code, ignoring case and surrounding spaces ("c7-204 " is "C7-204").
+// Match inventory and timetable codes even when their separators differ.
 function normalizeRoomCode(code) {
-  return String(code ?? '').trim().toUpperCase();
+  return String(code ?? '').normalize('NFKC').toUpperCase().replace(/[^\p{L}\p{N}]/gu, '');
 }
 
 // [{ startTime, endTime }] -> [{ number, label, startTime, endTime }], one per distinct time pair.
@@ -65,7 +65,8 @@ function occupiedRoomCodes(slots, { day, startTime, endTime }) {
   const occupied = new Set();
   for (const slot of slots) {
     if (slot?.day === day && slot.room && intervalsOverlap(slot, { startTime, endTime })) {
-      occupied.add(normalizeRoomCode(slot.room));
+      const code = normalizeRoomCode(slot.room);
+      if (code) occupied.add(code);
     }
   }
   return occupied;

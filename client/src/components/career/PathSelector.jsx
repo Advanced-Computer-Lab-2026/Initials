@@ -28,7 +28,6 @@ export default function PathSelector({ paths, selectedId, onSelect }) {
     )
   }
 
-  const description = paths.find((path) => path._id === selectedId)?.description
   return (
     <section className="career-path-field" aria-labelledby="career-choose-heading">
       <h2 id="career-choose-heading"><label htmlFor="career-path-choice">Career path</label></h2>
@@ -36,11 +35,9 @@ export default function PathSelector({ paths, selectedId, onSelect }) {
         id="career-path-choice"
         value={selectedId}
         onChange={(event) => onSelect(event.target.value)}
-        aria-describedby={description ? 'career-path-description' : undefined}
       >
         {paths.map((path) => <option key={path._id} value={path._id}>{path.name}</option>)}
       </select>
-      {description && <p className="career-context" id="career-path-description">{description}</p>}
     </section>
   )
 }

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { addCareerPathSkill, createCareerPath, getCareerPaths, getElectiveCourses, getElectiveMapping, saveElectiveMapping } from '../../api/career'
+import { useEffect, useRef, useState } from 'react'
+import { addCareerPathSkill, createCareerPath, getCareerPaths, getElectiveCourses, getElectiveMapping, removeCareerPath, removeCareerPathSkill, saveElectiveMapping } from '../../api/career'
 import Icon from '../../components/Icon'
 import { EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../../components/ui'
 import './ManageElectiveMappings.css'
@@ -15,25 +15,50 @@ function filterSkills(paths, pathIds, skillIds) {
 }
 
 function CatalogueEntryForm({ type, paths, preferredPathId, saving, setSaving, onSaved, onCancel }) {
+  const dialog = useRef(null)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [pathId, setPathId] = useState(preferredPathId)
+  const [skillId, setSkillId] = useState('')
   const [error, setError] = useState(null)
   const addingPath = type === 'path'
+  const removingPath = type === 'remove-path'
+  const removingSkill = type === 'remove-skill'
+  const removing = removingPath || removingSkill
+  const selectedPath = paths.find((path) => path._id === pathId)
+  const selectedSkill = selectedPath?.skills.find((skill) => skill._id === skillId)
+  const canSubmit = removing ? selectedPath && (removingPath || selectedSkill) : name.trim() && (addingPath || selectedPath)
+  const title = {
+    path: 'Add a career path',
+    skill: 'Add a skill to a career path',
+    'remove-path': 'Remove career path',
+    'remove-skill': 'Remove skill',
+  }[type]
   const skills = [...new Set(paths.flatMap((path) => path.skills.map((skill) => skill.name)))]
     .sort((a, b) => a.localeCompare(b))
 
+  useEffect(() => {
+    const element = dialog.current
+    element.showModal()
+    return () => element.close()
+  }, [])
+
   async function submit(event) {
     event.preventDefault()
-    if (saving || !name.trim() || (!addingPath && !pathId)) return
+    if (saving || !canSubmit) return
     setSaving(true)
     setError(null)
     try {
-      const path = addingPath
-        ? await createCareerPath({ name, description })
-        : await addCareerPathSkill(pathId, name)
-      onSaved(path, type)
-      setName('')
+      if (removingPath) {
+        await removeCareerPath(pathId)
+        onSaved(selectedPath, type)
+      } else if (removingSkill) {
+        const path = await removeCareerPathSkill(pathId, skillId)
+        onSaved(path, type, selectedSkill.name)
+      } else {
+        const path = addingPath ? await createCareerPath({ name, description }) : await addCareerPathSkill(pathId, name)
+        onSaved(path, type)
+      }
     } catch (requestError) {
       setError(requestError)
     } finally {
@@ -42,48 +67,66 @@ function CatalogueEntryForm({ type, paths, preferredPathId, saving, setSaving, o
   }
 
   return (
-    <form className="panel panel-body elective-catalogue-form" id="elective-catalogue-form" onSubmit={submit} aria-labelledby="elective-catalogue-heading">
-      <h2 id="elective-catalogue-heading">{addingPath ? 'Add a career path' : 'Add a skill to a career path'}</h2>
-      {error && <ErrorNotice title={addingPath ? 'Career path could not be added' : 'Skill could not be added'} error={error} />}
-      <fieldset className="elective-mapping-fieldset" disabled={saving}>
-        <div className="form-grid">
-          {!addingPath && (
-            <label className="field">
-              <span className="field-label">Career path</span>
-              <select value={pathId} onChange={(event) => setPathId(event.target.value)} required>
-                <option value="">Choose a path</option>
-                {paths.map((path) => <option key={path._id} value={path._id}>{path.name}</option>)}
-              </select>
-            </label>
-          )}
-          <label className="field">
-            <span className="field-label">{addingPath ? 'Path name' : 'Skill name'}</span>
-            <input value={name} onChange={(event) => setName(event.target.value)} maxLength={100} required
-              list={addingPath ? undefined : 'elective-existing-skills'} />
-          </label>
-          {addingPath ? (
-            <label className="field">
-              <span className="field-label">Description</span>
-              <textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} rows={2} />
-            </label>
-          ) : (
-            <datalist id="elective-existing-skills">
-              {skills.map((skill) => <option key={skill} value={skill} />)}
-            </datalist>
-          )}
-        </div>
-        <div className="elective-catalogue-actions">
-          <button className="btn btn-primary" type="submit" disabled={!name.trim() || (!addingPath && !pathId)}>
-            {saving ? 'Adding…' : addingPath ? 'Create career path' : 'Add skill to path'}
-          </button>
-          <button className="btn btn-secondary" type="button" onClick={onCancel}>{addingPath ? 'Cancel' : 'Close'}</button>
-        </div>
-      </fieldset>
-    </form>
+    <dialog ref={dialog} className="elective-catalogue-drawer" id="elective-catalogue-drawer"
+      aria-labelledby="elective-catalogue-heading"
+      onCancel={(event) => { event.preventDefault(); if (!saving) onCancel() }}>
+      <form className="elective-catalogue-form" onSubmit={submit}>
+        <header className="elective-section-heading">
+          <h2 id="elective-catalogue-heading">{title}</h2>
+        </header>
+        {error && <ErrorNotice title="Career catalogue could not be updated" error={error} />}
+        <fieldset className="elective-mapping-fieldset" disabled={saving}>
+          <div className="form-grid">
+            {!addingPath && (
+              <label className="field">
+                <span className="field-label">Career path</span>
+                <select value={pathId} onChange={(event) => { setPathId(event.target.value); setSkillId('') }} required>
+                  <option value="">Choose a path</option>
+                  {paths.map((path) => <option key={path._id} value={path._id}>{path.name}</option>)}
+                </select>
+              </label>
+            )}
+            {removingSkill && (
+              <label className="field">
+                <span className="field-label">Skill</span>
+                <select value={skillId} onChange={(event) => setSkillId(event.target.value)} disabled={!selectedPath?.skills.length} required>
+                  <option value="">{selectedPath && !selectedPath.skills.length ? 'This path has no skills' : 'Choose a skill'}</option>
+                  {selectedPath?.skills.map((skill) => <option key={skill._id} value={skill._id}>{skill.name}</option>)}
+                </select>
+              </label>
+            )}
+            {!removing && <label className="field">
+              <span className="field-label">{addingPath ? 'Path name' : 'Skill name'}</span>
+              <input value={name} onChange={(event) => setName(event.target.value)} maxLength={100} required
+                list={addingPath ? undefined : 'elective-existing-skills'} />
+            </label>}
+            {addingPath ? (
+              <label className="field">
+                <span className="field-label">Description</span>
+                <textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} rows={2} />
+              </label>
+            ) : !removing && (
+              <datalist id="elective-existing-skills">
+                {skills.map((skill) => <option key={skill} value={skill} />)}
+              </datalist>
+            )}
+          </div>
+          {removing && <p className="muted">{removingPath
+            ? 'This hides the career path from all elective mappings and student recommendations.'
+            : 'This removes the skill from the selected career path. It stays available on other paths that use it.'}</p>}
+          <div className="elective-catalogue-actions">
+            <button className="btn btn-primary" type="submit" disabled={!canSubmit}>
+              {saving ? 'Saving…' : removing ? title : addingPath ? 'Create career path' : 'Add skill to path'}
+            </button>
+            <button className="btn btn-secondary" type="button" onClick={onCancel}>Cancel</button>
+          </div>
+        </fieldset>
+      </form>
+    </dialog>
   )
 }
 
-function MappingEditor({ course, paths }) {
+function MappingEditor({ course, paths, pathAction, skillAction }) {
   const [attempt, setAttempt] = useState(0)
   const [load, setLoad] = useState(null)
   const [pathIds, setPathIds] = useState([])
@@ -168,20 +211,28 @@ function MappingEditor({ course, paths }) {
       {saveError && <ErrorNotice title="Mapping could not be saved" error={saveError} />}
       {saved && <Notice tone="success">Elective mapping saved.</Notice>}
 
-      <fieldset className="elective-mapping-fieldset" disabled={saving}>
-        <legend>Career paths</legend>
-        <div className="elective-mapping-choices">
-          {paths.map((path) => (
-            <label className="choice" key={path._id}>
-              <input type="checkbox" checked={pathIds.includes(path._id)} onChange={() => changePath(path._id)} />
-              {path.name}
-            </label>
-          ))}
+      <section aria-labelledby="elective-paths-heading">
+        <div className="elective-section-heading">
+          <h3 id="elective-paths-heading">Career paths</h3>
+          {pathAction}
         </div>
-      </fieldset>
+        <fieldset className="elective-mapping-fieldset" aria-labelledby="elective-paths-heading" disabled={saving}>
+          <div className="elective-mapping-choices">
+            {paths.map((path) => (
+              <label className="choice" key={path._id}>
+                <input type="checkbox" checked={pathIds.includes(path._id)} onChange={() => changePath(path._id)} />
+                {path.name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </section>
 
       <section className="elective-mapping-skills" aria-labelledby="elective-skills-heading">
-        <h3 id="elective-skills-heading">Skills</h3>
+        <div className="elective-section-heading">
+          <h3 id="elective-skills-heading">Skills</h3>
+          {skillAction}
+        </div>
         {!selectedPaths.length && <p className="muted">Select a career path to see its skills.</p>}
         {selectedPaths.map((path) => (
           <fieldset className="elective-mapping-fieldset" disabled={saving} key={path._id}>
@@ -222,19 +273,83 @@ export default function ManageElectiveMappings() {
     return () => controller.abort()
   }, [attempt])
 
+  useEffect(() => {
+    let controller
+    function refreshCourses() {
+      if (document.hidden) return
+      controller?.abort()
+      const request = new AbortController()
+      controller = request
+      getElectiveCourses({ signal: request.signal })
+        .then(courses => {
+          if (!request.signal.aborted) setLoad(current => current?.courses ? { ...current, courses } : current)
+        })
+        .catch(() => {})
+    }
+    const timer = window.setInterval(refreshCourses, 10_000)
+    window.addEventListener('focus', refreshCourses)
+    return () => {
+      controller?.abort()
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refreshCourses)
+    }
+  }, [])
+
   const query = search.trim().toLowerCase()
   const visible = load?.courses?.filter((course) => `${course.courseCode} ${course.name}`.toLowerCase().includes(query))
   const course = load?.courses?.find((item) => item._id === courseId)
 
-  function updateCatalogue(path, type) {
+  function updateCatalogue(path, type, skillName) {
+    const removingPath = type === 'remove-path'
     setLoad((current) => ({
       ...current,
-      paths: [...current.paths.filter(({ _id }) => _id !== path._id), path].sort((a, b) => a.name.localeCompare(b.name)),
+      paths: [...current.paths.filter(({ _id }) => _id !== path._id), ...(removingPath ? [] : [path])]
+        .sort((a, b) => a.name.localeCompare(b.name)),
     }))
-    setPreferredPathId(path._id)
-    setCatalogueNotice(type === 'path' ? `${path.name} was added.` : `Skill added to ${path.name}.`)
-    if (type === 'path') setCatalogueForm((current) => current === 'path' ? '' : current)
+    setPreferredPathId(removingPath ? '' : path._id)
+    setCatalogueNotice({
+      path: `${path.name} was added.`,
+      skill: `Skill added to ${path.name}.`,
+      'remove-path': `${path.name} was removed.`,
+      'remove-skill': `${skillName} was removed from ${path.name}.`,
+    }[type])
+    setCatalogueForm('')
   }
+
+  function catalogueAction(type, label, disabled = false) {
+    const variant = type.startsWith('remove-') ? 'btn-secondary elective-remove-action' : 'btn-primary'
+    return (
+      <button type="button" className={`btn btn-sm ${variant}`} aria-haspopup="dialog" disabled={disabled}
+        onClick={() => { setCatalogueNotice(''); setCatalogueForm(type) }}>
+        {label}
+      </button>
+    )
+  }
+
+  const pathAction = (
+    <div className="elective-section-actions">
+      {catalogueAction('path', 'Add career path')}
+      {catalogueAction('remove-path', 'Remove career path', !load?.paths?.length)}
+    </div>
+  )
+  const skillAction = (
+    <div className="elective-section-actions">
+      {catalogueAction('skill', 'Add skill', !load?.paths?.length)}
+      {catalogueAction('remove-skill', 'Remove skill', !load?.paths?.some((path) => path.skills.length))}
+    </div>
+  )
+  const showEditor = Boolean(course && load?.paths?.length)
+  const catalogueActions = load?.paths && !showEditor && (
+    <section className="panel panel-body elective-catalogue-sections" aria-labelledby="elective-catalogue-title">
+      <header>
+        <h2 id="elective-catalogue-title">Career catalogue</h2>
+        <p className="muted">{!load.paths.length ? 'Add a career path to start mapping electives.'
+          : load.courses.length ? 'Select an elective to edit its mapping.' : 'Publish an elective to start mapping it.'}</p>
+      </header>
+      <div className="elective-section-heading"><h3>Career paths</h3>{pathAction}</div>
+      <div className="elective-section-heading"><h3>Skills</h3>{skillAction}</div>
+    </section>
+  )
 
   let content
   if (!load) {
@@ -244,8 +359,8 @@ export default function ManageElectiveMappings() {
       setLoad(null)
       setAttempt((count) => count + 1)
     }} />
-  } else if (!load.paths.length || !load.courses.length) {
-    content = <EmptyState title={load.paths.length ? 'No catalogue electives' : 'No active career paths'} />
+  } else if (!load.courses.length) {
+    content = catalogueActions
   } else {
     content = (
       <div className="elective-mapping-layout">
@@ -268,9 +383,9 @@ export default function ManageElectiveMappings() {
           ) : <EmptyState boxed={false} title="No electives match your search" />}
         </section>
         <section aria-label="Edit elective mapping">
-          {course
-            ? <MappingEditor key={course._id} course={course} paths={load.paths} />
-            : <EmptyState title="Choose an elective">Select a course to view or edit its mapping.</EmptyState>}
+          {showEditor
+            ? <MappingEditor key={course._id} course={course} paths={load.paths} pathAction={pathAction} skillAction={skillAction} />
+            : catalogueActions}
         </section>
       </div>
     )
@@ -280,20 +395,6 @@ export default function ManageElectiveMappings() {
       <PageHeader
         title="Manage Elective Mappings"
         description="Choose which career paths and skills each elective supports."
-        actions={load?.paths && (
-          <>
-            <button type="button" className="btn btn-secondary" aria-expanded={catalogueForm === 'path'} aria-controls="elective-catalogue-form"
-              disabled={catalogueSaving}
-              onClick={() => { setCatalogueNotice(''); setCatalogueForm((current) => current === 'path' ? '' : 'path') }}>
-              Add career path
-            </button>
-            <button type="button" className="btn btn-secondary" aria-expanded={catalogueForm === 'skill'} aria-controls="elective-catalogue-form"
-              disabled={catalogueSaving || !load.paths.length}
-              onClick={() => { setCatalogueNotice(''); setCatalogueForm((current) => current === 'skill' ? '' : 'skill') }}>
-              Add skill
-            </button>
-          </>
-        )}
       />
       {catalogueNotice && <Notice tone="success">{catalogueNotice}</Notice>}
       {catalogueForm && load?.paths && (

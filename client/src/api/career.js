@@ -16,6 +16,15 @@ export async function addCareerPathSkill(pathId, name) {
   return data
 }
 
+export async function removeCareerPath(pathId) {
+  await api.delete(`/career-paths/${pathId}`, { feedback: false })
+}
+
+export async function removeCareerPathSkill(pathId, skillId) {
+  const { data } = await api.delete(`/career-paths/${pathId}/skills/${skillId}`, { feedback: false })
+  return data
+}
+
 // A POST that only reads, so the automatic "Created successfully" popup is switched off.
 // `signal` lets the page cancel a request whose selection is already out of date.
 export async function getRecommendations(careerPathId, skillIds, { signal } = {}) {

@@ -9,6 +9,7 @@ const {
   consecutiveSlotRange,
   validTimeRange,
   dateToStudyDay,
+  normalizeRoomCode,
   occupiedRoomCodes,
   availableRooms,
   isStudyDay,
@@ -40,15 +41,23 @@ async function loadTerm(termId) {
   return term;
 }
 
-async function loadPublishedSlots(termId) {
-  const offerings = await CourseOffering.find({ term: termId, isPublished: true }).select('slots').lean();
+async function loadTimetable(termId) {
+  const offerings = await CourseOffering.find({ term: termId }).select('slots isPublished').lean();
   const slotIds = offerings.flatMap((offering) => offering.slots || []);
-  if (slotIds.length === 0) return [];
-  return Slot.find({ _id: { $in: slotIds } }).select('day startTime endTime room').lean();
+  const publishedIds = new Set(offerings.filter((offering) => offering.isPublished === true)
+    .flatMap((offering) => offering.slots || []).map(String));
+  const slots = slotIds.length ? await Slot.find({ _id: { $in: slotIds } }).select('day startTime endTime room').lean() : [];
+  return { slots, publishedSlots: slots.filter((slot) => publishedIds.has(String(slot._id))) };
 }
 
 const termSummary = (term) => ({ id: term._id, name: `${term.season} ${term.academicYear}` });
-const loadRooms = () => Room.find().select('code building roomType capacity').sort({ code: 1 }).lean();
+async function loadRooms() {
+  const [inventory, timetableCodes] = await Promise.all([
+    Room.find().select('code building roomType capacity').lean(),
+    Slot.distinct('room'),
+  ]);
+  return mergeTimetableRooms(inventory, timetableCodes);
+}
 const roomSummary = (room) => ({
   id: room._id,
   code: room.code,
@@ -57,8 +66,24 @@ const roomSummary = (room) => ({
   capacity: room.capacity ?? null,
 });
 
-async function getRooms(_req, res) {
+function mergeTimetableRooms(inventory, timetableCodes) {
+  const rooms = new Map();
+  for (const room of inventory) {
+    const key = normalizeRoomCode(room.code);
+    if (key && !rooms.has(key)) rooms.set(key, room);
+  }
+  for (const code of timetableCodes) {
+    // Demo schedules generate labels such as CSEN202-1-lab instead of physical room codes.
+    if (/^(?:[a-z]+\d+|TEST)-\d+-(lecture|tutorial|lab)$/i.test(code?.trim())) continue;
+    const key = normalizeRoomCode(code);
+    if (key && !rooms.has(key)) rooms.set(key, { _id: 'timetable:' + key, code: code.trim(), building: '', roomType: '' });
+  }
+  return [...rooms.values()].sort((first, second) => first.code.localeCompare(second.code, undefined, { numeric: true }));
+}
+
+async function getRooms(req, res) {
   try {
+    if (req.query.term) await loadTerm(req.query.term);
     const rooms = await loadRooms();
     return res.json({ rooms: rooms.map(roomSummary) });
   } catch (error) {
@@ -68,12 +93,12 @@ async function getRooms(_req, res) {
 
 // ============================================================
 // GET /api/rooms/slot-options?term=
-// The days and teaching slots a user can choose from the term's published offerings.
+// Keep the term's time choices stable when an offering is published or unpublished.
 // ============================================================
 async function getSlotOptions(req, res) {
   try {
     const term = await loadTerm(req.query.term);
-    const slots = await loadPublishedSlots(term._id);
+    const { slots } = await loadTimetable(term._id);
 
     return res.status(200).json({
       term: termSummary(term),
@@ -108,7 +133,7 @@ async function getRoomAvailability(req, res) {
       throw new RequestError(400, `Choose a day: ${STUDY_DAYS.join(', ')}`);
     }
 
-    const slots = await loadPublishedSlots(term._id);
+    const { slots, publishedSlots } = await loadTimetable(term._id);
     const options = buildSlotOptions(slots);
     let selectedSlots;
     let period;
@@ -129,7 +154,7 @@ async function getRoomAvailability(req, res) {
         throw new RequestError(
           400,
           options.length === 0
-            ? 'This term has no teaching slots on published course offerings'
+            ? 'This term has no teaching slots'
             : count === 1 && !options.some((option) => option.number === slotNumber)
               ? `Choose a slot from 1 to ${options.length}`
             : 'Choose a valid starting slot and a range of consecutive teaching slots'
@@ -145,7 +170,7 @@ async function getRoomAvailability(req, res) {
     }
 
     const rooms = await loadRooms();
-    const occupied = occupiedRoomCodes(slots, { day, startTime: period.startTime, endTime: period.endTime });
+    const occupied = occupiedRoomCodes(publishedSlots, { day, startTime: period.startTime, endTime: period.endTime });
     const buildings = [...new Set(rooms.map((room) => room.building).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const building = typeof req.query.building === 'string' ? req.query.building.trim() : '';
     if (building && !buildings.includes(building)) throw new RequestError(400, 'Choose a building from the room inventory');

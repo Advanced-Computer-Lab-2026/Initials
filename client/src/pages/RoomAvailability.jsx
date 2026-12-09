@@ -18,9 +18,12 @@ function dayForDate(date) {
 
 const toFilterOptions = (entries) => entries.map(([value, text]) => ({ value, text }))
 const preferredTerm = (terms) => (terms?.find((term) => term.isCurrent) ?? terms?.[0])?.id ?? ''
+const slotKey = ({ startTime, endTime }) => startTime + '|' + endTime
+const roomKey = code => code.normalize('NFKC').toUpperCase().replace(/[^\p{L}\p{N}]/gu, '')
 
 export default function RoomAvailability() {
   const [terms, setTerms] = useState(null)
+  const [selectedTermId, setSelectedTermId] = useState('')
   const [dateMode, setDateMode] = useState('')
   const [day, setDay] = useState('')
   const [date, setDate] = useState('')
@@ -38,11 +41,11 @@ export default function RoomAvailability() {
   const [loadedResult, setLoadedResult] = useState({ key: '', data: null })
   const [failure, setFailure] = useState({ key: '', message: '' })
 
-  const termId = preferredTerm(terms)
-  const optionsKey = `${termId}|${reload}`
+  const termId = selectedTermId || preferredTerm(terms)
+  const optionsKey = termId
   const selectedDay = dateMode === 'date' ? dayForDate(date) : day
   const customTime = searchMode === 'custom'
-  const resultKey = `${termId}|${selectedDay}|${dateMode === 'date' ? date : ''}|${searchMode}|${slot}|${slotCount}|${startTime}|${endTime}|${reload}`
+  const resultKey = `${termId}|${selectedDay}|${dateMode === 'date' ? date : ''}|${searchMode}|${slot}|${slotCount}|${startTime}|${endTime}`
   const options = loadedOptions.key === optionsKey ? loadedOptions.data : null
   const result = loadedResult.key === resultKey ? loadedResult.data : null
   const filteringTime = Boolean(dateMode || day || searchMode || slot)
@@ -52,10 +55,24 @@ export default function RoomAvailability() {
   useEffect(() => {
     const controller = new AbortController()
     api.get('/rooms', { ...quiet, signal: controller.signal })
-      .then(({ data }) => { if (!controller.signal.aborted) setInventory(data.rooms) })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return
+        setInventory(data.rooms)
+        setInventoryError('')
+      })
       .catch((err) => { if (!controller.signal.aborted) setInventoryError(messageOf(err)) })
     return () => controller.abort()
   }, [reload])
+
+  useEffect(() => {
+    const refresh = () => { if (!document.hidden) setReload(value => value + 1) }
+    const timer = window.setInterval(refresh, 5000)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -76,14 +93,14 @@ export default function RoomAvailability() {
         if (!active) return
         setLoadedOptions({ key: optionsKey, data })
         setFailure((current) => current.key === optionsKey ? { key: '', message: '' } : current)
-        setSlot((current) => data.slots.some((option) => String(option.number) === current) ? current : '')
+        setSlot((current) => data.slots.some((option) => slotKey(option) === current) ? current : '')
       })
       .catch((err) => { if (active) setFailure({ key: optionsKey, message: messageOf(err) }) })
     return () => { active = false }
-  }, [termId, optionsKey])
+  }, [termId, optionsKey, reload])
 
   const slotOptions = options?.slots ?? []
-  const startIndex = slotOptions.findIndex((option) => String(option.number) === slot)
+  const startIndex = slotOptions.findIndex((option) => slotKey(option) === slot)
   const consecutiveCounts = useMemo(() => {
     if (startIndex < 0) return []
     const available = [1]
@@ -94,9 +111,11 @@ export default function RoomAvailability() {
     return available
   }, [startIndex, slotOptions])
   useEffect(() => {
-    if (slotCount && !consecutiveCounts.includes(Number(slotCount))) setSlotCount('')
-  }, [consecutiveCounts, slotCount])
+    if (options && slotCount && !consecutiveCounts.includes(Number(slotCount))) setSlotCount('')
+  }, [options, consecutiveCounts, slotCount])
   const effectiveSlotCount = Number(slotCount || '1')
+  const rangeStart = customTime ? startTime : slotOptions[startIndex]?.startTime
+  const rangeEnd = customTime ? endTime : slotOptions[startIndex + effectiveSlotCount - 1]?.endTime
   const canSearch = Boolean(
     selectedDay && options?.days.includes(selectedDay) &&
     (customTime ? startTime && endTime && startTime < endTime : consecutiveCounts.includes(effectiveSlotCount))
@@ -108,13 +127,8 @@ export default function RoomAvailability() {
     const params = new URLSearchParams({ term: termId })
     if (dateMode === 'date') params.set('date', date)
     else params.set('day', day)
-    if (!customTime) {
-      params.set('startSlot', slot)
-      params.set('slotCount', String(effectiveSlotCount))
-    } else {
-      params.set('startTime', startTime)
-      params.set('endTime', endTime)
-    }
+    params.set('startTime', rangeStart)
+    params.set('endTime', rangeEnd)
     api.get(`/rooms/availability?${params}`, { ...quiet, signal: controller.signal })
       .then(({ data }) => {
         if (controller.signal.aborted) return
@@ -123,12 +137,12 @@ export default function RoomAvailability() {
       })
       .catch((err) => { if (!controller.signal.aborted) setFailure({ key: resultKey, message: messageOf(err) }) })
     return () => controller.abort()
-  }, [canSearch, termId, day, date, dateMode, customTime, slot, effectiveSlotCount, startTime, endTime, resultKey])
+  }, [canSearch, termId, day, date, dateMode, rangeStart, rangeEnd, resultKey, reload])
 
   const rooms = (canSearch ? result?.rooms : inventory) ?? []
   const scopedRooms = building ? rooms.filter((room) => room.building === building) : rooms
-  const search = roomQuery.trim().toLowerCase()
-  const visibleRooms = scopedRooms.filter((room) => room.code.toLowerCase().includes(search))
+  const search = roomKey(roomQuery)
+  const visibleRooms = scopedRooms.filter((room) => roomKey(room.code).includes(search))
     .sort((a, b) => byRoomCode.compare(a.code, b.code))
   const buildings = [...new Set(inventory?.map((room) => room.building).filter(Boolean) ?? [])].sort()
   let filterHint
@@ -139,7 +153,7 @@ export default function RoomAvailability() {
     } else if (customTime && startTime && endTime && startTime >= endTime) {
       filterHint = 'Choose an end time after the start time.'
     } else if (searchMode === 'slots' && options && !slotOptions.length) {
-      filterHint = 'No teaching slots are published for this term. Choose Custom time to check a time range.'
+      filterHint = 'This semester has no teaching slots. Choose Custom time to check a time range.'
     } else filterHint = 'Select a day and time to check timetable availability.'
   }
 
@@ -158,10 +172,12 @@ export default function RoomAvailability() {
   }
 
   const filterSetters = {
-    dateMode: changeDateMode, day: setDay, date: setDate, timeMode: changeTimeMode,
+    term: setSelectedTermId, dateMode: changeDateMode, day: setDay, date: setDate, timeMode: changeTimeMode,
     slot: setSlot, slotCount: setSlotCount, startTime: setStartTime, endTime: setEndTime, building: setBuilding,
   }
   const fields = [
+    { key: 'term', label: 'Semester', value: selectedTermId, all: 'Current semester',
+      options: (terms ?? []).filter((term) => term.id !== preferredTerm(terms)).map((term) => ({ value: term.id, text: term.name })) },
     { key: 'dateMode', label: 'Choose by', value: dateMode, all: 'Any',
       options: toFilterOptions(DAY_MODES) },
     dateMode === 'date'
@@ -172,7 +188,7 @@ export default function RoomAvailability() {
       options: toFilterOptions(TIME_MODES) },
     ...(!customTime ? [
       { key: 'slot', label: 'Starting slot', value: slot, all: 'Any', disabled: !slotOptions.length,
-        options: slotOptions.map(({ number, label, startTime, endTime }) => ({ value: String(number), text: `${label} · ${startTime}–${endTime}` })) },
+        options: slotOptions.map((option) => ({ value: slotKey(option), text: `${option.label} · ${option.startTime}–${option.endTime}` })) },
       { key: 'slotCount', label: 'Consecutive slots', value: slotCount, all: 'Any', disabled: consecutiveCounts.length < 2,
         options: consecutiveCounts.map((count) => ({ value: String(count), text: `${count} ${count === 1 ? 'slot' : 'slots'}` })) },
     ] : [
@@ -184,6 +200,7 @@ export default function RoomAvailability() {
   ]
 
   function resetFilters() {
+    setSelectedTermId('')
     setRoomQuery('')
     changeDateMode('')
     changeTimeMode('')
@@ -217,9 +234,8 @@ export default function RoomAvailability() {
         }} />
       ) : !inventory || (canSearch && !result) ? (
         <Loading label={canSearch ? 'Checking room availability…' : 'Loading rooms…'} />
-      ) : (
+      ) : filterHint ? <p className="muted" role="status">{filterHint}</p> : (
         <>
-          {filterHint && <p className="muted" role="status">{filterHint}</p>}
           {!scopedRooms.length ? (
             <EmptyState title={canSearch ? 'No rooms available' : 'No rooms in the inventory'}>
               {canSearch ? 'Try a different time or building.' : 'There are no rooms to show for this selection.'}
@@ -241,8 +257,8 @@ export default function RoomAvailability() {
                 {visibleRooms.map((room) => (
                   <tr key={room.id}>
                     <td><span className="cell-title">{room.code}</span></td>
-                    <td>{room.building}</td>
-                    <td>{room.roomType}</td>
+                    <td>{room.building || '—'}</td>
+                    <td>{room.roomType || '—'}</td>
                     <td>{room.capacity ?? 'Not recorded'}</td>
                   </tr>
                 ))}

@@ -80,4 +80,21 @@ async function addCareerPathSkill(pathId, body) {
   return pathResponse(path);
 }
 
-module.exports = { listCareerPaths, createCareerPath, addCareerPathSkill };
+async function removeCareerPath(pathId) {
+  if (!isObjectIdOrHexString(pathId)) throw requestError(400, 'Choose a valid career path.');
+  const result = await CareerPath.updateOne({ _id: pathId }, { $set: { active: false } });
+  if (!result.matchedCount) throw requestError(404, 'Career path not found.');
+}
+
+async function removeCareerPathSkill(pathId, skillId) {
+  if (!isObjectIdOrHexString(pathId) || !isObjectIdOrHexString(skillId)) {
+    throw requestError(400, 'Choose a valid career path and skill.');
+  }
+  const path = await withActiveSkills(CareerPath.findOneAndUpdate(
+    { _id: pathId, active: true }, { $pull: { skillIds: skillId } }, { returnDocument: 'after' },
+  ));
+  if (!path) throw requestError(404, 'Active career path not found.');
+  return pathResponse(path);
+}
+
+module.exports = { listCareerPaths, createCareerPath, addCareerPathSkill, removeCareerPath, removeCareerPathSkill };

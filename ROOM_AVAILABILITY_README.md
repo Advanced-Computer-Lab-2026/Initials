@@ -32,7 +32,7 @@ Date selections are mapped to their weekday and must fall on a configured study 
 | Room inventory | The new `rooms` collection (`Room` model). Every room, including rooms with no teaching slot |
 | Teaching slots | `Slot` documents listed in the `slots` of the term's published `CourseOffering`s. Uses `day`, `startTime`, `endTime` and `room` |
 | Terms | The existing `GET /api/schedule-lookups/terms` |
-| Slot definitions | Each offering's slots carry their own times. A term's slots are the distinct start/end times on its published course offerings, numbered in time order |
+| Slot definitions | Each offering's slots carry their own times. A term's slots are the distinct start/end times on its course offerings, numbered in time order |
 
 `Slot.room` is text. A slot's room matches an inventory room by `code`, ignoring case and surrounding spaces. Slot rooms that aren't in the inventory (for example the placeholders like `CSEN1001-1-lecture`) are not rooms and are ignored.
 
@@ -69,7 +69,7 @@ Pure functions, so they are tested without a database.
 | Name | Parameters | Returns / meaning |
 |---|---|---|
 | `STUDY_DAYS` | | `['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday']`, from `utils/groupRules.js` |
-| `normalizeRoomCode(code)` | a room code | The code trimmed and upper-cased (`" c7-204 "` → `"C7-204"`) |
+| `normalizeRoomCode(code)` | a room code | The code upper-cased with separators removed (`c7-204` becomes `C7204`) |
 | `buildSlotOptions(slots)` | slots with `startTime`, `endTime` | `[{ number, label, startTime, endTime }]`, one per distinct time pair, sorted by time, labelled `Slot 1`, `Slot 2`… |
 | `intervalsOverlap(first, second)` | two `{ startTime, endTime }` | `true` when `startA < endB` and `startB < endA`. Back-to-back slots don't overlap |
 | `occupiedRoomCodes(slots, { day, startTime, endTime })` | the term's slots and the chosen period | `Set` of normalised room codes with a slot on that day overlapping the period |
@@ -146,7 +146,7 @@ Resolve the term and weekday, mapping a selected date when supplied. Resolve a c
 | `RequestError` | Error with an HTTP `status`, turned into a response by `sendError` |
 | `sendError(res, error, fallback)` | Sends a `RequestError`'s status and message, or logs and sends `500` |
 | `loadTerm(termId)` | Checks the id and loads the term (`season`, `academicYear`) |
-| `loadPublishedSlots(termId)` | The slots of the term's published course offerings (`day`, `startTime`, `endTime`, `room`) |
+| `loadTimetable(termId)` | All term slots and the subset linked to published offerings (`day`, `startTime`, `endTime`, `room`) |
 | `termSummary(term)` | `{ id, name }` |
 | `day` | The chosen day |
 | `slots` | The term's published offering slots |
@@ -206,38 +206,18 @@ Resolve the term and weekday, mapping a selected date when supplied. Resolve a c
 - A building filter for available rooms.
 - The count: "N rooms have no class on Sunday, Slot 2 (10:00–12:00) · X of Y rooms are in use".
 - One card per free room: the code, the building, the room type and the capacity.
-- **Empty states:** "No rooms available" when every matching room is in use. The slot picker prompts for a custom time when the term has no published teaching slots.
+- **Empty states:** "No rooms available" when every matching room is in use. The slot picker prompts for a custom time when the term has no teaching slots.
 - A loading message while checking, and an error with **Try again**.
 
 **Styling:** the same building blocks as the rest of the app (`page`, `PageHeader`, `form-grid`, `field`, `staff-count`, `EmptyState`), and the same `student-record` cards as the Financial records page (`StudentCards.css`). No new CSS.
 
 ---
 
-## 7. Room inventory (`server/seed/seedRooms.js`)
+## 7. Room inventory
 
-Run with `node seed/seedRooms.js` in `server/`. It only **adds** rooms: a room whose code already exists is skipped and left unchanged (`$setOnInsert`), and no other collection is touched.
+Room Availability combines records from the Room collection with room codes already used in the timetable. Inventory records provide building, type, and capacity where available. Timetable rooms without an inventory record appear with their room code.
 
-| Name | Meaning |
-|---|---|
-| `ROOMS` | The 22 rooms below |
-| `added` | How many rooms were new |
-
-| Code | Building | Type | Capacity | Teaching slots |
-|---|---|---|---|---|
-| `C7-204` | C7 | Classroom | 40 | Yes (already in `Slot.room`) |
-| `C7-205` | C7 | Classroom | 40 | Yes |
-| `D4.101` | D4 | Lab | 30 | Yes |
-| `D4.103` | D4 | Lab | 30 | Yes |
-| `H19` | Lecture halls | Lecture hall | 250 | Yes |
-| `H1`, `H2` | Lecture halls | Lecture hall | 300 | None |
-| `H12`, `H13` | Lecture halls | Lecture hall | 250 | None |
-| `C7-201`, `C7-202`, `C7-203`, `C7-206` | C7 | Classroom | 40 | None |
-| `C5-101`, `C5-102`, `C5-103` | C5 | Classroom | 35 | None |
-| `C3-201`, `C3-202` | C3 | Classroom | 45 | None |
-| `D4.102`, `D4.104` | D4 | Lab | 30 | None |
-| `D3.201`, `D3.202` | D3 | Lab | 25 | None |
-
-These 22 rooms are already in the team database (added on this branch).
+Codes are matched independently of case and separators. An overlapping slot on a published offering in the selected semester marks the room occupied. The page refreshes every five seconds while visible and when it regains focus.
 
 ---
 
@@ -247,9 +227,9 @@ The current term is **Spring 2025-2026**. Its timetable has six slots: Slot 1 08
 
 | Selection | Result |
 |---|---|
-| Sunday, Slot 1 | 21 of 22 rooms free. `C7-205` is in use (CSEN 602 lecture) |
-| Sunday, Slot 2 | 22 of 22 free: `C7-205` becomes available |
-| Thursday, Slot 6 | 21 of 22 free. `C7-204` is in use (CSEN 602 lecture) |
+| Sunday, 08:00–10:00 | `C7-205` is in use (CSEN 602 lecture) |
+| Sunday, 10:00–12:00 | `C7-205` becomes available |
+| Thursday, 18:00–20:00 | `C7-204` is in use (CSEN 602 lecture) |
 | Any | `H1` and the other new rooms have no slot anywhere in the timetable |
 
 **Students whose schedules use inventory rooms** (Spring 2025-2026; no schedule was changed):
@@ -295,7 +275,6 @@ Run with `npm test` in `server/`. They use mocked database calls and don't chang
 | `server/utils/roomAvailability.js` | New |
 | `server/controllers/roomAvailabilityController.js` | New |
 | `server/routes/roomRoutes.js` | New |
-| `server/seed/seedRooms.js` | New (room inventory) |
 | `server/tests/roomAvailability.test.js` | New |
 | `client/src/pages/RoomAvailability.jsx` | New |
 | `server/src/app.js` | One line: mounts `/api/rooms` |

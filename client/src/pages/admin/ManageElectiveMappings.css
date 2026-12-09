@@ -5,18 +5,112 @@
   gap: var(--space-5);
 }
 
-.elective-catalogue-form {
-  margin-bottom: var(--space-4);
+.elective-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
 }
 
-.elective-catalogue-form h2 {
+.elective-section-heading :is(h2, h3) {
+  margin: 0;
+}
+
+.elective-mapping-editor section > .elective-section-heading {
   margin: 0 0 var(--space-3);
 }
 
+.elective-mapping-editor .elective-mapping-skills > .elective-section-heading {
+  margin: 0;
+}
+
+.elective-catalogue-sections {
+  display: grid;
+}
+
+.elective-catalogue-sections header {
+  display: grid;
+  gap: var(--space-1);
+  padding-bottom: var(--space-3);
+}
+
+.elective-catalogue-sections header :is(h2, p) {
+  margin: 0;
+}
+
+.elective-catalogue-sections > .elective-section-heading {
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.elective-catalogue-sections > .elective-section-heading:last-child {
+  padding-bottom: 0;
+}
+
+.elective-section-actions .elective-remove-action {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.elective-catalogue-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  box-sizing: border-box;
+  width: min(100%, 27rem);
+  max-width: none;
+  max-height: none;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text);
+  box-shadow: var(--shadow-pop);
+}
+
+.elective-catalogue-drawer::backdrop {
+  background: rgb(0 0 0 / 35%);
+}
+
+.elective-catalogue-drawer[open] {
+  animation: elective-catalogue-enter 220ms ease-out;
+}
+
+.elective-catalogue-form {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.elective-catalogue-form header {
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.elective-catalogue-form .form-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@keyframes elective-catalogue-enter {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .elective-catalogue-drawer[open] { animation: none; }
+}
+
+.elective-section-actions,
 .elective-catalogue-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.elective-catalogue-actions {
   margin-top: var(--space-3);
 }
 

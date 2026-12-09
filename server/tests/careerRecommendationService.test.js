@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const CareerPath = require('../models/CareerPath');
 const CourseResult = require('../models/CourseResult');
+const CourseOffering = require('../models/CourseOffering');
 const ElectiveSkillMapping = require('../models/ElectiveSkillMapping');
 const Skill = require('../models/Skill');
 const Student = require('../models/Student');
@@ -29,6 +30,7 @@ test('path electives stay visible at 0% and scores measure coverage of the selec
   mock.method(Skill, 'find', () => query(skills));
   mock.method(Student, 'findById', () => query({ _id: id(7), major: 'CS' }));
   mock.method(CourseResult, 'find', () => query([]));
+  const published = mock.method(CourseOffering, 'distinct', async () => [id(8)]);
   mock.method(ElectiveSkillMapping, 'find', () => query([{
     course: { _id: id(8), name: 'Sensor Networks', courseCode: 'CSEN 910', courseType: 'elective', facultyMajor: ['CS'] },
     skillIds: [security, sensorSecurity, inactiveSkill, otherPathSkill],
@@ -49,4 +51,6 @@ test('path electives stay visible at 0% and scores measure coverage of the selec
   CourseResult.find.mock.mockImplementation(() => query([{ course: id(8) }]));
   const { eligible } = await recommendElectives(id(7), { careerPathId, skillIds: [] });
   assert.equal(eligible[0].completed, true);
+  published.mock.mockImplementation(async () => []);
+  assert.deepEqual((await recommendElectives(id(7), { careerPathId, skillIds: [] })).eligible, []);
 });

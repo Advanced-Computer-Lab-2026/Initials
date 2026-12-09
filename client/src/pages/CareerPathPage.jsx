@@ -77,11 +77,13 @@ export default function CareerPathPage() {
   } else if (!selectedPath) {
     content = (
       <div className="career-layout">
-        <div className="career-results career-initial-choice">
+        <div className="career-setup">
           <PathSelector paths={paths} onSelect={choosePath} />
         </div>
         <section className="career-results" aria-labelledby="career-results-heading">
-          <h2 id="career-results-heading">Recommended electives</h2>
+          <header className="career-results-header">
+            <h2 id="career-results-heading">Recommended electives</h2>
+          </header>
           <EmptyState title="Choose a career path" boxed={false} />
         </section>
       </div>
@@ -98,11 +100,13 @@ export default function CareerPathPage() {
         </div>
 
         <section className="career-results" aria-labelledby="career-results-heading">
-          <h2 id="career-results-heading">Recommended electives</h2>
-          <div className="career-results-caption">
-            <p className="career-context">{selectedPath.name}</p>
-            <span className="career-context" role="status">{loadingResults && result ? 'Updating matches…' : ''}</span>
-          </div>
+          <header className="career-results-header">
+            <h2 id="career-results-heading">Recommended electives</h2>
+            <div className="career-results-caption">
+              <p className="career-context">{selectedPath.name}</p>
+              <span className="career-context" role="status">{loadingResults && result ? 'Updating matches…' : ''}</span>
+            </div>
+          </header>
           {!result && loadingResults && <Loading label="Finding electives…" />}
           {error && <ErrorNotice title="Elective matches could not be loaded" error={error} onRetry={() => setRetry((count) => count + 1)} />}
           {result && <RecommendationResults result={result} />}

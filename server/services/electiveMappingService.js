@@ -1,8 +1,8 @@
 const Course = require('../models/Course');
+const CourseOffering = require('../models/CourseOffering');
 const CareerPath = require('../models/CareerPath');
 const Skill = require('../models/Skill');
 const ElectiveSkillMapping = require('../models/ElectiveSkillMapping');
-const { electives, isCatalogueElective } = require('../config/careerElectives');
 
 const isId = (value) => typeof value === 'string' && /^[a-f\d]{24}$/i.test(value);
 
@@ -21,14 +21,17 @@ async function findElective(courseId) {
   if (!isId(courseId)) throw requestError(400, 'Choose a valid course.');
   const course = await Course.findById(courseId).select('courseCode name courseType').lean();
   if (!course) throw requestError(404, 'Course not found.');
-  if (!isCatalogueElective(course)) throw requestError(400, 'Only official catalogue electives can be mapped.');
+  if (course.courseType !== 'elective') throw requestError(400, 'Only courses marked as electives can be mapped.');
+  if (!await CourseOffering.exists({ course: course._id, isPublished: true })) {
+    throw requestError(409, 'Publish an offering for this elective before mapping it.');
+  }
   return course._id;
 }
 
 async function listElectiveCourses() {
-  const courses = await Course.find({ courseType: 'elective', courseCode: { $in: electives.map(({ code }) => code) } })
+  const publishedCourses = await CourseOffering.distinct('course', { isPublished: true });
+  return Course.find({ courseType: 'elective', _id: { $in: publishedCourses } })
     .select('courseCode name courseType').sort({ courseCode: 1 }).lean();
-  return courses.filter(isCatalogueElective);
 }
 
 async function getMapping(courseId) {

@@ -43,6 +43,23 @@ exports.getElectiveMapping = async (req, res, next) => {
   }
 };
 
+exports.removeCareerPath = async (req, res, next) => {
+  try {
+    await careerCatalogue.removeCareerPath(req.params.pathId);
+    return res.status(204).end();
+  } catch (error) {
+    return handle(error, res, next);
+  }
+};
+
+exports.removeCareerPathSkill = async (req, res, next) => {
+  try {
+    return res.json(await careerCatalogue.removeCareerPathSkill(req.params.pathId, req.params.skillId));
+  } catch (error) {
+    return handle(error, res, next);
+  }
+};
+
 exports.listElectiveCourses = async (_req, res, next) => {
   try {
     return res.json(await electiveMappings.listElectiveCourses());

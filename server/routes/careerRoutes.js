@@ -1,7 +1,7 @@
 const express = require('express');
 const {
   getCareerPaths, getRecommendations, getPreference, savePreference, getElectiveMapping, saveElectiveMapping,
-  createCareerPath, addCareerPathSkill, listElectiveCourses,
+  createCareerPath, addCareerPathSkill, removeCareerPath, removeCareerPathSkill, listElectiveCourses,
 } = require('../controllers/careerController');
 const { protect, authorizeRoles } = require('../middleware/authMiddleware');
 
@@ -15,6 +15,8 @@ router.get('/career-paths', protect, getCareerPaths);
 const adminOnly = [protect, authorizeRoles('administrator')];
 router.post('/career-paths', adminOnly, createCareerPath);
 router.post('/career-paths/:pathId/skills', adminOnly, addCareerPathSkill);
+router.delete('/career-paths/:pathId', adminOnly, removeCareerPath);
+router.delete('/career-paths/:pathId/skills/:skillId', adminOnly, removeCareerPathSkill);
 router.get('/career/mappings', adminOnly, listElectiveCourses);
 router.get('/career/mappings/:courseId', adminOnly, getElectiveMapping);
 router.put('/career/mappings/:courseId', adminOnly, saveElectiveMapping);
