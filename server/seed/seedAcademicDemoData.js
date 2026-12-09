@@ -25,7 +25,7 @@ const COURSE_CODES = [
   'CSEN 501',
   'CSEN 603',
   'DMET 601',
-  'CSEN 907',
+  'DEMO CSEN 907',
   'DMET 905',
 ];
 
@@ -78,7 +78,7 @@ async function upsertTerms() {
 
 async function upsertCurriculum(major, courses) {
   const majorCourse = major === 'DMET' ? courses.get('DMET 601') : courses.get('CSEN 603');
-  const elective = major === 'DMET' ? courses.get('DMET 905') : courses.get('CSEN 907');
+  const elective = major === 'DMET' ? courses.get('DMET 905') : courses.get('DEMO CSEN 907');
   const requirements = [
     {
       key: `${major.toLowerCase()}-foundation`,

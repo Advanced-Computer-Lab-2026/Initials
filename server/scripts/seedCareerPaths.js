@@ -1,12 +1,6 @@
-// Seeds the curated career paths, their skills, and which existing elective courses
-// support which path and skills. It never creates or changes courses: mappings point
-// at real courses, looked up by course code.
-//
-// Safe to run more than once: everything is upserted by name (skills, paths) or by course (mappings).
-//
-//   npm run seed:career              write skills, paths and mappings
-//   npm run seed:career -- --dry-run show the elective courses in the database and what
-//                                    would be mapped, and write nothing
+// npm run seed:career imports the elective catalogue and its career path mappings.
+// npm run seed:career -- --dry-run previews the import without writing.
+// npm run seed:career -- --paths-only updates the career paths and their skill options.
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
@@ -16,153 +10,166 @@ const Course = require('../models/Course');
 const Skill = require('../models/Skill');
 const CareerPath = require('../models/CareerPath');
 const ElectiveSkillMapping = require('../models/ElectiveSkillMapping');
+const { electives } = require('../config/careerElectives');
+const { courseDefaults, prepareCareerCatalogue, moveDemoCourses } = require('../seed/careerCatalogue');
 
-// Each path and the skills that describe it. A skill may belong to more than one path.
 const PATHS = [
   {
     name: 'Software Engineering',
     description: 'Designing, building and testing reliable software systems.',
-    skills: ['databases', 'web development', 'software design', 'testing'],
+    skills: ['databases', 'web development', 'software design', 'testing', 'user interface design', 'usability evaluation',
+      'mobile application design', 'constraint modeling', 'interaction design', 'user research',
+      'object-oriented programming', 'functional programming', 'data structures', 'algorithms',
+      'requirements engineering', 'software architecture', 'design patterns', 'API design', 'frontend development',
+      'backend development', 'SQL', 'data modeling', 'version control', 'code review', 'refactoring',
+      'unit testing', 'integration testing', 'test automation', 'debugging', 'performance profiling',
+      'continuous integration', 'continuous delivery', 'containerization', 'observability',
+      'secure programming', 'accessibility', 'technical documentation'],
   },
   {
     name: 'Cybersecurity',
     description: 'Protecting systems, networks and data from attacks.',
-    skills: ['network security', 'cryptography', 'secure programming'],
+    skills: ['network security', 'cryptography', 'secure programming', 'sensor network security',
+      'application security', 'cloud security', 'endpoint security', 'system hardening',
+      'identity and access management', 'authentication', 'authorization', 'key management',
+      'public key infrastructure', 'TLS', 'network segmentation', 'firewall configuration', 'security logging',
+      'security monitoring', 'intrusion detection', 'security alert triage', 'incident response',
+      'digital forensics', 'threat intelligence', 'threat modeling', 'vulnerability management',
+      'patch management', 'security risk assessment', 'security auditing', 'data privacy',
+      'data loss prevention', 'secure firmware updates', 'software supply chain security', 'security awareness'],
   },
   {
     name: 'AI & Data Science',
     description: 'Building systems that learn from data and extracting insight from it.',
-    skills: ['machine learning', 'data analysis', 'natural language processing'],
+    skills: ['machine learning', 'data analysis', 'natural language processing', 'constraint solving',
+      'knowledge representation', 'fuzzy logic', 'pattern recognition', 'combinatorial optimization', 'formal logic',
+      'automated reasoning', 'predictive modeling', 'model validation', 'clustering', 'association rules',
+      'neural networks', 'classification', 'Python programming', 'SQL', 'linear algebra', 'probability',
+      'statistical inference', 'experimental design', 'data collection', 'data cleaning', 'exploratory data analysis',
+      'data visualization', 'data engineering', 'feature engineering', 'regression', 'dimensionality reduction',
+      'time-series forecasting', 'anomaly detection', 'deep learning', 'computer vision', 'reinforcement learning',
+      'generative AI', 'model deployment', 'model monitoring', 'explainable AI', 'responsible AI'],
   },
   {
     name: 'Networking',
     description: 'Designing and running networked and distributed systems.',
-    skills: ['computer networks', 'cloud computing', 'distributed systems'],
+    skills: ['computer networks', 'cloud computing', 'distributed systems', 'video streaming', 'mobile computing',
+      'network routing', 'video compression', 'error resilience', 'network architecture', 'TCP/IP',
+      'IPv4 and IPv6 addressing', 'subnetting', 'Ethernet switching', 'VLANs', 'DNS', 'DHCP',
+      'network address translation', 'Wi-Fi', 'wireless network planning', 'cellular networks', 'quality of service',
+      'network monitoring', 'network troubleshooting', 'packet analysis', 'network automation', 'network security',
+      'network segmentation', 'VPNs', 'load balancing', 'cloud networking', 'software-defined networking',
+      'network virtualization', 'high availability', 'capacity planning'],
   },
   {
     name: 'Embedded Systems',
-    description: 'Programming hardware-close systems such as microcontrollers.',
-    skills: ['microcontrollers', 'digital design', 'real-time systems'],
+    description: 'Designing and programming systems that interact with hardware and sensors.',
+    skills: ['microcontrollers', 'digital design', 'real-time systems', 'control systems', 'sensor systems',
+      'sensor programming', 'hybrid systems', 'C programming', 'C++ programming', 'assembly programming',
+      'computer architecture', 'firmware development', 'bare-metal programming', 'device drivers',
+      'real-time operating systems', 'embedded Linux', 'interrupt handling', 'timers', 'memory management',
+      'GPIO', 'I2C', 'SPI', 'UART', 'CAN bus', 'analog-to-digital conversion', 'pulse-width modulation',
+      'signal processing', 'hardware debugging', 'JTAG debugging', 'hardware-in-the-loop testing',
+      'power management', 'PCB design', 'FPGA development', 'secure boot', 'secure firmware updates', 'edge computing'],
   },
 ];
 
-// Which elective (by course code) supports which paths, and which of those paths' skills it builds.
-// Confirmed against the real catalogue on 2026-12-08. There are no security or embedded
-// electives yet, so Cybersecurity and Embedded Systems have no mappings; Game Development,
-// Virtual Reality and 3D Modelling fit none of the five paths and stay unmapped.
-const MAPPINGS = [
-  { code: 'CSEN 907', paths: ['AI & Data Science'], skills: ['machine learning', 'data analysis'] },
-  { code: 'CSEN 911', paths: ['AI & Data Science', 'Software Engineering'], skills: ['data analysis', 'machine learning', 'databases'] },
-  { code: 'CSEN 1005', paths: ['AI & Data Science'], skills: ['natural language processing', 'machine learning'] },
-  { code: 'CSEN 909', paths: ['Networking', 'Software Engineering'], skills: ['cloud computing', 'distributed systems', 'web development'] },
-  { code: 'CSEN 1007', paths: ['Networking', 'Software Engineering'], skills: ['distributed systems', 'computer networks', 'software design'] },
-  { code: 'CSEN 1009', paths: ['Software Engineering'], skills: ['testing', 'software design'] },
-  { code: 'DMET 907', paths: ['Software Engineering'], skills: ['web development', 'software design'] },
-];
-
-// Stops the run if the lists above contradict each other (a typo in a name, or a skill
-// given to a course for a path that does not have that skill).
 function checkLists() {
-  const pathSkills = new Map(PATHS.map((p) => [p.name, new Set(p.skills)]));
-  const problems = [];
-  for (const mapping of MAPPINGS) {
-    for (const name of mapping.paths) {
-      if (!pathSkills.has(name)) problems.push(`${mapping.code}: unknown path "${name}"`);
+  const pathSkills = new Map(PATHS.map(({ name, skills }) => [name, new Set(skills)]));
+  for (const { code, paths, skills } of electives) {
+    if (!paths.length || paths.some((name) => !pathSkills.has(name))) {
+      throw new Error(`${code} has missing or unknown career paths.`);
     }
-    for (const skill of mapping.skills) {
-      if (!mapping.paths.some((name) => pathSkills.get(name)?.has(skill))) {
-        problems.push(`${mapping.code}: skill "${skill}" is not in any of its paths`);
-      }
+    if (skills.some((skill) => !paths.some((name) => pathSkills.get(name).has(skill)))) {
+      throw new Error(`${code} has a skill outside its career paths.`);
+    }
+    if (paths.some((name) => !skills.some((skill) => pathSkills.get(name).has(skill)))) {
+      throw new Error(`${code} has a career path without tagged skills.`);
     }
   }
-  if (problems.length) throw new Error(`Seed lists are inconsistent:\n  ${problems.join('\n  ')}`);
 }
 
-// Finds the mapped courses in the database. Skips (with a warning) codes that do not exist
-// or that are not electives, because only electives are recommended.
-async function findMappedCourses() {
-  const codes = MAPPINGS.map((m) => m.code);
-  const courses = await Course.find({ courseCode: { $in: codes } }).select('courseCode name courseType').lean();
-  const byCode = new Map(courses.map((c) => [c.courseCode, c]));
-
-  const found = new Map();
-  for (const code of codes) {
-    const course = byCode.get(code);
-    if (!course) console.warn(`WARNING: ${code} is not in the database. Skipped.`);
-    else if (course.courseType !== 'elective') console.warn(`WARNING: ${code} is a ${course.courseType} course, not an elective. Skipped.`);
-    else found.set(code, course);
+async function writeCatalogue({ byCode, moves }) {
+  await moveDemoCourses(moves);
+  const courseIds = new Map();
+  for (const { code, name, majors, semester, prerequisites } of electives) {
+    const course = await Course.findOneAndUpdate(
+      { courseCode: code, name, courseType: 'elective' },
+      {
+        $set: { facultyMajor: majors, prerequisites: prerequisites.map((prerequisite) => byCode.get(prerequisite)._id) },
+        $setOnInsert: courseDefaults(semester),
+      },
+      { upsert: true, returnDocument: 'after', runValidators: true },
+    ).select('_id').lean();
+    courseIds.set(code, course._id);
   }
-  return found;
+  return courseIds;
 }
 
-async function printElectives() {
-  const electives = await Course.find({ courseType: 'elective' })
-    .select('courseCode name facultyMajor prerequisites')
-    .populate('prerequisites', 'courseCode')
-    .sort({ courseCode: 1 })
-    .lean();
-  const mapped = new Map(MAPPINGS.map((m) => [m.code, m]));
-
-  console.log(`\nElective courses in the database (${electives.length}):`);
-  console.table(electives.map((c) => ({
-    code: c.courseCode,
-    name: c.name,
-    majors: (c.facultyMajor || []).join(', '),
-    prerequisites: (c.prerequisites || []).map((p) => p.courseCode).join(', ') || '-',
-    paths: mapped.get(c.courseCode)?.paths.join(', ') || '(not mapped)',
-    skills: mapped.get(c.courseCode)?.skills.join(', ') || '',
-  })));
-}
-
-async function writeSeed(foundCourses) {
-  // 1. Skills. $setOnInsert leaves an existing skill's active flag as it is.
+async function writePaths() {
   const allSkills = [...new Set(PATHS.flatMap((p) => p.skills))];
-  for (const name of allSkills) {
-    await Skill.updateOne({ name }, { $setOnInsert: { name, active: true } }, { upsert: true });
-  }
+  await Skill.bulkWrite(allSkills.map((name) => ({
+    updateOne: { filter: { name }, update: { $setOnInsert: { name, active: true } }, upsert: true },
+  })));
   const skillIds = new Map((await Skill.find({ name: { $in: allSkills } }).lean()).map((s) => [s.name, s._id]));
 
-  // 2. Career paths, with their skill lists replaced by the curated ones.
-  for (const p of PATHS) {
+  for (const { name, description, skills } of PATHS) {
     await CareerPath.updateOne(
-      { name: p.name },
-      { $set: { description: p.description, skillIds: p.skills.map((s) => skillIds.get(s)) }, $setOnInsert: { active: true } },
+      { name },
+      {
+        $set: { description },
+        $addToSet: { skillIds: { $each: skills.map((skill) => skillIds.get(skill)) } },
+        $setOnInsert: { active: true },
+      },
       { upsert: true },
     );
   }
-  const pathIds = new Map((await CareerPath.find({ name: { $in: PATHS.map((p) => p.name) } }).lean()).map((p) => [p.name, p._id]));
+  const paths = await CareerPath.find({ name: { $in: PATHS.map((p) => p.name) } }).lean();
+  const pathIds = new Map(paths.map((p) => [p.name, p._id]));
+  console.log(`Seeded ${allSkills.length} skills across ${PATHS.length} career paths.`);
+  return { pathIds, skillIds };
+}
 
-  // 3. Mappings, one per course.
-  let written = 0;
-  for (const m of MAPPINGS) {
-    const course = foundCourses.get(m.code);
-    if (!course) continue;
+async function writeMappings(courseIds, { pathIds, skillIds }) {
+  for (const { code, paths, skills } of electives) {
     await ElectiveSkillMapping.updateOne(
-      { course: course._id },
-      { $set: { careerPathIds: m.paths.map((n) => pathIds.get(n)), skillIds: m.skills.map((s) => skillIds.get(s)) } },
+      { course: courseIds.get(code) },
+      { $set: { careerPathIds: paths.map((name) => pathIds.get(name)), skillIds: skills.map((skill) => skillIds.get(skill)) } },
       { upsert: true },
     );
-    written += 1;
   }
-
-  console.log(`\nSeeded ${allSkills.length} skills, ${PATHS.length} career paths, ${written} elective mappings.`);
+  console.log(`Seeded ${electives.length} catalogue electives and mappings across ${PATHS.length} career paths.`);
 }
 
 async function main() {
   const dryRun = process.argv.includes('--dry-run');
+  const pathsOnly = process.argv.includes('--paths-only');
   checkLists();
-  // Same Atlas DNS workaround the server uses at startup (see index.js).
+  if (pathsOnly && dryRun) {
+    console.table(PATHS.map(({ name, skills }) => ({ path: name, skills: skills.length })));
+    return;
+  }
+
   await require('../index').pickDnsForMongo();
   await connectDB();
+  if (pathsOnly) {
+    await writePaths();
+    return;
+  }
 
-  await printElectives();
-  const foundCourses = await findMappedCourses();
+  const catalogue = await prepareCareerCatalogue();
+  const prerequisiteCodes = new Set(electives.flatMap((course) => course.prerequisites));
+  const missing = [...prerequisiteCodes].filter((code) => !catalogue.byCode.has(code));
+  if (missing.length) throw new Error(`Missing prerequisite courses: ${missing.join(', ')}. Load the study plan first.`);
 
   if (dryRun) {
-    console.log(`\nDry run: ${foundCourses.size} of ${MAPPINGS.length} mapped codes found as electives. Nothing was written.`);
-  } else {
-    await writeSeed(foundCourses);
+    console.table(electives.map(({ code, name, majors, paths }) => ({
+      code, name, majors: majors.join(', '), paths: paths.join(', '),
+    })));
+    for (const { demo } of catalogue.moves) console.log(`Move ${demo.name} to ${demo.demoCode}.`);
+    return;
   }
+  await writeMappings(await writeCatalogue(catalogue), await writePaths());
 }
 
 main()

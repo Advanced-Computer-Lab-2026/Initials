@@ -12,14 +12,3 @@ export async function getRecommendations(careerPathId, skillIds, { signal } = {}
   const { data } = await api.post('/career/recommendations', { careerPathId, skillIds }, { feedback: false, signal })
   return data
 }
-
-export async function getPreference() {
-  const { data } = await api.get('/career/preference')
-  return data
-}
-
-export async function savePreference(careerPathId, skillIds) {
-  // The page shows its own saved / failed message next to the button.
-  const { data } = await api.put('/career/preference', { careerPathId, skillIds }, { feedback: false })
-  return data
-}

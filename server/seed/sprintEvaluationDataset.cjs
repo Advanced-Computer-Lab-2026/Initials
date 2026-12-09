@@ -62,7 +62,7 @@ async function buildDataset(courses, terms) {
  for(const term of offeringTerms) for(const course of legitimate){
    if(!(course.offeringSeason||[]).includes(term.season))continue;
    // Reserve Machine Learning for an exit-exam case: historical offering only.
-   if(course.courseCode==='CSEN 907' && new Date(term.termEnd)>=now)continue;
+   if(course.courseCode==='DEMO CSEN 907' && new Date(term.termEnd)>=now)continue;
    const team=instructors.find(row=>key(row.course)===key(course));
    const majors=['CS','DMET'].filter(major=>fits(course,major));
    if(!majors.length)continue;
@@ -213,8 +213,8 @@ async function buildDataset(courses, terms) {
  }
  const exitCases=[];
  for(const [name,status]of [['Fares Wahba','None'],['Yara Gamal','Pending'],['Mostafa Adel','Pending'],['Sama Tamer','Approved'],['Ziad Ashraf','Rejected']]){
-   const entry=student(name,10,`Exit-exam eligible: only Machine Learning failed, no upcoming offering; ${status}`,{completeThrough:10,failed:['CSEN 907']});
-   if(status!=='None')add('ExitExamRequest',{student:entry.student._id,course:C('CSEN 907')._id,advisor:entry.advisor._id,reason:'Only one failed course remains and there is no upcoming regular offering.',status,...(['Approved','Rejected'].includes(status)?{coordinatorResponse:status==='Approved'?'Exit exam approved.':'Please discuss the remaining academic requirement with your advisor.',reviewedBy:coordinator._id}:{})});
+   const entry=student(name,10,`Exit-exam eligible: only Machine Learning failed, no upcoming offering; ${status}`,{completeThrough:10,failed:['DEMO CSEN 907']});
+   if(status!=='None')add('ExitExamRequest',{student:entry.student._id,course:C('DEMO CSEN 907')._id,advisor:entry.advisor._id,reason:'Only one failed course remains and there is no upcoming regular offering.',status,...(['Approved','Rejected'].includes(status)?{coordinatorResponse:status==='Approved'?'Exit exam approved.':'Please discuss the remaining academic requirement with your advisor.',reviewedBy:coordinator._id}:{})});
    exitCases.push(entry);
  }
  const plans=[];
