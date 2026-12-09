@@ -42,6 +42,8 @@ app.use('/api', require('../routes/exitExamRoutes'))
 // Review list for exit exam requests (coordinator: all, advisor: own).
 app.use('/api/exit-exam-requests', require('../routes/exitExamListRoutes'))
 app.use('/api/graduation-plans', graduationPlanRoutes)
+// Elective & career path recommendation: /api/career-paths and /api/career/...
+app.use('/api', require('../routes/careerRoutes'))
 
 app.use('/api/graduation-plans', require('../routes/graduationPlanDraftRoutes'))
 app.use('/api/advisor/students', advisorStudentRoutes)
