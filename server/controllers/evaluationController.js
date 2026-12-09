@@ -8,11 +8,13 @@ const EvaluationMember = require('../models/EvaluationMember');
 const StudentSchedule = require('../models/StudentSchedule');
 const Student = require('../models/Student');
 const User = require('../models/User');
+const Instructor = require('../models/Instructor');
+const CourseOffering = require('../models/CourseOffering');
 const { notifyMany } = require('../services/notificationService');
 const { TEACHING_ROLES } = require('../utils/roles');
 const {
   evaluationError, isId, same, offeringTaughtBy, enrolledStudentIds,
-  generateSlotTimes, removeRoomClashes, slotStatesForTeam, bookSlot, cancelBooking,
+  generateSlotTimes, removeRoomClashes, slotStatesForTeam, bookSlot, cancelBooking, suggestTimesForTeam,
 } = require('../services/evaluationScheduling');
 
 const isStaff = (user) => TEACHING_ROLES.includes(user.role);
@@ -61,6 +63,15 @@ async function freeSlotsForTeam(event, team) {
   const members = await User.find({ _id: { $in: team.members } }).select('fullName').lean();
   return (await slotStatesForTeam(event, team, members)).filter((slot) => slot.status === 'free');
 }
+
+// Course staff (doctor and TAs) who teach the evaluation's course, plus whoever created it.
+async function courseStaffIds(event) {
+  const emails = await Instructor.find({ _id: { $in: event.courseOffering.instructors || [] } }).distinct('email');
+  const staff = await User.find({ email: { $in: emails }, role: { $in: TEACHING_ROLES } }).distinct('_id');
+  return [...new Set([...staff, event.createdBy].map(String))];
+}
+
+const REQUEST_AGAIN_MS = 24 * 60 * 60 * 1000; // a team can ask again after a day
 
 async function staffTeam(req, event) {
   if (!isId(req.params.teamId)) throw evaluationError(400, 'Invalid team id');
@@ -133,6 +144,8 @@ exports.addSlots = async (req, res) => {
 try {
     const event = await loadEvent(req);
     if (!isStaff(req.user)) return res.status(403).json({ message: 'Only course staff can add slots' });
+    // After the deadline students can no longer book, so new slots would never be used.
+    if (deadlinePassed(event)) return res.status(400).json({ message: `Registration closed on ${cairo.format(event.registrationDeadline)}. Teams can no longer book, so new slots can't be added.` });
     const { rooms, windows } = readSetup({ rooms: req.body.rooms?.length ? req.body.rooms : event.rooms, windows: req.body.windows });
     const candidates = generateSlotTimes({ windows, slotMinutes: event.slotMinutes, rooms }).filter((slot) => slot.start > new Date());
     const { usable, skipped } = await removeRoomClashes(candidates, event.term);
@@ -141,18 +154,39 @@ try {
     event.windows.push(...windows);
     event.rooms = [...new Set([...event.rooms, ...rooms])];
     await event.save();
-    return res.status(201).json({ message: `${usable.length} slots added`, slotsCreated: usable.length, slotsSkipped: skipped });
+
+    // Teams that asked for more slots: tell each one whose whole team is free in at least one of them.
+    let teamsAnswered = 0;
+    const waiting = await EvaluationTeam.find({ event: event._id, slot: null, slotRequest: { $ne: null } });
+    for (const team of waiting) {
+    const fits = await freeSlotsForTeam(event, team);
+    if (fits.length === 0) continue;
+    team.slotRequest = null;
+    await team.save();
+    teamsAnswered += 1;
+    await notifyMany(team.members, {
+        type: 'evaluation-slots-added',
+        title: `${event.courseOffering.course.courseCode}: ${event.title}`,
+        message: `The course staff added slots after your request. ${fits.length === 1 ? 'One time works' : `${fits.length} times work`} for your whole team, for example ${when(fits[0])}. Your team leader can book it now.`,
+        link: `/evaluations/${event._id}`,
+    });
+    }
+    const answered = teamsAnswered ? ` ${teamsAnswered} team(s) that asked for more slots can now book and were notified.` : '';
+    return res.status(201).json({ message: `${usable.length} slots added.${answered}`, slotsCreated: usable.length, slotsSkipped: skipped, teamsAnswered });
 } catch (error) {
     return sendError(res, error, 'Could not add slots');
 }
 };
 
-// GET /api/evaluations  - staff: evaluations of courses they created; students: of courses they take.
+// GET /api/evaluations  - staff: evaluations of courses they teach; students: of courses they take.
 exports.listEvaluations = async (req, res) => {
 try {
     let filter;
     if (isStaff(req.user)) {
-    filter = { createdBy: req.user._id };
+    // Every evaluation of a course they teach (doctor and TAs alike), plus any they created.
+    const entry = await Instructor.findOne({ email: req.user.email }).select('_id').lean();
+    const taught = entry ? await CourseOffering.find({ instructors: entry._id }).distinct('_id') : [];
+    filter = { $or: [{ courseOffering: { $in: taught } }, { createdBy: req.user._id }] };
     } else if (req.user.role === 'student') {
     const offeringIds = await StudentSchedule.find({ student: req.user._id, status: 'Processed' }).distinct('courses.courseOffering');
     filter = { courseOffering: { $in: offeringIds } };
@@ -420,5 +454,58 @@ try {
     return res.json({ message: `Reminder sent to ${students} ${students === 1 ? 'student' : 'students'} in ${booked.length} booked ${booked.length === 1 ? 'team' : 'teams'}` });
 } catch (error) {
     return sendError(res, error, 'Could not send reminders');
+}
+};
+
+// POST /api/evaluations/:id/slot-request  (any team member, before the deadline)
+// The team has no time when every member is free: ask the course staff for more slots.
+exports.requestMoreSlots = async (req, res) => {
+try {
+    const event = await loadEvent(req);
+    const team = req.user.role === 'student' ? await myTeam(event, req.user._id) : null;
+    if (!team) return res.status(400).json({ message: 'Register your team first' });
+    if (team.slot) return res.status(400).json({ message: 'Your team already has a booking' });
+    if (deadlinePassed(event)) return res.status(400).json({ message: 'The registration deadline has passed. Contact the course staff directly.' });
+    const free = await freeSlotsForTeam(event, team);
+    if (free.length > 0) return res.status(409).json({ message: `${free.length === 1 ? 'One time still works' : `${free.length} times still work`} for your whole team. Book one of them instead.` });
+    if (team.slotRequest && Date.now() - new Date(team.slotRequest.at).getTime() < REQUEST_AGAIN_MS) {
+    return res.status(409).json({ message: `Your team already asked on ${cairo.format(team.slotRequest.at)}. The course staff were notified.` });
+    }
+    const note = String(req.body.note || '').trim().slice(0, 300);
+
+    team.slotRequest = { note, by: req.user._id, at: new Date() };
+    await team.save();
+
+    const names = team.members.map((m) => m.fullName).join(', ');
+    const course = `${event.courseOffering.course.courseCode}: ${event.title}`;
+    await notifyMany(await courseStaffIds(event), {
+    type: 'evaluation-slot-request',
+    title: course,
+    message: `A team (${names}) has no time when every member is free and asks for more evaluation slots.${note ? ` Their note: "${note}"` : ''}`,
+    link: `/evaluations/${event._id}`,
+    });
+    await notifyMany(team.members.filter((m) => !same(m._id, req.user._id)).map((m) => m._id), {
+    type: 'evaluation-slot-request',
+    title: course,
+    message: `${req.user.fullName || 'A teammate'} asked the course staff for more slots, because no time works for the whole team. You will be notified when slots that fit are added.`,
+    link: `/evaluations/${event._id}`,
+    });
+    return res.status(201).json({ message: 'Request sent to the course staff', slotRequest: team.slotRequest });
+} catch (error) {
+    return sendError(res, error, 'Could not send the request');
+}
+};
+
+// GET /api/evaluations/:id/teams/:teamId/suggestions  (course staff)
+// New times worth adding for this team: every member free and the room free, on the evaluation's days.
+exports.getTeamSuggestions = async (req, res) => {
+try {
+    const event = await loadEvent(req);
+    if (!isStaff(req.user)) return res.status(403).json({ message: 'Only course staff can see suggestions' });
+    const team = await staffTeam(req, event);
+    const suggestions = await suggestTimesForTeam(event, team);
+    return res.json({ count: suggestions.length, suggestions });
+} catch (error) {
+    return sendError(res, error, 'Could not find new times for this team');
 }
 };

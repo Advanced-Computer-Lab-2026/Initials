@@ -157,6 +157,52 @@ return slots.map((slot) => {
 });
 }
 
+// ---------- Suggesting new times ----------
+
+const SUGGEST_FROM = '08:00'; // university day used when looking for new times
+const SUGGEST_TO = '18:00';
+const SUGGEST_BLOCK_MINUTES = 120; // long free stretches are offered as blocks of up to two hours
+const cairoDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' });
+const hhmm = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+// New times the staff could add for a team that has no common free slot: on the evaluation's
+// days (still to come), between 08:00 and 18:00, in the evaluation's rooms, where every member is
+// free and the room has no class or other evaluation. Back-to-back times are merged into ranges of up to two hours:
+// [{ date: 'YYYY-MM-DD', startTime, endTime, room, slots }], earliest first.
+async function suggestTimesForTeam(event, team) {
+const now = new Date();
+const today = cairoDate.format(now);
+const days = [...new Set(event.windows.map((w) => w.date))].filter((date) => date >= today).sort();
+if (days.length === 0) return [];
+
+const candidates = generateSlotTimes({
+    windows: days.map((date) => ({ date, startTime: SUGGEST_FROM, endTime: SUGGEST_TO })),
+    slotMinutes: event.slotMinutes,
+    rooms: event.rooms,
+}).filter((slot) => slot.start > now);
+const { busy, term } = await busyTimesFor(team.members, event);
+const everyoneFree = candidates.filter((slot) => team.members.every((id) => !isBusy(busy.get(String(id)), slot, term)));
+if (everyoneFree.length === 0) return [];
+const { usable } = await removeRoomClashes(everyoneFree, event.term);
+
+const ranges = [];
+for (const slot of usable.sort((a, b) => a.room.localeCompare(b.room) || a.start - b.start)) {
+    const date = cairoDate.format(slot.start);
+    const from = cairoMinutes(slot.start);
+    const last = ranges[ranges.length - 1];
+    const fitsBlock = last && last.to + event.slotMinutes - last.from <= Math.max(SUGGEST_BLOCK_MINUTES, event.slotMinutes);
+    if (last && last.room === slot.room && last.date === date && last.to === from && fitsBlock) {
+    last.to = from + event.slotMinutes;
+    last.slots += 1;
+    } else {
+    ranges.push({ date, room: slot.room, from, to: from + event.slotMinutes, slots: 1 });
+    }
+}
+return ranges
+    .sort((a, b) => a.date.localeCompare(b.date) || a.from - b.from || a.room.localeCompare(b.room))
+    .map(({ date, room, from, to, slots }) => ({ date, startTime: hhmm(from), endTime: hhmm(to), room, slots }));
+}
+
 // ---------- Booking ----------
 
 // Books `slotId` for the team, or moves the team's booking there. Safe when two leaders click at once:
@@ -178,7 +224,7 @@ const claimed = await EvaluationSlot.findOneAndUpdate({ _id: slotId, event: even
 if (!claimed) throw evaluationError(409, 'This slot was just taken by another team. Choose another one.');
 
 const oldSlot = team.slot;
-const updated = await EvaluationTeam.findOneAndUpdate({ _id: team._id, slot: oldSlot }, { slot: claimed._id, staffCancellation: null }, { returnDocument: 'after' });
+const updated = await EvaluationTeam.findOneAndUpdate({ _id: team._id, slot: oldSlot }, { slot: claimed._id, staffCancellation: null, slotRequest: null }, { returnDocument: 'after' });
 if (!updated) {
     await EvaluationSlot.updateOne({ _id: claimed._id, team: team._id }, { team: null });
     throw evaluationError(409, 'Your team’s booking changed at the same time. Refresh and try again.');
@@ -199,5 +245,5 @@ module.exports = {
 evaluationError, isId, same,
 offeringTaughtBy, enrolledStudentIds,
 generateSlotTimes, removeRoomClashes,
-slotStatesForTeam, bookSlot, cancelBooking,
+slotStatesForTeam, bookSlot, cancelBooking, suggestTimesForTeam,
 };
