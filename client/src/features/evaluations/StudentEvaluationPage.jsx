@@ -4,9 +4,9 @@ import { Badge, EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../
 import { useAuth } from '../../context/AuthContext'
 import { getErrorMessage } from '../../utils/feedback'
 import { courseLabel, dateTimeLabel, dayLabel, rangeLabel } from './cairoFormat'
-import { bookSlot, cancelMyBooking, getCommonSlots, getEvaluation, saveTeam } from './evaluationApi'
+import { bookSlot, cancelMyBooking, getCommonSlots, getEvaluation, requestMoreSlots, saveTeam } from './evaluationApi'
 import SlotRail, { STUDENT_STATUSES, SlotLegend } from './SlotRail'
-import { BusyIllustration, ClosedIllustration } from './EvaluationsIllustration'
+import { AllFreeIllustration, BookedIllustration, BusyIllustration, ClosedIllustration, NoMatchIllustration, TakenIllustration, TeamUpIllustration } from './EvaluationsIllustration'
 import './Evaluations.css'
 
 const same = (a, b) => String(a?._id ?? a) === String(b?._id ?? b)
@@ -113,6 +113,49 @@ function TeamForm({ event, team, onSaved, onCancel }) {
   )
 }
 
+// For a team with no time when everyone is free: ask the course staff for more slots (once a day).
+function AskForSlots({ eventId, request, onSent }) {
+  const [open, setOpen] = useState(false)
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  if (request) {
+    return (
+      <p className="eval-request-sent"><Icon name="check" />
+        Your team asked the course staff for more slots on {dateTimeLabel(request.at)}. You will get a notification when slots that fit everyone are added.
+      </p>
+    )
+  }
+
+  async function send(e) {
+    e.preventDefault()
+    setBusy(true); setError('')
+    try {
+      await requestMoreSlots(eventId, note.trim())
+      await onSent()
+    } catch (sendError) {
+      setError(getErrorMessage(sendError)); setBusy(false)
+    }
+  }
+
+  if (!open) {
+    return <button type="button" className="btn btn-primary eval-closed-action" onClick={() => setOpen(true)}><Icon name="bell" />Ask the course staff for more slots</button>
+  }
+  return (
+    <form className="eval-request-form" onSubmit={send} noValidate>
+      <label htmlFor="slot-request-note">Note to the course staff <span className="muted">(optional)</span></label>
+      <textarea id="slot-request-note" rows={3} maxLength={300} value={note} disabled={busy}
+        placeholder="For example: we are all free on Monday after 14:00." onChange={(e) => setNote(e.target.value)} />
+      {error && <Notice tone="error">{error}</Notice>}
+      <div className="form-actions">
+        <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Sending…' : 'Send request'}</button>
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { setOpen(false); setError('') }}>Cancel</button>
+      </div>
+    </form>
+  )
+}
+
 function SlotDetail({ slot, team, locked, busy, onBook, onCancel }) {
   const [confirming, setConfirming] = useState(false)
   const leader = team.members.find((m) => same(m, team.leader))
@@ -137,6 +180,7 @@ function SlotDetail({ slot, team, locked, busy, onBook, onCancel }) {
             <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={onCancel}>{busy ? 'Cancelling…' : 'Yes, cancel'}</button>
             <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setConfirming(false)}>Keep it</button></div>
           : <button type="button" className="btn btn-danger btn-sm" onClick={() => setConfirming(true)}>Cancel booking</button>)}
+        <div className="eval-idle"><BookedIllustration /><p className="eval-busy-note">Be there on time with the whole team. Every teammate got this date, time and room.</p></div>
       </>}
 
       {slot.status === 'free' && <>
@@ -145,7 +189,10 @@ function SlotDetail({ slot, team, locked, busy, onBook, onCancel }) {
             {busy ? 'Booking…' : team.slot ? 'Move our booking here' : 'Book this slot'}
           </button>
           : <p className="muted">Only {leaderName} can book. Let them know this time works.</p>}
+        <div className="eval-idle"><AllFreeIllustration members={team.members.length} /><p className="eval-busy-note">No one on the team has a class or another evaluation at this time.</p></div>
       </>}
+
+      {slot.status === 'taken' && <div className="eval-idle"><TakenIllustration /><p className="eval-busy-note">Pick another time from the list. Times with a green dot work for your whole team.</p></div>}
 
       {slot.status === 'busy' && <>
         {/* One chip per busy teammate; the chips wrap onto more lines when several are busy. */}
@@ -299,29 +346,54 @@ export default function StudentEvaluationPage({ id }) {
         </section>
       ) : (
         <section className="eval-section" role="tabpanel" id="eval-panel-slots" aria-labelledby="eval-tab-slots">
-          <header className="eval-section-header">
-            <div>
-              {deadlinePassed && !locked && <p className="muted">Only the times the course staff offered your team.</p>}
-              {locked ? <p className="muted">Registration closed {dateTimeLabel(event.registrationDeadline)}. Slots are no longer shown.</p>
-                : team ? <SlotLegend statuses={STUDENT_STATUSES} counts={counts} />
-                : <p className="muted">Register your team to see when everyone is free.</p>}
-            </div>
-            {team && !locked && <div className="segmented" role="group" aria-label="Show slots">
-              <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All slots</button>
-              <button type="button" aria-pressed={filter === 'free'} onClick={() => setFilter('free')}>Free for everyone</button>
-            </div>}
-            {!team && !deadlinePassed && <button type="button" className="btn btn-primary btn-sm" onClick={() => setTab('team')}>Register your team</button>}
-          </header>
-
-          {result && <Notice tone={result.tone}>{result.text}</Notice>}
-          {team && slotData && !counts.free && !counts.yours && !locked && (
-            <Notice title="No time works for the whole team">Every remaining slot clashes with someone’s class or is taken. Ask the course staff to add more slots.</Notice>
+          {team && !locked && (
+            <header className="eval-section-header">
+              <div>
+                {deadlinePassed && <p className="muted">Only the times the course staff offered your team.</p>}
+                <SlotLegend statuses={STUDENT_STATUSES} counts={counts} />
+              </div>
+              <div className="segmented" role="group" aria-label="Show slots">
+                <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All slots</button>
+                <button type="button" aria-pressed={filter === 'free'} onClick={() => setFilter('free')}>Free for everyone</button>
+              </div>
+            </header>
           )}
 
-          {!team || locked ? null
+          {result && <Notice tone={result.tone}>{result.text}</Notice>}
+          {team && slotData && !counts.free && !counts.yours && !locked && filter !== 'free' && (
+            <Notice title="No time works for the whole team">
+              Every remaining slot clashes with someone’s class or is taken.
+              {!deadlinePassed && <AskForSlots eventId={event._id} request={team.slotRequest} onSent={loadEvent} />}
+            </Notice>
+          )}
+
+          {locked ? (
+            <div className="eval-closed-state">
+              <ClosedIllustration />
+              <strong>Booking is closed</strong>
+              <p>Registration closed {dateTimeLabel(event.registrationDeadline)}, so slots are no longer shown.
+                {team?.slot ? ' Your team’s booking stays as it is.' : ' Contact the course staff if you still need an evaluation time.'}</p>
+            </div>
+          ) : !team ? (
+            <div className="eval-closed-state">
+              <TeamUpIllustration />
+              <strong>Register your team first</strong>
+              <p>Add your teammates and we will show the times when all of you are free.</p>
+              <button type="button" className="btn btn-primary eval-closed-action" onClick={() => setTab('team')}><Icon name="users" />Register your team</button>
+            </div>
+          )
             : slotError ? <ErrorNotice error={slotError} title="The slots could not be loaded" onRetry={loadSlots} />
             : !slotData ? <Loading label="Checking everyone’s schedule…" />
-            : shown.length === 0 ? <EmptyState title="No slots to show">{filter === 'free' ? 'Show all slots to see why.' : 'The course staff have not added any slots.'}</EmptyState>
+            : shown.length === 0 && filter === 'free' ? (
+              <div className="eval-closed-state">
+                <NoMatchIllustration />
+                <strong>No time works for the whole team</strong>
+                <p>Every slot clashes with someone’s class or another evaluation, or another team took it.{deadlinePassed ? '' : ' You can ask the course staff to add more slots.'}</p>
+                {!deadlinePassed && <AskForSlots eventId={event._id} request={team.slotRequest} onSent={loadEvent} />}
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setFilter('all')}>Show all slots to see why</button>
+              </div>
+            )
+            : shown.length === 0 ? <EmptyState title="No slots to show">The course staff have not added any slots.</EmptyState>
             : (
               <SlotRail slots={shown} selectedId={selected?._id} onSelect={setSelectedId} statuses={STUDENT_STATUSES} label="Evaluation slots">
                 {selected && <SlotDetail key={selected._id} slot={selected} team={team} locked={locked} busy={busy} onBook={book} onCancel={cancel} />}

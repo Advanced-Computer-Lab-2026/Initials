@@ -18,6 +18,8 @@ export const sendReminders = (id) => api.post(url(id, '/reminders'), undefined, 
 // axios sends a DELETE body only through `data`.
 export const getTeamAlternatives = (id, teamId) =>
   api.get(url(id, `/teams/${encodeURIComponent(teamId)}/alternatives`), quiet).then((r) => r.data)
+export const getTeamSuggestions = (id, teamId) =>
+  api.get(url(id, `/teams/${encodeURIComponent(teamId)}/suggestions`), quiet).then((r) => r.data)
 export const staffCancelBooking = (id, teamId, reason, offeredSlotIds) =>
   api.delete(url(id, `/teams/${encodeURIComponent(teamId)}/booking`), { ...quiet, data: { reason, offeredSlotIds } }).then((r) => r.data)
 
@@ -26,3 +28,4 @@ export const saveTeam = (id, studentIds) => api.post(url(id, '/teams'), { studen
 export const getCommonSlots = (id) => api.get(url(id, '/common-slots')).then((r) => r.data)
 export const bookSlot = (id, slotId) => api.post(url(id, '/booking'), { slotId }, quiet).then((r) => r.data)
 export const cancelMyBooking = (id) => api.delete(url(id, '/booking'), quiet).then((r) => r.data)
+export const requestMoreSlots = (id, note) => api.post(url(id, '/slot-request'), { note }, quiet).then((r) => r.data)

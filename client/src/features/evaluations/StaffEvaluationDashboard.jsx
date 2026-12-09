@@ -3,10 +3,10 @@ import { useLocation } from 'react-router-dom'
 import Icon from '../../components/Icon'
 import { Badge, EmptyState, ErrorNotice, Loading, Notice, PageHeader } from '../../components/ui'
 import { getErrorMessage } from '../../utils/feedback'
-import { courseLabel, dateTimeLabel, dayLabel, rangeLabel, shortDayLabel } from './cairoFormat'
+import { cairoToIso, courseLabel, dateTimeLabel, dayLabel, rangeLabel, shortDayLabel } from './cairoFormat'
 import { RoomsEditor, WindowsEditor, emptyWindow, slotsPerRoom, windowProblem } from './EvaluationFields'
-import { addSlots, getDashboard, getTeamAlternatives, sendReminders, staffCancelBooking } from './evaluationApi'
-import { AllBookedIllustration, RelaxIllustration } from './EvaluationsIllustration'
+import { addSlots, getDashboard, getTeamAlternatives, getTeamSuggestions, sendReminders, staffCancelBooking } from './evaluationApi'
+import { AllBookedIllustration, ClosedSlotIllustration, RelaxIllustration } from './EvaluationsIllustration'
 import exportEvaluationPdf from './exportEvaluationPdf'
 import SlotRail, { STAFF_STATUSES, SlotLegend } from './SlotRail'
 import './Evaluations.css'
@@ -98,6 +98,57 @@ function BookedSlotDetail({ eventId, slot, onChanged }) {
   )
 }
 
+// For a team that asked for more slots: new times when every member and the room are free,
+// worked out from the members' class schedules on the evaluation's days. One click adds a range.
+function TeamSuggestions({ event, team, onAdded }) {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [adding, setAdding] = useState('')
+
+  useEffect(() => {
+    getTeamSuggestions(event._id, team._id).then(setData).catch((loadError) => setError(getErrorMessage(loadError)))
+  }, [event._id, team._id])
+
+  async function add(range) {
+    const key = `${range.date}-${range.startTime}-${range.room}`
+    setAdding(key); setError('')
+    try {
+      const result = await addSlots(event._id, { windows: [{ date: range.date, startTime: range.startTime, endTime: range.endTime }], rooms: [range.room] })
+      onAdded(result.message)
+    } catch (addError) {
+      setError(getErrorMessage(addError)); setAdding('')
+    }
+  }
+
+  if (error) return <div className="eval-suggest"><Notice tone="error">{error}</Notice></div>
+  if (!data) return <div className="eval-suggest"><p className="muted">Checking the team’s schedules…</p></div>
+  return (
+    <div className="eval-suggest">
+      <p className="eval-suggest-title"><Icon name="calendar" />Suggested times when the whole team is free</p>
+      {data.suggestions.length === 0
+        ? <p className="muted">No free time for the whole team between 08:00 and 18:00 on the evaluation days, in rooms {event.rooms.join(', ')}. Add slots on another day in the “Add more slots” tab.</p>
+        : (
+          <ul className="eval-suggest-list">
+            {data.suggestions.map((range) => {
+              const key = `${range.date}-${range.startTime}-${range.room}`
+              return (
+                <li key={key}>
+                  <span>
+                    <strong>{shortDayLabel(cairoToIso(range.date, '12:00'))} · {range.startTime}–{range.endTime}</strong>
+                    <small>{range.room} · {range.slots} {range.slots === 1 ? 'slot' : 'slots'} of {event.slotMinutes} min</small>
+                  </span>
+                  <button type="button" className="btn btn-secondary btn-sm" disabled={Boolean(adding)} onClick={() => add(range)}>
+                    <Icon name="plus" />{adding === key ? 'Adding…' : 'Add'}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+    </div>
+  )
+}
+
 function AddSlotsPanel({ event, onAdded }) {
   const [windows, setWindows] = useState([emptyWindow()])
   const [rooms, setRooms] = useState(event.rooms || [])
@@ -113,7 +164,7 @@ function AddSlotsPanel({ event, onAdded }) {
     try {
       const data = await addSlots(event._id, { windows, rooms })
       setWindows([emptyWindow()])
-      onAdded(`${data.slotsCreated} slots added${data.slotsSkipped ? `, ${data.slotsSkipped} skipped because of clashes` : ''}.`)
+      onAdded(`${data.slotsCreated} slots added${data.slotsSkipped ? `, ${data.slotsSkipped} skipped because of clashes` : ''}.${data.teamsAnswered ? ` ${data.teamsAnswered} ${data.teamsAnswered === 1 ? 'team' : 'teams'} that asked for more slots can now book and ${data.teamsAnswered === 1 ? 'was' : 'were'} notified.` : ''}`)
     } catch (addError) {
       setError(getErrorMessage(addError))
     } finally { setBusy(false) }
@@ -171,6 +222,7 @@ export default function StaffEvaluationDashboard({ id }) {
 
   const { event, summary, teamsWithoutBooking } = data
   const closed = event.status !== 'Open' || new Date(event.registrationDeadline) < data.loadedAt
+  const requests = teamsWithoutBooking.filter((t) => t.slotRequest)
 
   return (
     <div className="page evaluations-page">
@@ -191,6 +243,13 @@ export default function StaffEvaluationDashboard({ id }) {
         ? <Notice tone="success" action={<button type="button" className="icon-button" aria-label="Dismiss" onClick={() => setMessage('')}><Icon name="close" /></button>}>{message}</Notice>
         : <Notice tone="error">{message.error}</Notice>)}
 
+      {requests.length > 0 && !closed && (
+        <Notice tone="info" title={`${requests.length} ${requests.length === 1 ? 'team asks' : 'teams ask'} for more slots`}
+          action={<button type="button" className="btn btn-secondary btn-sm" onClick={() => setTab('add')}><Icon name="plus" />Add more slots</button>}>
+          No current slot works for every member of {requests.map((t) => `${t.leader?.fullName}’s team`).join(', ')}. They are notified when you add slots that fit them.
+        </Notice>
+      )}
+
       <dl className="eval-stats">
         <div><dt>Slots booked</dt><dd>{summary.booked} <small>of {summary.slots}</small></dd></div>
         <div><dt>Teams registered</dt><dd>{summary.teams}</dd></div>
@@ -205,9 +264,11 @@ export default function StaffEvaluationDashboard({ id }) {
         <button type="button" role="tab" id="staff-tab-teams" aria-controls="staff-panel-teams" aria-selected={tab === 'teams'} onClick={() => setTab('teams')}>
           <Icon name="users" />Teams without a booking<span>{teamsWithoutBooking.length}</span>
         </button>
-        <button type="button" role="tab" id="staff-tab-add" aria-controls="staff-panel-add" aria-selected={tab === 'add'} onClick={() => setTab('add')}>
-          <Icon name="plus" />Add more slots
-        </button>
+        {!closed && (
+          <button type="button" role="tab" id="staff-tab-add" aria-controls="staff-panel-add" aria-selected={tab === 'add'} onClick={() => setTab('add')}>
+            <Icon name="plus" />Add more slots
+          </button>
+        )}
       </div>
 
       {tab === 'timetable' && (
@@ -218,7 +279,16 @@ export default function StaffEvaluationDashboard({ id }) {
               {FILTERS.map(([key, text]) => <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>{text}</button>)}
             </div>
           </header>
-          {shown.length === 0 ? <EmptyState title={filter === 'booked' ? 'No team has booked yet' : 'No slots to show'}>Change the filter to see other slots.</EmptyState> : (
+          {shown.length === 0 && filter !== 'all' ? (
+            <div className="panel"><div className="eval-allbooked">
+              {filter === 'booked' ? <RelaxIllustration /> : <AllBookedIllustration />}
+              <strong>{filter === 'booked' ? 'No team has booked yet' : 'No open slots left'}</strong>
+              <p>{filter === 'booked'
+                ? 'Booked slots appear here as soon as a team leader books one.'
+                : `Every slot is booked, closed or already past.${closed ? '' : ' Add more slots if a team still needs a time.'}`}</p>
+              <button type="button" className="btn btn-secondary btn-sm eval-closed-action" onClick={() => setFilter('all')}>Show all slots</button>
+            </div></div>
+          ) : shown.length === 0 ? <EmptyState title="No slots to show">This evaluation has no slots yet.</EmptyState> : (
             <SlotRail slots={shown} selectedId={selected?._id} onSelect={setSelectedId} statuses={STAFF_STATUSES} label="Evaluation timetable">
               {selected && <>
                 <p className="eval-detail-eyebrow">{dayLabel(selected.start)}</p>
@@ -226,7 +296,7 @@ export default function StaffEvaluationDashboard({ id }) {
                 {selected.status === 'booked'
                   ? <BookedSlotDetail key={selected._id} eventId={event._id} slot={selected} onChanged={changed} />
                   : selected.status === 'closed'
-                    ? <><p className="eval-detail-state is-taken"><Icon name="close" />Closed after you cancelled the booking here. Teams can't book it.</p><p className="muted">Reason: “{selected.closedReason}”</p></>
+                    ? <><p className="eval-detail-state is-taken"><Icon name="close" />Closed after you cancelled the booking here. Teams can't book it.</p><div className="eval-idle"><ClosedSlotIllustration /><p className="eval-busy-note">Reason: “{selected.closedReason}”</p></div></>
                   : selected.status === 'past'
                     ? <p className="muted">This time passed without a booking.</p>
                     : <div className="eval-idle"><RelaxIllustration /><p className="eval-busy-note">No team has booked this slot yet.</p></div>}
@@ -248,13 +318,15 @@ export default function StaffEvaluationDashboard({ id }) {
             ) : (
               <ul className="eval-team-cards">
                 {teamsWithoutBooking.map((team) => (
-                  <li key={team._id}>
+                  <li key={team._id} className={team.slotRequest ? 'has-request' : undefined}>
                     <span className="eval-avatar" aria-hidden="true">{(team.leader?.fullName || '?').slice(0, 1)}</span>
                     <span className="eval-seat-text">
                       <strong>{team.leader?.fullName}’s team</strong>
                       <small>{team.members.map((m) => m.fullName).join(', ')}</small>
+                      {team.slotRequest && <small className="eval-request-note">Asked for more slots {dateTimeLabel(team.slotRequest.at)}{team.slotRequest.note ? `: “${team.slotRequest.note}”` : ''}</small>}
                     </span>
-                    <Badge tone="warning">No slot</Badge>
+                    {team.slotRequest ? <Badge tone="danger">Needs more slots</Badge> : <Badge tone="warning">No slot</Badge>}
+                    {team.slotRequest && !closed && <TeamSuggestions event={event} team={team} onAdded={changed} />}
                   </li>
                 ))}
               </ul>
@@ -263,7 +335,7 @@ export default function StaffEvaluationDashboard({ id }) {
         </section>
       )}
 
-      {tab === 'add' && <AddSlotsPanel event={event} onAdded={(text) => { changed(text); setTab('timetable') }} />}
+      {tab === 'add' && !closed && <AddSlotsPanel event={event} onAdded={(text) => { changed(text); setTab('timetable') }} />}
     </div>
   )
 }

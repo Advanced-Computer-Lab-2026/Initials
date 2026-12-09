@@ -804,3 +804,219 @@
   .eval-window-row { grid-template-columns: 1fr 1fr auto; }
   .eval-window-row > .field:first-child { grid-column: 1 / -1; }
 }
+
+/* Student slot pictures (booked, all free, taken). They sit in the space under the slot's time,
+   inside .eval-idle, which centres them in the detail panel. */
+.eval-ill-booked, .eval-ill-free, .eval-ill-taken { display: block; width: min(320px, 100%); margin: 0 auto 6px; }
+.eval-idle .eval-busy-note { max-width: 46ch; margin-inline: auto; text-align: center; }
+
+/* Booked: 5-second story. The stamp comes down, the slot turns gold with a check, sparkles pop, the team hops. */
+.eval-ill-booked-slot { fill: var(--accent-soft); animation: eval-ill-booked-slot 5s ease-out infinite; }
+.eval-ill-booked-check {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: eval-ill-booked-check 5s ease-out infinite;
+}
+.eval-ill-stamp { animation: eval-ill-stamp 5s ease-in-out infinite; }
+.eval-ill-stamp-handle { fill: var(--chrome-bg); }
+.eval-ill-stamp-base { fill: #b9741c; }
+.eval-ill-pop path { fill: #f2b84b; opacity: 0; transform-box: fill-box; transform-origin: center; animation: eval-ill-pop 5s ease-out infinite; }
+.eval-ill-hop { transform-box: fill-box; transform-origin: 50% 100%; animation: eval-ill-hop 5s ease-out infinite; }
+
+@keyframes eval-ill-stamp {
+  0% { opacity: 0; transform: translateY(-34px); }
+  8% { opacity: 1; transform: translateY(-34px); }
+  18% { transform: translateY(14px); }
+  22% { transform: translateY(12px) scaleY(0.96); }
+  34% { opacity: 1; transform: translateY(-40px); }
+  42%, 100% { opacity: 0; transform: translateY(-40px); }
+}
+@keyframes eval-ill-booked-slot {
+  0%, 18% { fill: var(--accent-soft); }
+  21%, 92% { fill: #e5a32e; }
+  100% { fill: var(--accent-soft); }
+}
+@keyframes eval-ill-booked-check {
+  0%, 24% { stroke-dashoffset: 1; }
+  34%, 92% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: 1; }
+}
+@keyframes eval-ill-pop {
+  0%, 30% { opacity: 0; transform: scale(0.2); }
+  38% { opacity: 1; transform: scale(1.15); }
+  52% { opacity: 1; transform: scale(1); }
+  64%, 100% { opacity: 0; transform: scale(0.6); }
+}
+@keyframes eval-ill-hop {
+  0%, 32% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(2px) scale(1.06, 0.92); }
+  41% { transform: translateY(-14px) scale(0.96, 1.05); }
+  47% { transform: translateY(0) scale(1.03, 0.96); }
+  52%, 100% { transform: translateY(0) scale(1); }
+}
+
+/* All free: a check pops above each member in turn, then everyone hops together. */
+.eval-ill-free-tick { opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; animation: eval-ill-free-tick 5s ease-out infinite; }
+.eval-ill-free-bubble { fill: var(--success); }
+.eval-ill-free-check { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.eval-ill-hop-free { transform-box: fill-box; transform-origin: 50% 100%; animation: eval-ill-hop-free 5s ease-out infinite; }
+
+@keyframes eval-ill-free-tick {
+  0%, 6% { opacity: 0; transform: translateY(8px) scale(0.3); }
+  12% { opacity: 1; transform: translateY(-4px) scale(1.1); }
+  16%, 88% { opacity: 1; transform: translateY(0) scale(1); }
+  96%, 100% { opacity: 0; transform: translateY(0) scale(0.8); }
+}
+@keyframes eval-ill-hop-free {
+  0%, 46% { transform: translateY(0) scale(1); }
+  49% { transform: translateY(2px) scale(1.04, 0.94); }
+  55% { transform: translateY(-12px) scale(0.97, 1.04); }
+  61% { transform: translateY(0) scale(1.02, 0.97); }
+  65% { transform: translateY(-5px); }
+  70%, 100% { transform: translateY(0) scale(1); }
+}
+
+/* Taken: the TAKEN card wobbles, question marks float above your team. */
+.eval-ill-taken-sign { fill: var(--danger); }
+.eval-ill-taken-text { fill: #fff; font-size: 8.5px; font-weight: 700; letter-spacing: 0.06em; }
+.eval-ill-taken-card { transform-box: fill-box; transform-origin: 50% 100%; animation: eval-ill-wobble 3.6s cubic-bezier(0.25, 1, 0.5, 1) infinite; }
+.eval-ill-question { fill: var(--text-muted); font-size: 22px; font-weight: 700; transform-box: fill-box; transform-origin: 50% 100%; animation: eval-ill-question 2.4s ease-in-out infinite; }
+
+@keyframes eval-ill-wobble {
+  0%, 60%, 100% { transform: rotate(0); }
+  80% { transform: rotate(-4deg); }
+}
+@keyframes eval-ill-question {
+  0%, 100% { opacity: 0.35; transform: translateY(0) rotate(-6deg); }
+  50% { opacity: 1; transform: translateY(-6px) rotate(6deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eval-ill-booked-slot { fill: #e5a32e; }
+  .eval-ill-booked-check { stroke-dashoffset: 0; }
+  .eval-ill-stamp { opacity: 0; }
+  .eval-ill-free-tick, .eval-ill-question { opacity: 1; }
+}
+
+/* "Register your team first" on the Book a slot tab */
+.eval-ill-teamup { display: block; width: min(320px, 100%); margin: 0 auto 6px; }
+.eval-ill-seat { fill: none; stroke: var(--border); stroke-width: 2; stroke-dasharray: 5 5; }
+.eval-ill-arrive { opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; animation: eval-ill-arrive 5s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.eval-ill-teamup-slot { fill: var(--accent-soft); animation: eval-ill-unlock 5s ease-out infinite; }
+.eval-ill-plus path { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; opacity: 0.3; animation: eval-ill-plus 2.4s ease-in-out infinite; }
+
+@keyframes eval-ill-arrive {
+  0%, 4% { opacity: 0; transform: translateY(10px) scale(0.6); }
+  14%, 88% { opacity: 1; transform: translateY(0) scale(1); }
+  96%, 100% { opacity: 0; transform: translateY(0) scale(1); }
+}
+@keyframes eval-ill-unlock {
+  0%, 44% { fill: var(--accent-soft); }
+  52%, 90% { fill: var(--success); }
+  100% { fill: var(--accent-soft); }
+}
+@keyframes eval-ill-plus {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.9; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eval-ill-arrive { opacity: 1; }
+  .eval-ill-teamup-slot { fill: var(--success); }
+}
+.eval-closed-action { margin-top: 10px; }
+.eval-closed-action svg { width: 17px; height: 17px; }
+
+/* "No time works for the whole team" picture: 5-second story. The glass checks four slots,
+   each flashes red, then the glass shakes "no". */
+.eval-ill-nomatch { display: block; width: min(320px, 100%); margin: 0 auto 6px; }
+.eval-ill-search-slot { fill: color-mix(in srgb, var(--text-muted) 24%, var(--bg-surface)); animation: eval-ill-search-slot 5s ease-out infinite; }
+.eval-ill-glass { animation: eval-ill-glass 5s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+.eval-ill-glass-lens { fill: #fff; fill-opacity: 0.35; stroke: var(--text); stroke-width: 4; }
+.eval-ill-glass-handle { stroke: var(--text); stroke-width: 6; stroke-linecap: round; }
+
+@keyframes eval-ill-glass {
+  0%, 6% { transform: translateX(0); }
+  12%, 18% { transform: translateX(0); }
+  24%, 30% { transform: translateX(40px); }
+  36%, 42% { transform: translateX(80px); }
+  48%, 54% { transform: translateX(120px); }
+  58% { transform: translateX(112px); }
+  62% { transform: translateX(126px); }
+  66% { transform: translateX(114px); }
+  70%, 86% { transform: translateX(120px); }
+  100% { transform: translateX(0); }
+}
+/* Each slot turns red when the glass reaches it (delays of 0.6s line up with the glass's stops). */
+@keyframes eval-ill-search-slot {
+  0%, 12% { fill: color-mix(in srgb, var(--text-muted) 24%, var(--bg-surface)); }
+  16%, 80% { fill: color-mix(in srgb, var(--danger) 55%, var(--bg-surface)); }
+  92%, 100% { fill: color-mix(in srgb, var(--text-muted) 24%, var(--bg-surface)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eval-ill-search-slot { fill: color-mix(in srgb, var(--danger) 55%, var(--bg-surface)); }
+}
+
+/* Asking the course staff for more slots */
+.eval-request-sent { display: inline-flex; gap: 8px; align-items: flex-start; max-width: 60ch; margin: 10px 0 0; color: var(--success); font-size: 0.875rem; font-weight: 600; text-align: left; }
+.eval-request-sent svg { width: 17px; height: 17px; flex-shrink: 0; margin-top: 1px; }
+.eval-request-form { display: grid; gap: 8px; width: min(460px, 100%); margin-top: 12px; text-align: left; }
+.eval-request-form label { font-size: 0.875rem; font-weight: 600; color: var(--text); }
+.eval-request-form textarea { width: 100%; resize: vertical; }
+.eval-request-form .form-actions { margin-top: 2px; }
+.notice .eval-closed-action { margin-top: 10px; }
+.eval-request-note { color: var(--danger); }
+
+/* A team that asked for more slots takes the whole row and lists suggested times */
+.eval-team-cards li.has-request { grid-column: 1 / -1; flex-wrap: wrap; border-color: color-mix(in srgb, var(--danger) 35%, var(--border-subtle)); }
+.eval-team-cards li.has-request .eval-seat-text { flex: 1; min-width: 0; }
+.eval-team-cards .eval-request-note { white-space: normal; }
+.eval-suggest { flex-basis: 100%; display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-subtle); }
+.eval-suggest-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.875rem; font-weight: 650; }
+.eval-suggest-title svg { width: 16px; height: 16px; color: var(--accent); }
+.eval-suggest .muted { margin: 0; font-size: 0.875rem; }
+.eval-suggest-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.eval-suggest-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius-md, 10px); background: var(--accent-soft); }
+.eval-suggest-list span { display: grid; gap: 2px; }
+.eval-suggest-list strong { font-size: 0.9375rem; }
+.eval-suggest-list small { color: var(--text-muted); font-size: 0.8125rem; }
+.eval-suggest-list .btn svg { width: 15px; height: 15px; }
+
+/* When a slot's picture fills the detail panel, buttons and forms above it keep their own width. */
+.slot-rail-detail:has(.eval-idle) .slot-rail-detail-inner { align-items: flex-start; }
+.slot-rail-detail:has(.eval-idle) .slot-rail-detail-inner > .eval-idle,
+.slot-rail-detail:has(.eval-idle) .slot-rail-detail-inner > .eval-detail-head,
+.slot-rail-detail:has(.eval-idle) .slot-rail-detail-inner > .eval-confirm { align-self: stretch; }
+
+/* Closed slot picture on the staff timetable: 5-second story. The strike-through draws, the sign swings. */
+.eval-ill-closedslot { display: block; width: min(320px, 100%); margin: 0 auto 6px; }
+.eval-ill-closedslot-pill { fill: color-mix(in srgb, var(--danger) 22%, var(--bg-surface)); }
+.eval-ill-strike {
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: eval-ill-strike 5s ease-out infinite;
+}
+.eval-ill-closedslot-sign { transform-box: view-box; transform-origin: 160px 8px; animation: eval-ill-swing 2.8s ease-in-out infinite alternate; }
+.eval-ill-closedslot-text { fill: #fff; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; }
+.eval-ill-stripe { fill: var(--danger); }
+.eval-ill-barrier-edge { fill: none; stroke: var(--chrome-bg); stroke-width: 2; }
+.eval-ill-cone { fill: #e8833a; }
+
+@keyframes eval-ill-strike {
+  0%, 10% { stroke-dashoffset: 1; }
+  30%, 90% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eval-ill-strike { stroke-dashoffset: 0; }
+}
