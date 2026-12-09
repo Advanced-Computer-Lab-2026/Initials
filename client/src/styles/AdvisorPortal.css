@@ -57,7 +57,6 @@
 .extra-request-wizard .extra-request-hours { grid-column: 1 / -1; }
 .advisor-portal .teaching-offering .data-table caption { display: none; }
 @media(max-width:600px) { .request-steps { gap: 10px; flex-wrap: wrap; } }
-.teaching-course-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; align-items: start; }
+.teaching-course-list { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--space-3); align-items: start; }
 .teaching-course-list > .panel { min-width: 0; }
 .teaching-course-list .panel-header h2 { font-size: .9rem; }
-@media(max-width:1000px) { .teaching-course-list { grid-template-columns: minmax(0,1fr); } }

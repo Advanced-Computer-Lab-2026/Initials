@@ -1,8 +1,46 @@
 .jta-page { width: 100%; max-width: none; }
 .jta-stack { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
 .jta-page > .page-header { margin-bottom: var(--space-2); }
-.jta-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+.jta-columns { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.jta-review-select { width: min(100%, 36rem); }
+.jta-review-heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding-block-start: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+.jta-review-lab { border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); min-width: 0; }
+.jta-review-lab-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--bg-raised);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+.jta-review-scroll { overflow-x: auto; }
+.jta-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.jta-table :is(th, td) {
+  padding: var(--space-2) var(--space-3);
+  text-align: start;
+  vertical-align: top;
+  border-top: 1px solid var(--border-subtle);
+}
+.jta-table thead th { color: var(--text-muted); font-size: .8rem; }
+.jta-table tbody :is(th, td) { overflow-wrap: anywhere; }
+.jta-schedule { overflow-x: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); }
+.jta-schedule thead { background: var(--bg-raised); }
+.jta-schedule thead th { border-top: 0; }
+.jta-schedule-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.jta-review-table td:nth-child(2) { min-width: 11rem; }
+.jta-review-table td:last-child { min-width: 7rem; }
+.jta-review-table small { display: block; }
+.jta-review-lab-header small, .jta-review-table small { color: var(--text-muted); font-weight: 400; }
 .jta-panel { min-width: 0; padding: var(--space-4); }
+.jta-panel > :is(h2, .jta-heading) { padding-block-end: var(--space-2); border-bottom: 1px solid var(--border-subtle); }
+.jta-panel > :is(h2, .jta-heading h2) { color: var(--text); }
 .jta-panel h2, .jta-panel h3, .jta-panel p { margin: 0; }
 .jta-panel h2 { font-size: 1.1rem; }
 .jta-panel h3 { font-size: 1rem; }
@@ -28,12 +66,18 @@
 .jta-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: var(--space-3); }
 .jta-list, .jta-label-list { list-style: none; padding: 0; margin: 0; }
 .jta-list > li { border-top: 1px solid var(--border-subtle); }
+.jta-list > li:first-child { border-top: 0; }
+.jta-lab-list {
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+}
 .jta-label-list { display: grid; gap: var(--space-1); margin-top: var(--space-1); }
 .jta-lab-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-2) 0; }
 .jta-checkbox { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; }
 .jta-checkbox input { accent-color: var(--accent); margin-top: .25rem; flex: none; }
 .jta-lab-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .6rem; font-size: .875rem; }
-.jta-vacancies { max-width: 9rem; }
 .jta-offer-button {
   width: 100%;
   display: flex;
@@ -46,10 +90,32 @@
   border-radius: var(--radius-sm);
 }
 .jta-offer-button > span:first-child { display: grid; gap: .15rem; }
+.jta-offer-button > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .jta-offer-button:hover, .jta-offer-button[aria-pressed='true'] { background: var(--accent-soft); }
-.jta-applicant { padding-block: var(--space-3); overflow-wrap: anywhere; }
+.jta-offer-button[aria-pressed='true'] { box-shadow: inset 3px 0 var(--accent); }
+.jta-application-course {
+  padding-block-end: var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.jta-application-course h2 { font-size: 1.15rem; overflow-wrap: anywhere; }
+.jta-application-course p { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin-top: .35rem; color: var(--text-muted); font-size: .85rem; }
+.jta-application-course p strong { color: var(--accent); font-weight: 650; }
 .jta-meta { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; font-size: .875rem; }
 .jta-meta dd { margin: .15rem 0 0; font-weight: 600; }
+.jta-deadlines {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-3);
+  width: min(100%, 42rem);
+}
+.jta-deadlines > div {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+}
+.jta-deadlines dt { display: flex; align-items: center; gap: var(--space-2); }
+.jta-deadlines dt svg { width: 1rem; height: 1rem; flex: none; color: var(--accent); }
+.jta-deadlines dd { margin-inline-start: 1.5rem; }
 
 @media (max-width: 900px) {
   .jta-columns { grid-template-columns: minmax(0, 1fr); }

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
-import { Link } from 'react-router-dom'
 import api from '../api/axios'
 import DataTable from '../components/DataTable'
 import PaginatedList from '../components/PaginatedList'
@@ -103,11 +102,6 @@ export default function MyCourses() {
                 {isInstructor && <InstructorCourseProject course={course}
                   project={projects?.find(project => projectOfferingId(project) === course.offeringId)}
                   projectsReady={Boolean(projects) && !projectError} onSave={saveProject} />}
-                <div className="panel-body">
-                  <Link className="btn btn-secondary btn-sm" to={'/teaching/jta?course=' + encodeURIComponent(course.offeringId)}>
-                    JTA recruitment
-                  </Link>
-                </div>
               </details>
             ))}
           </PaginatedList>

@@ -15,10 +15,10 @@ const CATEGORIES = {
   general: { label: 'Updates', icon: 'bell' },
 }
 function categoryOf(notification) {
-  const type = notification.type || ''
+  const type = (notification.type || '').toUpperCase()
   if (/PAYMENT|REFUND|DEFER|WALLET|SETTLE|CHARGE/.test(type)) return 'finance'
   if (/SWAP|SCHEDULE|SLOT|REVIEW|PROCESS|REOPEN/.test(type)) return 'schedule'
-  if (/COURSE|GRADUAT|EXIT|EXAM|EXTRA_HOUR|PROBATION|ADVISOR/.test(type)) return 'academic'
+  if (/JTA|COURSE|GRADUAT|EXIT|EXAM|EXTRA_HOUR|PROBATION|ADVISOR/.test(type)) return 'academic'
   return 'general'
 }
 function formattedTime(value) {
@@ -67,8 +67,14 @@ export default function NotificationCenter({ fullPage = false }) {
     const timer = setInterval(refresh, 30000)
     const onVisible = () => { if (!document.hidden) refresh() }
     document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
     window.addEventListener('notifications-updated', refresh)
-    return () => { clearInterval(timer); window.removeEventListener('notifications-updated', refresh); document.removeEventListener('visibilitychange', onVisible) }
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', onVisible)
+      window.removeEventListener('notifications-updated', refresh)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [fetchCount, fetchList, fullPage, open])
   useEffect(() => { if (fullPage || open) Promise.resolve().then(fetchList) }, [fullPage, open, fetchList])
   useEffect(() => {
