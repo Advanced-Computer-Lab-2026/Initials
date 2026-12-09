@@ -14,14 +14,14 @@ No new environment variables are needed.
 
 | Workflow step | Status |
 |---|---|
-| 01 Open room availability | ✅ Done: the Room availability page, using the room inventory and the term's published slots |
+| 01 Open room availability | ✅ Done: the Room availability page, using the room inventory and the term's published course offering slots |
 | 02 Choose a day and slot | ✅ Weekday or date; consecutive slots or a custom time interval |
 | 03 Filter occupied rooms | ✅ Done |
 | 04 View available rooms | ✅ Done: room codes and location details, the selected day and slot, the number of results, and an empty state. Changing the selection refreshes the list |
 | 05 Check after teaching hours | ✅ A custom interval is compared with actual assigned slot times |
 | Building filter | ✅ Filter the available room list by inventory building |
 
-Date selections are mapped to their weekday and must fall on a configured study day. Custom intervals are checked against published teaching times; the result does not establish room access or authorization.
+Date selections are mapped to their weekday and must fall on a configured study day. Custom intervals are checked against teaching slots on published offerings.
 
 ---
 
@@ -30,9 +30,9 @@ Date selections are mapped to their weekday and must fall on a configured study 
 | Data | Where it comes from |
 |---|---|
 | Room inventory | The new `rooms` collection (`Room` model). Every room, including rooms with no teaching slot |
-| Teaching slots | `Slot` documents listed in the `slots` of the term's **published** `CourseOffering`s. Uses `day`, `startTime`, `endTime` and `room` |
+| Teaching slots | `Slot` documents listed in the `slots` of the term's published `CourseOffering`s. Uses `day`, `startTime`, `endTime` and `room` |
 | Terms | The existing `GET /api/schedule-lookups/terms` |
-| Slot definitions | **There are none in the system**: each offering's slots carry their own times. A term's slots are the distinct start/end times in its published timetable, numbered in time order |
+| Slot definitions | Each offering's slots carry their own times. A term's slots are the distinct start/end times on its published course offerings, numbered in time order |
 
 `Slot.room` is text. A slot's room matches an inventory room by `code`, ignoring case and surrounding spaces. Slot rooms that aren't in the inventory (for example the placeholders like `CSEN1001-1-lecture`) are not rooms and are ignored.
 
@@ -101,7 +101,7 @@ Every route uses `protect` only, so **every signed-in user** can use them. They 
 |---|---|
 | `term` | `{ id, name }`, e.g. `"Spring 2025-2026"` |
 | `days` | `STUDY_DAYS` |
-| `slots` | `buildSlotOptions` of the term's published slots: `[{ number, label, startTime, endTime }]` |
+| `slots` | `buildSlotOptions` of the term's published offering slots: `[{ number, label, startTime, endTime }]` |
 
 ### `GET /api/rooms/availability`
 
@@ -114,7 +114,7 @@ Every route uses `protect` only, so **every signed-in user** can use them. They 
 | `startTime`, `endTime` | A custom interval instead of teaching slots; end must be later than start |
 | `building` | Optional exact building name from the room inventory |
 
-**Algorithm:** 1. resolve the term and weekday (mapping a selected date when supplied); 2. resolve a consecutive slot range or custom interval; 3. take published teaching slots overlapping that interval; 4. collect their rooms into an occupied set; 5. return every inventory room not in that set, optionally scoped to one building.
+Resolve the term and weekday, mapping a selected date when supplied. Resolve a consecutive slot range or custom interval. Collect rooms from published offering slots that overlap that interval, then return the inventory rooms outside that set, optionally scoped to one building.
 
 | Response field | Meaning |
 |---|---|
@@ -134,7 +134,7 @@ Every route uses `protect` only, so **every signed-in user** can use them. They 
 
 | Status | When |
 |---|---|
-| `400` | Invalid `term`; `day` not a study day; `slot` not a slot of the term (the message gives the range, or says the term has no published timetable) |
+| `400` | Invalid `term`, `day` outside study days, or `slot` outside the term's teaching slots |
 | `401` | Not signed in |
 | `404` | Term not found |
 | `500` | Unexpected error |
@@ -149,7 +149,7 @@ Every route uses `protect` only, so **every signed-in user** can use them. They 
 | `loadPublishedSlots(termId)` | The slots of the term's published course offerings (`day`, `startTime`, `endTime`, `room`) |
 | `termSummary(term)` | `{ id, name }` |
 | `day` | The chosen day |
-| `slots` | The term's published slots |
+| `slots` | The term's published offering slots |
 | `options` | `buildSlotOptions(slots)` |
 | `slotNumber` / `selected` | The requested slot number, and the matching option |
 | `rooms` | The whole room inventory |
@@ -198,7 +198,6 @@ Every route uses `protect` only, so **every signed-in user** can use them. They 
 | `optionsKey` / `resultKey` | The current selection as text. An answer is only shown if its key matches, so a stale answer never appears |
 | `options` / `result` / `error` | The loaded options, result and error for the current selection |
 | `ready` | `true` once the options are loaded and contain the chosen slot |
-| `noTimetable` | `true` when the term has no published slots |
 | `when` | e.g. `"Sunday, Slot 2 (10:00–12:00)"`, used in the count and empty state |
 
 **What it shows**
@@ -207,7 +206,7 @@ Every route uses `protect` only, so **every signed-in user** can use them. They 
 - A building filter for available rooms.
 - The count: "N rooms have no class on Sunday, Slot 2 (10:00–12:00) · X of Y rooms are in use".
 - One card per free room: the code, the building, the room type and the capacity.
-- **Empty states:** "No free rooms at this time" when every room is in use, and "No timetable for this term" when the term has no published offerings.
+- **Empty states:** "No rooms available" when every matching room is in use. The slot picker prompts for a custom time when the term has no published teaching slots.
 - A loading message while checking, and an error with **Try again**.
 
 **Styling:** the same building blocks as the rest of the app (`page`, `PageHeader`, `form-grid`, `field`, `staff-count`, `EmptyState`), and the same `student-record` cards as the Financial records page (`StudentCards.css`). No new CSS.
@@ -262,7 +261,7 @@ The current term is **Spring 2025-2026**. Its timetable has six slots: Slot 1 08
 | Karim Fathy, Hassan Ali, Farah Mostafa, Ziad Samir | 99-1005, 99-1007 to 99-1009 | `H19` |
 | Laila Sami | 99-1010 | `H19`, `D4.101` |
 
-The `H19` and `D4` slots belong to CSEN 790 and CSEN 791, which are **not published**. Only published offerings count, so those rooms show as free.
+The `H19` and `D4` slots on CSEN 790 and CSEN 791 count toward occupancy once their offerings are published.
 
 ---
 
@@ -279,7 +278,7 @@ Run with `npm test` in `server/`. They use mocked database calls and don't chang
 | Room codes | Matched ignoring case and spaces |
 | No matching rooms | When every room is in use, nothing is returned |
 | Access | Needs a signed-in user |
-| Sunday Slot 1 | Uses only the term's published offerings; returns the free rooms and counts |
+| Sunday Slot 1 | Checks overlapping lectures, tutorials and labs on published offerings |
 | Slot 1 → Slot 2 | The room that was occupied becomes available |
 | Slot options endpoint | Slots come from the term's timetable |
 | Bad input | Invalid term, day or slot gives `400` with a clear message |

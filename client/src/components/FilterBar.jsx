@@ -10,7 +10,7 @@ const readDateInput = (input) => readDateBox({ value: input.value, badInput: inp
 
 // Search, a side drawer for filters, and removable chips for active selections.
 // Each field is { key, label, all, value, options: [{ value, text }] }; `emptyValue` is what "no filter" looks like.
-// A field with `type: 'date'` is a date picker instead (its value is 2026-11-05, and it may carry `min` and `max`).
+// Date and time fields use native inputs. A field can override its reset value with `defaultValue`.
 // Leave out `onSearch` to hide the search box; `clearLabel` renames the button that removes everything.
 // Options for the search box, all off or unchanged unless a page asks for them:
 //   searchDelay      wait this many milliseconds after the last keystroke before searching (Enter searches at once).
@@ -20,6 +20,7 @@ const readDateInput = (input) => readDateBox({ value: input.value, badInput: inp
 export default function FilterBar({
   search = '', onSearch, placeholder, fields, emptyValue = '', onChange, onClear, clearLabel = 'Clear all',
   searchDelay = 0, searchChip = false, searchLabel = 'Search', searchMaxLength, toolbarContent,
+  filterButtonVariant = 'secondary',
 }) {
   const [open, setOpen] = useState(false)
   const panel = useRef(null)
@@ -27,7 +28,8 @@ export default function FilterBar({
   // Each press of the clear button starts the search box afresh, so text typed but not yet searched is dropped too.
   const [clearCount, setClearCount] = useState(0)
   const panelId = useId()
-  const active = fields.filter((field) => field.value !== emptyValue)
+  const resetValue = (field) => field.defaultValue ?? emptyValue
+  const active = fields.filter((field) => field.value !== resetValue(field))
   const anythingSet = search !== '' || active.length > 0
   const searchText = searchChip && onSearch ? search.trim() : ''
 
@@ -64,7 +66,7 @@ export default function FilterBar({
           </label>
         )}
         {toolbarContent}
-        <button type="button" className="btn btn-secondary" ref={trigger} aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(previous => !previous)}>
+        <button type="button" className={`btn btn-${filterButtonVariant}`} ref={trigger} aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(previous => !previous)}>
           <Icon name="filter" />Filters{active.length > 0 && <span className="filter-count">{active.length}</span>}
         </button>
         {anythingSet && <button type="button" className="btn btn-ghost" onClick={clearAll}>{clearLabel}</button>}
@@ -81,11 +83,18 @@ export default function FilterBar({
           {fields.map((field) => (
             <label className="field" key={field.key}>
               <span className="field-label">{field.label}</span>
-              {field.type === 'date' ? (
-                <DraftInput type="date" value={field.value} min={field.min} max={field.max} read={readDateInput} onCommit={(next) => onChange(field.key, next)} />
+              {field.type === 'date' || field.type === 'time' ? (
+                <>
+                  <DraftInput
+                    type={field.type} value={field.value} min={field.min} max={field.max} disabled={field.disabled}
+                    read={field.type === 'date' ? readDateInput : undefined} onCommit={(next) => onChange(field.key, next)}
+                    aria-describedby={!field.value && field.all ? `${panelId}-${field.key}-empty` : undefined}
+                  />
+                  {!field.value && field.all && <small className="muted" id={`${panelId}-${field.key}-empty`}>{field.all}</small>}
+                </>
               ) : (
-                <select value={field.value} onChange={(event) => onChange(field.key, event.target.value)}>
-                  <option value={emptyValue}>{field.all}</option>
+                <select value={field.value} disabled={field.disabled} onChange={(event) => onChange(field.key, event.target.value)}>
+                  {(field.all !== undefined || field.defaultValue === undefined) && <option value={resetValue(field)}>{field.all}</option>}
                   {field.options.map((option) => <option key={option.value} value={option.value}>{option.text}</option>)}
                 </select>
               )}
@@ -109,7 +118,7 @@ export default function FilterBar({
           )}
           {active.map((field) => (
             <li key={field.key}>
-              <button type="button" className="chip" onClick={() => onChange(field.key, emptyValue)} aria-label={`Remove filter: ${field.label}`}>
+              <button type="button" className="chip" onClick={() => onChange(field.key, resetValue(field))} aria-label={`Remove filter: ${field.label}`}>
                 {field.label}: {field.options?.find((option) => option.value === field.value)?.text || field.value}
                 <Icon name="close" />
               </button>

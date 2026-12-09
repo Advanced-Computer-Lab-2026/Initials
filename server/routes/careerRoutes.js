@@ -1,5 +1,8 @@
 const express = require('express');
-const { getCareerPaths, getRecommendations, getPreference, savePreference } = require('../controllers/careerController');
+const {
+  getCareerPaths, getRecommendations, getPreference, savePreference, getElectiveMapping, saveElectiveMapping,
+  createCareerPath, addCareerPathSkill, listElectiveCourses,
+} = require('../controllers/careerController');
 const { protect, authorizeRoles } = require('../middleware/authMiddleware');
 
 // Mounted at /api. Middleware is attached per route (not with router.use) so that
@@ -8,6 +11,13 @@ const router = express.Router();
 
 // Any signed-in user can see the career paths and their skills.
 router.get('/career-paths', protect, getCareerPaths);
+
+const adminOnly = [protect, authorizeRoles('administrator')];
+router.post('/career-paths', adminOnly, createCareerPath);
+router.post('/career-paths/:pathId/skills', adminOnly, addCareerPathSkill);
+router.get('/career/mappings', adminOnly, listElectiveCourses);
+router.get('/career/mappings/:courseId', adminOnly, getElectiveMapping);
+router.put('/career/mappings/:courseId', adminOnly, saveElectiveMapping);
 
 // Normal and advising students both have role 'student'.
 router.post('/career/recommendations', protect, authorizeRoles('student'), getRecommendations);

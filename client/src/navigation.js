@@ -11,6 +11,7 @@ export function navigationFor(user) {
       items: [
         { name: 'Academic terms', path: '/admin/terms', icon: 'calendar', description: 'Set term dates and registration deadlines.' },
         { name: 'Course catalog', path: '/admin/catalog', icon: 'book', description: 'Maintain courses, credit hours and prerequisites.' },
+        { name: 'Manage Elective Mappings', path: '/admin/elective-mappings', icon: 'layers', description: 'Link catalogue electives to career paths and skills.' },
         { name: 'Course offerings', path: '/admin/offerings', icon: 'layers', description: 'Open courses for a term and schedule their sessions.' },
       ],
     })
@@ -156,7 +157,7 @@ export function navigationFor(user) {
   }
 
   if (admin) regroup([
-    ['Academic setup', ['/admin/terms', '/admin/catalog', '/admin/offerings']],
+    ['Academic setup', ['/admin/terms', '/admin/catalog', '/admin/offerings', '/admin/elective-mappings']],
     ['People', ['/admin/users', '/admin/students']],
     ['Records & payments', ['/admin/schedule-history', '/admin/extra-hours-financial-records']],
   ])

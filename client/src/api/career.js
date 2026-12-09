@@ -1,8 +1,18 @@
 // All Career Path requests. `api` already adds the /api prefix and the login token.
 import api from './axios.js'
 
-export async function getCareerPaths() {
-  const { data } = await api.get('/career-paths')
+export async function getCareerPaths({ signal } = {}) {
+  const { data } = await api.get('/career-paths', { signal })
+  return data
+}
+
+export async function createCareerPath(path) {
+  const { data } = await api.post('/career-paths', path, { feedback: false })
+  return data
+}
+
+export async function addCareerPathSkill(pathId, name) {
+  const { data } = await api.post(`/career-paths/${pathId}/skills`, { name }, { feedback: false })
   return data
 }
 
@@ -10,5 +20,20 @@ export async function getCareerPaths() {
 // `signal` lets the page cancel a request whose selection is already out of date.
 export async function getRecommendations(careerPathId, skillIds, { signal } = {}) {
   const { data } = await api.post('/career/recommendations', { careerPathId, skillIds }, { feedback: false, signal })
+  return data
+}
+
+export async function getElectiveCourses({ signal } = {}) {
+  const { data } = await api.get('/career/mappings', { signal })
+  return data
+}
+
+export async function getElectiveMapping(courseId, { signal } = {}) {
+  const { data } = await api.get(`/career/mappings/${courseId}`, { signal })
+  return data
+}
+
+export async function saveElectiveMapping(courseId, mapping) {
+  const { data } = await api.put(`/career/mappings/${courseId}`, mapping, { feedback: false })
   return data
 }

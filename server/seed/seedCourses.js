@@ -111,7 +111,6 @@ const PLAN = {
     ['DMET 1003', 'Audio and Acoustics', 2, 2, 0, DMET, ['DMET 603', 'COMM 401']],
     ['DEMO CSEN 1005', 'Natural Language Processing', 2, 2, 0, BOTH, ['CSEN 301'], 'elective'],
     ['CSEN 1007', 'Distributed Systems', 2, 2, 0, BOTH, ['CSEN 602'], 'elective'],
-    ['CSEN 1009', 'Software Testing', 2, 2, 0, BOTH, ['CSEN 603'], 'elective'],
     ['DMET 1005', 'Virtual Reality', 2, 2, 0, BOTH, ['DMET 502'], 'elective'],
     ['DMET 1007', '3D Modelling', 2, 2, 0, BOTH, ['DMET 502'], 'elective'],
   ],

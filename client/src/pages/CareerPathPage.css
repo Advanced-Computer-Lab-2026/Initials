@@ -188,6 +188,15 @@
   list-style: none;
 }
 
+.career-blocked {
+  margin-top: var(--space-4);
+}
+
+.career-blocked > h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
 .career-elective {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

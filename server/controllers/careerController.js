@@ -1,19 +1,59 @@
 const careerRecommendations = require('../services/careerRecommendationService');
 const CareerPreference = require('../models/CareerPreference');
+const electiveMappings = require('../services/electiveMappingService');
+const careerCatalogue = require('../services/careerCatalogueService');
 
 // The shape the client works with: the same field names it sends in a PUT.
 const toPreference = (doc) => ({ careerPathId: doc.careerPath, skillIds: doc.selectedSkillIds });
 
-// Validation problems from the service carry status 400 and a safe message.
-// Anything else goes to the app's error handler, which answers with a generic 500.
 function handle(error, res, next) {
-  if (error.status === 400) return res.status(400).json({ message: error.message });
+  if ([400, 404, 409].includes(error.status)) return res.status(error.status).json({ message: error.message });
   return next(error);
 }
 
 exports.getCareerPaths = async (req, res, next) => {
   try {
-    return res.json(await careerRecommendations.listCareerPaths());
+    return res.json(await careerCatalogue.listCareerPaths());
+  } catch (error) {
+    return handle(error, res, next);
+  }
+};
+
+exports.createCareerPath = async (req, res, next) => {
+  try {
+    return res.status(201).json(await careerCatalogue.createCareerPath(req.body));
+  } catch (error) {
+    return handle(error, res, next);
+  }
+};
+
+exports.addCareerPathSkill = async (req, res, next) => {
+  try {
+    return res.json(await careerCatalogue.addCareerPathSkill(req.params.pathId, req.body));
+  } catch (error) {
+    return handle(error, res, next);
+  }
+};
+
+exports.getElectiveMapping = async (req, res, next) => {
+  try {
+    return res.json(await electiveMappings.getMapping(req.params.courseId));
+  } catch (error) {
+    return handle(error, res, next);
+  }
+};
+
+exports.listElectiveCourses = async (_req, res, next) => {
+  try {
+    return res.json(await electiveMappings.listElectiveCourses());
+  } catch (error) {
+    return handle(error, res, next);
+  }
+};
+
+exports.saveElectiveMapping = async (req, res, next) => {
+  try {
+    return res.json(await electiveMappings.saveMapping(req.params.courseId, req.body));
   } catch (error) {
     return handle(error, res, next);
   }

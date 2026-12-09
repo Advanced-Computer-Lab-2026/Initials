@@ -1,0 +1,121 @@
+.elective-mapping-layout {
+  display: grid;
+  grid-template-columns: minmax(15rem, 21rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+
+.elective-catalogue-form {
+  margin-bottom: var(--space-4);
+}
+
+.elective-catalogue-form h2 {
+  margin: 0 0 var(--space-3);
+}
+
+.elective-catalogue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.elective-mapping-catalogue .search-field {
+  width: 100%;
+  min-width: 0;
+}
+
+.elective-mapping-courses {
+  display: grid;
+  gap: 0;
+  max-height: 65vh;
+  overflow-y: auto;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.elective-mapping-courses button {
+  display: grid;
+  width: 100%;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  border-inline-start: 3px solid transparent;
+  background: var(--bg-surface);
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+}
+
+.elective-mapping-courses button span {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.elective-mapping-courses button:hover,
+.elective-mapping-courses button[aria-pressed="true"] {
+  border-inline-start-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.elective-mapping-courses button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.elective-mapping-editor,
+.elective-mapping-skills {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.elective-mapping-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.elective-mapping-heading :is(p, h2),
+.elective-mapping-skills :is(h3, p) {
+  margin: 0;
+}
+
+.elective-mapping-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.elective-mapping-fieldset legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-weight: 650;
+}
+
+.elective-mapping-skills {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.elective-mapping-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--space-2);
+}
+
+@media (max-width: 760px) {
+  .elective-mapping-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .elective-mapping-courses {
+    max-height: 35vh;
+  }
+}

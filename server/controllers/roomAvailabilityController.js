@@ -40,7 +40,6 @@ async function loadTerm(termId) {
   return term;
 }
 
-// The teaching slots of the term's published course offerings: the term's timetable.
 async function loadPublishedSlots(termId) {
   const offerings = await CourseOffering.find({ term: termId, isPublished: true }).select('slots').lean();
   const slotIds = offerings.flatMap((offering) => offering.slots || []);
@@ -49,11 +48,27 @@ async function loadPublishedSlots(termId) {
 }
 
 const termSummary = (term) => ({ id: term._id, name: `${term.season} ${term.academicYear}` });
+const loadRooms = () => Room.find().select('code building roomType capacity').sort({ code: 1 }).lean();
+const roomSummary = (room) => ({
+  id: room._id,
+  code: room.code,
+  building: room.building,
+  roomType: room.roomType,
+  capacity: room.capacity ?? null,
+});
+
+async function getRooms(_req, res) {
+  try {
+    const rooms = await loadRooms();
+    return res.json({ rooms: rooms.map(roomSummary) });
+  } catch (error) {
+    return sendError(res, error, 'Could not load the room inventory');
+  }
+}
 
 // ============================================================
 // GET /api/rooms/slot-options?term=
-// The days and teaching slots a user can choose for the term. Slot times come from the
-// term's published timetable, so they always match what is actually taught.
+// The days and teaching slots a user can choose from the term's published offerings.
 // ============================================================
 async function getSlotOptions(req, res) {
   try {
@@ -74,7 +89,7 @@ async function getSlotOptions(req, res) {
 // GET /api/rooms/availability?term=&day=&slot=
 // Rooms with no assigned academic slot in the term on that day and slot:
 //   1. resolve the term, day and slot number,
-//   2. find the term's published teaching slots on that day overlapping the slot's times,
+//   2. find the term's published offering slots overlapping the selected times that day,
 //   3. collect their rooms into an occupied set,
 //   4. return every inventory room not in that set (rooms never used for teaching included).
 // It reports timetable availability only: it does not book or unlock a room.
@@ -114,7 +129,7 @@ async function getRoomAvailability(req, res) {
         throw new RequestError(
           400,
           options.length === 0
-            ? 'This term has no published timetable yet, so it has no slots to choose from'
+            ? 'This term has no teaching slots on published course offerings'
             : count === 1 && !options.some((option) => option.number === slotNumber)
               ? `Choose a slot from 1 to ${options.length}`
             : 'Choose a valid starting slot and a range of consecutive teaching slots'
@@ -129,7 +144,7 @@ async function getRoomAvailability(req, res) {
       };
     }
 
-    const rooms = await Room.find().select('code building roomType capacity').sort({ code: 1 }).lean();
+    const rooms = await loadRooms();
     const occupied = occupiedRoomCodes(slots, { day, startTime: period.startTime, endTime: period.endTime });
     const buildings = [...new Set(rooms.map((room) => room.building).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const building = typeof req.query.building === 'string' ? req.query.building.trim() : '';
@@ -148,17 +163,11 @@ async function getRoomAvailability(req, res) {
       buildings,
       totalRooms: scopedRooms.length,
       occupiedCount: scopedRooms.length - available.length,
-      rooms: available.map((room) => ({
-        id: room._id,
-        code: room.code,
-        building: room.building,
-        roomType: room.roomType,
-        capacity: room.capacity ?? null,
-      })),
+      rooms: available.map(roomSummary),
     });
   } catch (error) {
     return sendError(res, error, 'Could not check room availability');
   }
 }
 
-module.exports = { getSlotOptions, getRoomAvailability };
+module.exports = { getRooms, getSlotOptions, getRoomAvailability };

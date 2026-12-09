@@ -16,32 +16,45 @@ function ElectiveRow({ elective }) {
           </p>
         )}
       </div>
-      <div className="career-score">
-        <strong>{score ?? 0}% match</strong>
-        <progress
-          max="100"
-          value={score ?? 0}
-          aria-label={`Skill match for ${name}`}
-          aria-valuetext={score === null ? '0% match. No skills selected.' : undefined}
-        />
-        {score !== null && <small>{explanation}</small>}
-      </div>
+      {score !== null && (
+        <div className="career-score">
+          <strong>{score}% match</strong>
+          <progress max="100" value={score} aria-label={`Skill match for ${name}`} />
+          <small>{explanation}</small>
+        </div>
+      )}
     </li>
+  )
+}
+
+function ElectiveList({ electives }) {
+  const sorted = [...electives].sort((a, b) =>
+    (b.score ?? 0) - (a.score ?? 0) || a.code.localeCompare(b.code, undefined, { numeric: true }),
+  )
+  return (
+    <ul className="career-electives" role="list">
+      {sorted.map((elective) => <ElectiveRow key={elective.courseId} elective={elective} />)}
+    </ul>
   )
 }
 
 export default function RecommendationResults({ result }) {
   const { eligible, blocked, message } = result
-  const electives = [...eligible, ...blocked].sort((a, b) =>
-    (b.score ?? 0) - (a.score ?? 0) || a.code.localeCompare(b.code, undefined, { numeric: true }),
-  )
-  if (!electives.length) {
+  if (!eligible.length && !blocked.length) {
     return <EmptyState title="No electives for this path" boxed={false}>{message}</EmptyState>
   }
 
+  const noSkillMatches = [...eligible, ...blocked].every((elective) => elective.score === 0)
   return (
-    <ul className="career-electives" role="list">
-      {electives.map((elective) => <ElectiveRow key={elective.courseId} elective={elective} />)}
-    </ul>
+    <>
+      {noSkillMatches && <p className="career-context">None of these electives match the selected skills.</p>}
+      {eligible.length > 0 && <ElectiveList electives={eligible} />}
+      {blocked.length > 0 && (
+        <section className="career-blocked" aria-labelledby="career-prerequisites-heading">
+          <h3 id="career-prerequisites-heading">Requires prerequisites</h3>
+          <ElectiveList electives={blocked} />
+        </section>
+      )}
+    </>
   )
 }

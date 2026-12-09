@@ -134,7 +134,8 @@ async function writeMappings(courseIds, { pathIds, skillIds }) {
   for (const { code, paths, skills } of electives) {
     await ElectiveSkillMapping.updateOne(
       { course: courseIds.get(code) },
-      { $set: { careerPathIds: paths.map((name) => pathIds.get(name)), skillIds: skills.map((skill) => skillIds.get(skill)) } },
+      // The seed supplies defaults for new courses. Admin edits are stored in the same collection.
+      { $setOnInsert: { careerPathIds: paths.map((name) => pathIds.get(name)), skillIds: skills.map((skill) => skillIds.get(skill)) } },
       { upsert: true },
     );
   }

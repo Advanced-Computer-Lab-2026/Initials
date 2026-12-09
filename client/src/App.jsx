@@ -36,6 +36,7 @@ const MyExtraHours = lazy(() => import('./pages/student/MyExtraHours'))
 const AdvisorExtraHours = lazy(() => import('./pages/advisor/AdvisorExtraHours'))
 const ManageTermsPage = lazy(() => import('./pages/admin/ManageTermsPage'))
 const ManageCatalogPage = lazy(() => import('./pages/admin/ManageCatalogPage'))
+const ManageElectiveMappings = lazy(() => import('./pages/admin/ManageElectiveMappings'))
 const ManageOfferingsPage = lazy(() => import('./pages/admin/ManageOfferingsPage'))
 const ManageUsersPage = lazy(() => import('./pages/admin/ManageUsersPage'))
 const StudentWorkflowList = lazy(() => import('./features/student-workflow/StudentWorkflowList'))
@@ -160,6 +161,7 @@ function App() {
           <Route index element={<Home />} />
           <Route path="terms" element={<ManageTermsPage />} />
           <Route path="catalog" element={<ManageCatalogPage />} />
+          <Route path="elective-mappings" element={<ManageElectiveMappings />} />
           <Route path="offerings" element={<ManageOfferingsPage />} />
           <Route path="users" element={<ManageUsersPage />} />
           <Route path="students" element={<StudentWorkflowList />} />

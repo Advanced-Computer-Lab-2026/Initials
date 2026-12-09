@@ -3,10 +3,10 @@ const CourseResult = require('../models/CourseResult');
 const CareerPath = require('../models/CareerPath');
 const Skill = require('../models/Skill');
 const ElectiveSkillMapping = require('../models/ElectiveSkillMapping');
-const { electives } = require('../config/careerElectives');
+const { isCatalogueElective } = require('../config/careerElectives');
 
 const objectIdPattern = /^[a-f\d]{24}$/i;
-const catalogueByCode = new Map(electives.map((course) => [course.code, course]));
+const DATA_MINING_CODES = new Set(['CSEN 911', 'DMET 911']);
 const NO_MATCH_MESSAGE = 'Your major’s catalogue has no electives mapped to this path.';
 
 // An error the controller turns into a 400 { message } response.
@@ -18,23 +18,6 @@ function badRequest(message) {
 
 const idOf = (value) => String(value?._id ?? value);
 const nameRef = (doc) => ({ _id: doc._id, name: doc.name });
-
-// GET /api/career-paths: active paths with their active skills.
-async function listCareerPaths() {
-  const paths = await CareerPath.find({ active: true })
-    .select('name description skillIds')
-    .populate({ path: 'skillIds', match: { active: true }, select: 'name' })
-    .sort({ name: 1 })
-    .lean();
-
-  return paths.map((p) => ({
-    _id: p._id,
-    name: p.name,
-    description: p.description,
-    // populate leaves null where a skill was filtered out by `match`.
-    skills: (p.skillIds || []).filter(Boolean).map(nameRef),
-  }));
-}
 
 // Step 1: check the request body. Returns the path and the selected skills (in the order sent).
 async function validateSelection(body) {
@@ -54,7 +37,7 @@ async function validateSelection(body) {
   // The same skill sent twice counts once.
   const uniqueIds = [...new Set(skillIds.map((id) => id.toLowerCase()))];
   const pathSkillIds = new Set(careerPath.skillIds.map(idOf));
-  const skills = await Skill.find({ _id: { $in: [...new Set([...uniqueIds, ...pathSkillIds])] }, active: true }).select('name').lean();
+  const skills = await Skill.find({ _id: { $in: uniqueIds }, active: true }).select('name').lean();
   const skillsById = new Map(skills.map((s) => [idOf(s), s]));
 
   for (const id of uniqueIds) {
@@ -65,7 +48,6 @@ async function validateSelection(body) {
   return {
     careerPath,
     selectedSkills: uniqueIds.map((id) => skillsById.get(id)),
-    activePathSkillIds: new Set([...pathSkillIds].filter((id) => skillsById.has(id))),
   };
 }
 
@@ -79,17 +61,19 @@ async function loadStudentRecord(studentId) {
     student: student._id,
     countsTowardCompletion: true,
     outcome: { $in: ['passed', 'exempt'] },
-  }).select('course').lean();
+  }).select('course').populate('course', 'courseCode').lean();
 
-  return { major: student.major, completed: new Set(results.map((r) => idOf(r.course))) };
+  return {
+    major: student.major,
+    completed: new Set(results.map((r) => idOf(r.course))),
+    // Both catalogue codes count, including older DMET results recorded under CSEN 911.
+    completedDataMining: results.some((r) => DATA_MINING_CODES.has(r.course?.courseCode)),
+  };
 }
 
 // The major's catalogue includes electives outside the student's recorded requirements.
 function isRelevantElective(course, record) {
-  if (!course || course.courseType !== 'elective') return false;
-  const catalogueCourse = catalogueByCode.get(course.courseCode);
-  return catalogueCourse?.name === course.name && catalogueCourse.majors.includes(record.major)
-    && (course.facultyMajor || []).includes(record.major);
+  return isCatalogueElective(course) && (course.facultyMajor || []).includes(record.major);
 }
 
 // Step 7: highest score first, then by course code. Scores are all null when no skills are selected.
@@ -98,7 +82,7 @@ function byScoreThenCode(a, b) {
 }
 
 async function recommendElectives(studentId, body) {
-  const { careerPath, selectedSkills, activePathSkillIds } = await validateSelection(body);
+  const { careerPath, selectedSkills } = await validateSelection(body);
   const record = await loadStudentRecord(studentId);
 
   const mappings = await ElectiveSkillMapping.find({ careerPathIds: careerPath._id })
@@ -111,23 +95,15 @@ async function recommendElectives(studentId, body) {
 
   const eligible = [];
   const blocked = [];
-  // Data Mining has a different catalogue code in each major. A passed result for
-  // either code counts, including DMET results recorded under CSEN 911 before the import.
-  const completedElectives = new Set(mappings
-    .map(({ course }) => course)
-    .filter((course) => course && record.completed.has(idOf(course)) && catalogueByCode.get(course.courseCode)?.name === course.name)
-    .map((course) => course.name));
-
   for (const mapping of mappings) {
     const course = mapping.course;
     if (!isRelevantElective(course, record)) continue;
-    const completed = completedElectives.has(course.name);
+    const completed = record.completed.has(idOf(course)) || (record.completedDataMining && DATA_MINING_CODES.has(course.courseCode));
 
-    // Only skills selectable for this path count toward the elective's match.
-    const courseSkillIds = new Set(mapping.skillIds.map(idOf).filter((id) => activePathSkillIds.has(id)));
+    const courseSkillIds = new Set(mapping.skillIds.map(idOf));
     const matchedSkills = selectedSkills.filter((s) => courseSkillIds.has(idOf(s)));
     const score = selectedSkills.length
-      ? (courseSkillIds.size ? Math.round((100 * matchedSkills.length) / courseSkillIds.size) : 0)
+      ? Math.round((100 * matchedSkills.length) / selectedSkills.length)
       : null;
 
     const item = {
@@ -139,7 +115,7 @@ async function recommendElectives(studentId, body) {
       matchedSkills: matchedSkills.map(nameRef),
       explanation: score === null
         ? `Related to ${careerPath.name}`
-        : `${matchedSkills.length} of ${courseSkillIds.size} course skills matched`,
+        : `${matchedSkills.length} of ${selectedSkills.length} selected skills matched`,
     };
 
     // Step 5: prerequisites the student has not completed yet.
@@ -165,4 +141,4 @@ async function recommendElectives(studentId, body) {
   return response;
 }
 
-module.exports = { listCareerPaths, recommendElectives, validateSelection };
+module.exports = { recommendElectives, validateSelection };

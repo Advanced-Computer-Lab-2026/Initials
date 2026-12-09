@@ -7,7 +7,7 @@ const Skill = require('../models/Skill');
 const Student = require('../models/Student');
 const { recommendElectives } = require('../services/careerRecommendationService');
 
-test('path electives stay visible at 0% and extra skills do not lower a full match', async ({ mock }) => {
+test('path electives stay visible at 0% and scores measure coverage of the selected skills', async ({ mock }) => {
   const id = (number) => String(number).padStart(24, '0');
   const careerPathId = id(1);
   const skills = ['network security', 'sensor network security', 'cryptography'].map((name, index) => ({
@@ -37,9 +37,10 @@ test('path electives stay visible at 0% and extra skills do not lower a full mat
   for (const [skillIds, expectedScore] of [
     [[], null],
     [[extraSkill], 0],
-    [[security], 50],
+    [[security], 100],
+    [[security, extraSkill], 50],
     [[security, sensorSecurity], 100],
-    [[security, sensorSecurity, extraSkill], 100],
+    [[security, sensorSecurity, extraSkill], 67],
   ]) {
     const { eligible } = await recommendElectives(id(7), { careerPathId, skillIds });
     assert.equal(eligible[0].score, expectedScore);

@@ -3,7 +3,7 @@
 //
 // There are no fixed slot definitions in the system: each offering's slots carry their
 // own start and end times. A term's teaching slots are therefore the distinct
-// start/end pairs in its published timetable, numbered in time order (Slot 1, Slot 2, ...).
+// start/end pairs on its published course offerings, numbered in time order (Slot 1, Slot 2, ...).
 // ============================================================
 
 const { STUDY_DAYS, toMinutes } = require('./groupRules');
