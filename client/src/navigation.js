@@ -88,6 +88,7 @@ export function navigationFor(user) {
       items: [
         { name: 'My courses', path: '/teaching', icon: 'book', description: 'The courses you are on and the sessions you teach.' },
         { name: 'JTA recruitment', path: '/teaching/jta', icon: 'users', description: user.role === 'dr' ? 'Publish JTA vacancies for your labs.' : 'Review JTA applications for your courses.' },
+        { name: 'Evaluations', path: '/evaluations', icon: 'clock', description: 'Open evaluation slots for a course and see which teams booked.' },
       ],
     })
   }
@@ -118,6 +119,7 @@ export function navigationFor(user) {
         ...(advising ? [{ name: 'Scheduling preferences', path: '/scheduling-preferences', icon: 'sliders', description: 'Tell your advisor which days and times suit you.' }] : []),
         ...(advising ? [{ name: 'Slot-change requests', path: '/student/slot-change-requests', icon: 'swap', description: 'Review or withdraw a pending request to change a course slot.' }] : []),
         { name: 'Career Path', path: '/career-path', icon: 'layers', description: 'Find electives that match your career goals and skills.' },
+        { name: 'Evaluations', path: '/evaluations', icon: 'clock', description: 'Register your project team and book an evaluation slot.' },
       ],
     })
     if (!advising) {
@@ -167,15 +169,15 @@ export function navigationFor(user) {
     ['Requests & approvals', ['/coordinator/slot-change-requests', '/coordinator/mandatory-removals', '/coordinator/extra-hours', '/coordinator/exit-exams']],
   ])
   if (user.role === 'ta' && user.inAdvisingSystem) regroup([
-    ['Students & teaching', ['/advisor/students', '/teaching', '/teaching/jta', '/advisor/graduation-plans']],
+    ['Students & teaching', ['/advisor/students', '/teaching', '/teaching/jta', '/evaluations', '/advisor/graduation-plans']],
     ['Requests', ['/advisor/requests', '/advisor/extra-hours', '/advisor/slot-change-requests']],
   ])
   if (user.role === 'student') regroup(advising ? [
-    ['Classes & scheduling', ['/student/schedule', '/student/courses', '/scheduling-preferences', '/student/slot-change-requests']],
+    ['Classes & scheduling', ['/student/schedule', '/student/courses', '/evaluations', '/scheduling-preferences', '/student/slot-change-requests']],
     ['Studies & advising', ['/student/projects', '/student/jta', '/academic-records', '/graduation-plan', '/career-path']],
     ['Extra hours & payments', ['/student/extra-hours', '/payments', '/wallet']],
   ] : [
-    ['My classes', ['/student/schedule', '/student/courses', '/student/swap-request', '/career-path']],
+    ['My classes', ['/student/schedule', '/student/courses', '/evaluations', '/student/swap-request', '/career-path']],
     ['Coursework', ['/student/projects', '/student/jta']],
   ])
 

@@ -103,6 +103,10 @@ function startReminderScheduler({ intervalMs = CHECK_EVERY_MS, firstRunDelayMs =
         if (result.delivered) console.log(`Deadline reminders sent: ${result.delivered} (${result.window}-day reminder)`);
       } catch (error) { console.error(`Deadline reminders failed: ${error.message}`); }
       try {
+        const evaluations = await require('./evaluationDeadlineReminders').runEvaluationDeadlineReminders();
+        if (evaluations.students) console.log(`Evaluation booking reminders sent: ${evaluations.students} students in ${evaluations.teams} teams`);
+      } catch (error) { console.error(`Evaluation booking reminders failed: ${error.message}`); }
+      try {
         const probation = await require('./probationWarnings').runProbationCheck();
         if (probation.delivered) console.log(`Probation warnings sent: ${probation.delivered}`);
       } catch (error) { console.error(`Probation warnings failed: ${error.message}`); }
