@@ -178,6 +178,14 @@ export function navigationFor(user) {
     ['Coursework', ['/student/projects', '/student/jta']],
   ])
 
+  // Feature 02: every role can look up free rooms. Added after the regrouping above so it is never dropped.
+  groups.push({
+    label: 'Campus',
+    items: [
+      { name: 'Room availability', path: base + '/rooms', icon: 'search', description: 'Find rooms with no class at a given day and slot.' },
+    ],
+  })
+
   return {
     home: { name: 'Home', path: admin ? '/admin' : '/dashboard', icon: 'home' },
     groups: groups.filter((group) => group.items.length > 0),
