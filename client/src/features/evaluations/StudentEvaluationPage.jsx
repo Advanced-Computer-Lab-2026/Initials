@@ -14,8 +14,11 @@ const same = (a, b) => String(a?._id ?? a) === String(b?._id ?? b)
 // GUC student IDs look like 58-1001 or 64-10001.
 const STUDENT_ID = /^\d{2}-\d{4,5}$/
 
-function TeamForm({ event, team, onSaved, onCancel }) {
-  const { user } = useAuth()
+function TeamForm({ event, team, me, onSaved, onCancel }) {
+  // `me` comes from the evaluation API, so it always has the student ID; the auth user right after
+  // login does not. The auth user is only a fallback.
+  const { user: authUser } = useAuth()
+  const user = { ...authUser, ...me, _id: me?._id || authUser?._id || authUser?.id }
   const [ids, setIds] = useState(() => (team?.members || []).filter((m) => !same(m, user._id)).map((m) => m.studentId).filter(Boolean))
   const [draft, setDraft] = useState('')
   const [inputError, setInputError] = useState('')
@@ -35,7 +38,7 @@ function TeamForm({ event, team, onSaved, onCancel }) {
     const accepted = []
     for (const id of typed) {
       if (!STUDENT_ID.test(id)) problems.push(`“${id}” is not a student ID. Use the format 61-1005.`)
-      else if (id === user.studentId) problems.push('You are already in the team.')
+      else if (user.studentId && id === user.studentId) problems.push('You are already in the team.')
       else if (ids.includes(id) || accepted.includes(id)) problems.push(`${id} is already added.`)
       else if (size + accepted.length >= event.maxTeamSize) problems.push(`The team is full (${event.maxTeamSize} members at most).`)
       else accepted.push(id)
@@ -318,7 +321,7 @@ export default function StudentEvaluationPage({ id }) {
         <section className="panel" role="tabpanel" id="eval-panel-team" aria-labelledby="eval-tab-team">
           <div className="panel-body">
             {(!team || editing) && !deadlinePassed
-              ? <TeamForm event={event} team={editing ? team : null} onCancel={editing ? () => setEditing(false) : null}
+              ? <TeamForm event={event} me={info.me} team={editing ? team : null} onCancel={editing ? () => setEditing(false) : null}
                 onSaved={() => { if (!team) setTab('slots'); setEditing(false); setResult(null); refresh(true) }} />
               : team
                 ? <>

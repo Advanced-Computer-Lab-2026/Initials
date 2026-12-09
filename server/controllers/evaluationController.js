@@ -223,6 +223,8 @@ try {
     deadlinePassed: deadlinePassed(event),
     bookingOpen: !deadlinePassed(event) || offeredTo(team).length > 0,
     myTeam: team && { ...team.toObject(), isLeader: same(team.leader, req.user._id) },
+    // The signed-in user as the team form needs them (the login response has no student ID).
+    me: { _id: req.user._id, fullName: req.user.fullName, studentId: req.user.studentId || null },
     });
 } catch (error) {
     return sendError(res, error, 'Could not load the evaluation');
@@ -240,6 +242,9 @@ try {
     if (deadlinePassed(event)) return res.status(400).json({ message: 'Registration for this evaluation is closed' });
 
     const codes = [...new Set((req.body.studentIds || []).map((code) => String(code).trim()).filter(Boolean))];
+    if (req.user.studentId && codes.includes(req.user.studentId)) {
+    return res.status(400).json({ message: 'You are already in the team. Add only your teammates’ IDs.' });
+    }
     const others = await Student.find({ studentId: { $in: codes } }).select('fullName studentId isActive').lean();
     const unknown = codes.filter((code) => !others.some((s) => s.studentId === code));
     if (unknown.length) return res.status(404).json({ message: `No student with ID ${unknown.join(', ')}` });

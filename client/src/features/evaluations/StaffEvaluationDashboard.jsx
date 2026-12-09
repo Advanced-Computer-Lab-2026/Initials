@@ -27,17 +27,20 @@ function MemberList({ members, leaderId }) {
   )
 }
 
-function BookedSlotDetail({ eventId, slot, onChanged }) {
+function BookedSlotDetail({ eventId, slot, closed, onChanged }) {
   const [reason, setReason] = useState('')
   const [options, setOptions] = useState(null)
+  const [loadError, setLoadError] = useState(null)
   const [offered, setOffered] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const team = slot.team
 
   // The other slots where every member of this team is free; the staff must offer at least one.
+  // A failed check is shown as an error with Retry, never as "no other time fits".
   const loadOptions = useCallback(() => getTeamAlternatives(eventId, team._id)
-    .then((d) => setOptions(d.slots)).catch((e) => { setOptions([]); setError(getErrorMessage(e)) }), [eventId, team._id])
+    .then((d) => { setOptions(d.slots); setLoadError(null) })
+    .catch((e) => { setOptions(null); setLoadError(e) }), [eventId, team._id])
   useEffect(() => { loadOptions() }, [loadOptions])
 
   const toggle = (slotId) => setOffered((list) => list.includes(slotId) ? list.filter((x) => x !== slotId) : [...list, slotId])
@@ -68,8 +71,15 @@ function BookedSlotDetail({ eventId, slot, onChanged }) {
         <fieldset className="eval-fieldset eval-offer">
           <legend className="field-label">Offer other times</legend>
           <p className="field-hint">Only times when every member of this team is free. The team can book one of them, even after the deadline. This slot will be closed.</p>
-          {options === null ? <Loading label="Checking the team’s schedule…" />
-            : options.length === 0 ? <Notice tone="error" title="No other time fits this team">Add more slots in the “Add more slots” tab first, then cancel.</Notice>
+          {loadError ? <ErrorNotice error={loadError} title="The team’s free times could not be checked" onRetry={() => { setLoadError(null); loadOptions() }} />
+            : options === null ? <Loading label="Checking the team’s schedule…" />
+            : options.length === 0 ? (
+              <Notice tone="error" title="No other time fits this team">
+                {closed
+                  ? 'Registration has closed, so no new slots can be added. This booking can’t be cancelled, because there is no other time to offer the team.'
+                  : 'Add more slots in the “Add more slots” tab first, then cancel.'}
+              </Notice>
+            )
             : <>
               <label className="eval-offer-all">
                 <input type="checkbox" disabled={busy} checked={allOffered}
@@ -294,7 +304,7 @@ export default function StaffEvaluationDashboard({ id }) {
                 <p className="eval-detail-eyebrow">{dayLabel(selected.start)}</p>
                 <h3 className="eval-detail-title">{rangeLabel(selected.start, selected.end)} <span>in {selected.room}</span></h3>
                 {selected.status === 'booked'
-                  ? <BookedSlotDetail key={selected._id} eventId={event._id} slot={selected} onChanged={changed} />
+                  ? <BookedSlotDetail key={selected._id} eventId={event._id} slot={selected} closed={closed} onChanged={changed} />
                   : selected.status === 'closed'
                     ? <><p className="eval-detail-state is-taken"><Icon name="close" />Closed after you cancelled the booking here. Teams can't book it.</p><div className="eval-idle"><ClosedSlotIllustration /><p className="eval-busy-note">Reason: “{selected.closedReason}”</p></div></>
                   : selected.status === 'past'
