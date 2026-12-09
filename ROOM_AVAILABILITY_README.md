@@ -10,22 +10,18 @@ No new environment variables are needed.
 
 ---
 
-## 1. What this branch covers (first half of the feature)
+## 1. What this branch covers
 
 | Workflow step | Status |
 |---|---|
 | 01 Open room availability | ✅ Done: the Room availability page, using the room inventory and the term's published slots |
-| 02 Choose a day and slot | ✅ Done for **one weekday and one slot** |
+| 02 Choose a day and slot | ✅ Weekday or date; consecutive slots or a custom time interval |
 | 03 Filter occupied rooms | ✅ Done |
 | 04 View available rooms | ✅ Done: room codes and location details, the selected day and slot, the number of results, and an empty state. Changing the selection refreshes the list |
-| 05 Check after teaching hours | ⏳ Left for the second half |
+| 05 Check after teaching hours | ✅ A custom interval is compared with actual assigned slot times |
+| Building filter | ✅ Filter the available room list by inventory building |
 
-**Left for the second half** (also listed in a comment at the top of `RoomAvailability.jsx`):
-
-- **After-hours check (step 05):** compare a requested interval with assigned slots. `intervalsOverlap` already does the comparison.
-- **Several consecutive slots:** exclude a room if it is occupied in any selected slot.
-- **A date** instead of a weekday, mapped to its weekday.
-- **Building filter:** each room already has a `building`.
+Date selections are mapped to their weekday and must fall on a configured study day. Custom intervals are checked against published teaching times; the result does not establish room access or authorization.
 
 ---
 
@@ -93,7 +89,7 @@ Every route uses `protect` only, so **every signed-in user** can use them. They 
 | Method & path | Controller | Purpose |
 |---|---|---|
 | `GET /api/rooms/slot-options?term=` | `getSlotOptions` | The days and teaching slots to choose from in the term |
-| `GET /api/rooms/availability?term=&day=&slot=` | `getRoomAvailability` | Rooms with no assigned slot then |
+| `GET /api/rooms/availability` | `getRoomAvailability` | Rooms with no assigned slot in the requested interval |
 
 ### `GET /api/rooms/slot-options?term=`
 
@@ -107,21 +103,29 @@ Every route uses `protect` only, so **every signed-in user** can use them. They 
 | `days` | `STUDY_DAYS` |
 | `slots` | `buildSlotOptions` of the term's published slots: `[{ number, label, startTime, endTime }]` |
 
-### `GET /api/rooms/availability?term=&day=&slot=`
+### `GET /api/rooms/availability`
 
 | Query parameter | Meaning |
 |---|---|
 | `term` | The term's id |
-| `day` | One of `STUDY_DAYS` |
-| `slot` | The slot `number` from `slot-options` (1, 2, …) |
+| `day` or `date` | One study weekday, or a valid `YYYY-MM-DD` date on a study day |
+| `slot` or `startSlot` | The starting slot `number` from `slot-options` |
+| `slotCount` | Number of consecutive back-to-back slots (defaults to `1`) |
+| `startTime`, `endTime` | A custom interval instead of teaching slots; end must be later than start |
+| `building` | Optional exact building name from the room inventory |
 
-**Algorithm:** 1. resolve the term, day and slot; 2. take the term's published slots on that day overlapping the slot's times; 3. collect their rooms into an occupied set; 4. return every inventory room not in that set.
+**Algorithm:** 1. resolve the term and weekday (mapping a selected date when supplied); 2. resolve a consecutive slot range or custom interval; 3. take published teaching slots overlapping that interval; 4. collect their rooms into an occupied set; 5. return every inventory room not in that set, optionally scoped to one building.
 
 | Response field | Meaning |
 |---|---|
 | `term` | `{ id, name }` |
 | `day` | The chosen day |
-| `slot` | The chosen slot: `{ number, label, startTime, endTime }` |
+| `slot` | The chosen slot for a single-slot query, otherwise `null` |
+| `slots` | Selected consecutive teaching slots; empty for a custom interval |
+| `period` | The checked interval: `{ label, startTime, endTime }` |
+| `date` | The requested date, or `null` for weekday-only queries |
+| `building` | The selected building, or `null` |
+| `buildings` | All building names in the inventory |
 | `totalRooms` | Rooms in the inventory |
 | `occupiedCount` | Inventory rooms with a class then |
 | `rooms` | Free rooms, sorted by code: `[{ id, code, building, roomType, capacity }]` (`capacity` is `null` if not recorded) |
@@ -174,7 +178,12 @@ Every route uses `protect` only, so **every signed-in user** can use them. They 
 | `terms` | `null` | Terms from `/schedule-lookups/terms` |
 | `termId` | `''` | Chosen term. Starts on the current term |
 | `day` | `'Sunday'` | Chosen weekday |
-| `slot` | `'1'` | Chosen slot number. Reset to the first slot if the term doesn't have it |
+| `slot` | `'1'` | Starting slot number. Reset to the first slot if the term does not have it |
+| `slotCount` | `'1'` | Number of consecutive back-to-back timetable slots |
+| `dateMode`, `date` | weekday mode, empty | Choose a weekday or a calendar date mapped to its weekday |
+| `searchMode` | `'slots'` | Choose teaching slots or a custom interval, including after-hours |
+| `startTime`, `endTime` | empty | Custom interval boundaries |
+| `building` | `''` | Optional filter over returned rooms |
 | `reload` | `0` | Increased by **Try again** to load everything again |
 | `loadedOptions` | `{ key: '', data: null }` | Slot options, with the selection they belong to |
 | `loadedResult` | `{ key: '', data: null }` | Availability result, with the selection it belongs to |
@@ -194,7 +203,8 @@ Every route uses `protect` only, so **every signed-in user** can use them. They 
 
 **What it shows**
 
-- The **Term**, **Day** and **Slot** dropdowns. The slot dropdown shows each slot's times.
+- Term and weekday/date controls. Users can search consecutive teaching slots or enter a custom time interval.
+- A building filter for available rooms.
 - The count: "N rooms have no class on Sunday, Slot 2 (10:00–12:00) · X of Y rooms are in use".
 - One card per free room: the code, the building, the room type and the capacity.
 - **Empty states:** "No free rooms at this time" when every room is in use, and "No timetable for this term" when the term has no published offerings.

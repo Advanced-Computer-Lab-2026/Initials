@@ -6,6 +6,9 @@ const { Slot } = require('../models/Slot');
 const {
   STUDY_DAYS,
   buildSlotOptions,
+  consecutiveSlotRange,
+  validTimeRange,
+  dateToStudyDay,
   occupiedRoomCodes,
   availableRooms,
   isStudyDay,
@@ -80,34 +83,71 @@ async function getRoomAvailability(req, res) {
   try {
     const term = await loadTerm(req.query.term);
 
-    const { day } = req.query;
-    if (!isStudyDay(day)) {
+    const { date } = req.query;
+    let { day } = req.query;
+    if (date !== undefined) {
+      if (req.query.day !== undefined) throw new RequestError(400, 'Choose either a date or a weekday');
+      day = dateToStudyDay(date);
+      if (!day) throw new RequestError(400, `Choose a valid date on a study day (${STUDY_DAYS.join(', ')})`);
+    } else if (!isStudyDay(day)) {
       throw new RequestError(400, `Choose a day: ${STUDY_DAYS.join(', ')}`);
     }
 
     const slots = await loadPublishedSlots(term._id);
     const options = buildSlotOptions(slots);
-    const slotNumber = Number(req.query.slot);
-    const selected = options.find((option) => option.number === slotNumber);
-    if (!selected) {
-      throw new RequestError(
-        400,
-        options.length === 0
-          ? 'This term has no published timetable yet, so it has no slots to choose from'
-          : `Choose a slot from 1 to ${options.length}`
-      );
+    let selectedSlots;
+    let period;
+    const customStart = req.query.startTime;
+    const customEnd = req.query.endTime;
+
+    if (customStart !== undefined || customEnd !== undefined) {
+      if (!validTimeRange(customStart, customEnd)) {
+        throw new RequestError(400, 'Choose a valid start and end time, with the end after the start');
+      }
+      period = { label: 'Custom time', startTime: customStart, endTime: customEnd };
+      selectedSlots = [];
+    } else {
+      const slotNumber = Number(req.query.startSlot ?? req.query.slot);
+      const count = req.query.slotCount === undefined ? 1 : Number(req.query.slotCount);
+      selectedSlots = consecutiveSlotRange(options, slotNumber, count);
+      if (!selectedSlots) {
+        throw new RequestError(
+          400,
+          options.length === 0
+            ? 'This term has no published timetable yet, so it has no slots to choose from'
+            : count === 1 && !options.some((option) => option.number === slotNumber)
+              ? `Choose a slot from 1 to ${options.length}`
+            : 'Choose a valid starting slot and a range of consecutive teaching slots'
+        );
+      }
+      period = {
+        label: selectedSlots.length === 1
+          ? selectedSlots[0].label
+          : `${selectedSlots[0].label}–${selectedSlots[selectedSlots.length - 1].label}`,
+        startTime: selectedSlots[0].startTime,
+        endTime: selectedSlots[selectedSlots.length - 1].endTime,
+      };
     }
 
     const rooms = await Room.find().select('code building roomType capacity').sort({ code: 1 }).lean();
-    const occupied = occupiedRoomCodes(slots, { day, startTime: selected.startTime, endTime: selected.endTime });
-    const available = availableRooms(rooms, occupied);
+    const occupied = occupiedRoomCodes(slots, { day, startTime: period.startTime, endTime: period.endTime });
+    const buildings = [...new Set(rooms.map((room) => room.building).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const building = typeof req.query.building === 'string' ? req.query.building.trim() : '';
+    if (building && !buildings.includes(building)) throw new RequestError(400, 'Choose a building from the room inventory');
+    const scopedRooms = building ? rooms.filter((room) => room.building === building) : rooms;
+    const available = availableRooms(scopedRooms, occupied);
 
     return res.status(200).json({
       term: termSummary(term),
       day,
-      slot: selected,
-      totalRooms: rooms.length,
-      occupiedCount: rooms.length - available.length,
+      date: date ?? null,
+      slot: selectedSlots.length === 1 ? selectedSlots[0] : null,
+      slots: selectedSlots,
+      period,
+      building: building || null,
+      buildings,
+      totalRooms: scopedRooms.length,
+      occupiedCount: scopedRooms.length - available.length,
       rooms: available.map((room) => ({
         id: room._id,
         code: room.code,

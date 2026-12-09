@@ -30,6 +30,31 @@ function buildSlotOptions(slots) {
     }));
 }
 
+function consecutiveSlotRange(options, startNumber, count) {
+  const startIndex = options.findIndex((option) => option.number === startNumber);
+  if (startIndex < 0 || !Number.isInteger(count) || count < 1) return null;
+  const selected = options.slice(startIndex, startIndex + count);
+  if (selected.length !== count) return null;
+  for (let index = 1; index < selected.length; index += 1) {
+    if (toMinutes(selected[index - 1].endTime) !== toMinutes(selected[index].startTime)) return null;
+  }
+  return selected;
+}
+
+const TIME_RE = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+
+function validTimeRange(startTime, endTime) {
+  return TIME_RE.test(startTime || '') && TIME_RE.test(endTime || '') && toMinutes(startTime) < toMinutes(endTime);
+}
+
+function dateToStudyDay(date) {
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const parsed = new Date(`${date}T00:00:00.000Z`);
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return null;
+  const day = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][parsed.getUTCDay()];
+  return isStudyDay(day) ? day : null;
+}
+
 // Two time intervals overlap when startA < endB and startB < endA.
 function intervalsOverlap(first, second) {
   return toMinutes(first.startTime) < toMinutes(second.endTime) && toMinutes(second.startTime) < toMinutes(first.endTime);
@@ -57,6 +82,9 @@ module.exports = {
   STUDY_DAYS,
   normalizeRoomCode,
   buildSlotOptions,
+  consecutiveSlotRange,
+  validTimeRange,
+  dateToStudyDay,
   intervalsOverlap,
   occupiedRoomCodes,
   availableRooms,
