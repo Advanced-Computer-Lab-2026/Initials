@@ -20,8 +20,8 @@ export const getTeamAlternatives = (id, teamId) =>
   api.get(url(id, `/teams/${encodeURIComponent(teamId)}/alternatives`), quiet).then((r) => r.data)
 export const getTeamSuggestions = (id, teamId) =>
   api.get(url(id, `/teams/${encodeURIComponent(teamId)}/suggestions`), quiet).then((r) => r.data)
-export const staffCancelBooking = (id, teamId, reason, offeredSlotIds) =>
-  api.delete(url(id, `/teams/${encodeURIComponent(teamId)}/booking`), { ...quiet, data: { reason, offeredSlotIds } }).then((r) => r.data)
+export const staffCancelBooking = (id, teamId, replacementTimes) =>
+  api.delete(url(id, `/teams/${encodeURIComponent(teamId)}/booking`), { ...quiet, data: { replacementTimes } }).then((r) => r.data)
 
 // Students
 export const saveTeam = (id, studentIds) => api.post(url(id, '/teams'), { studentIds }, quiet).then((r) => r.data)

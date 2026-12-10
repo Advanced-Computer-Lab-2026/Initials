@@ -84,6 +84,11 @@ function byScoreThenCode(a, b) {
 async function recommendElectives(studentId, body) {
   const { careerPath, selectedSkills } = await validateSelection(body);
   const record = await loadStudentRecord(studentId);
+  const selectedSkillIds = new Set(selectedSkills.map(idOf));
+  const unselectedPathSkills = await Skill.find({
+    _id: { $in: careerPath.skillIds.filter((id) => !selectedSkillIds.has(idOf(id))) },
+    active: true,
+  }).select('name').lean();
 
   const mappings = await ElectiveSkillMapping.find({ careerPathIds: careerPath._id })
     .populate({
@@ -107,8 +112,10 @@ async function recommendElectives(studentId, body) {
 
     const courseSkillIds = new Set(mapping.skillIds.map(idOf));
     const matchedSkills = selectedSkills.filter((s) => courseSkillIds.has(idOf(s)));
-    const score = selectedSkills.length
-      ? Math.round((100 * matchedSkills.length) / selectedSkills.length)
+    const missingSkills = unselectedPathSkills.filter((skill) => courseSkillIds.has(idOf(skill)));
+    const requiredSkillCount = matchedSkills.length + missingSkills.length;
+    const score = selectedSkills.length && requiredSkillCount
+      ? Math.round((100 * matchedSkills.length) / requiredSkillCount)
       : null;
 
     const item = {
@@ -118,9 +125,10 @@ async function recommendElectives(studentId, body) {
       completed,
       score,
       matchedSkills: matchedSkills.map(nameRef),
+      missingSkills: missingSkills.map(nameRef),
       explanation: score === null
         ? `Related to ${careerPath.name}`
-        : `${matchedSkills.length} of ${selectedSkills.length} selected skills matched`,
+        : `${matchedSkills.length} of ${requiredSkillCount} required skills matched`,
     };
 
     // Step 5: prerequisites the student has not completed yet.

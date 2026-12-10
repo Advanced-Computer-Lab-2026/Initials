@@ -291,6 +291,8 @@ advisingDeadline: schedule.term.advisingDeadline,
           creditHours: assignment.creditHours,
         })),
         studyGroup: schedule.studyGroup,
+        projectEvaluations: schedule.status === 'Processed' ? await require('../services/projectEvaluations')
+          .scheduledEvaluations(student._id, schedule.courses.map(assignment => assignment.courseOffering._id)) : [],
         sessions,
         daysOff,
     },

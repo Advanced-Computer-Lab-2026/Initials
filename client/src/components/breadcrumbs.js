@@ -20,6 +20,7 @@ const extraPages = [
   ['/advisor/graduation-plans/new', '/advisor/graduation-plans', 'Graduation plans', 'New graduation plan'],
   ['/advisor/graduation-plans/:planId', '/advisor/graduation-plans', 'Graduation plans', 'Edit graduation plan'],
   ['/evaluations/new', '/evaluations', 'Evaluations', 'New evaluation'],
+  ['/evaluations/project/:projectId', '/evaluations', 'Evaluations', 'Project evaluation'],
   ['/evaluations/:id', '/evaluations', 'Evaluations', 'Evaluation'],
 ]
 

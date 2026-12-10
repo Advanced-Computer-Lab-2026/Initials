@@ -45,7 +45,7 @@
 .inbox-item-content > strong { display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: .84rem; line-height: 1.6; overflow-wrap: anywhere; }
 .inbox-item.is-unread .inbox-item-content > strong { font-weight: 600; }
 .inbox-unread-dot { display: inline-block; width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: var(--accent); }
-.inbox-item-message { display: block; color: var(--text-muted); font-size: .76rem; line-height: 1.65; overflow-wrap: anywhere; margin-top: 3px; }
+.inbox-item-message { display: block; color: var(--text-muted); font-size: .76rem; line-height: 1.65; overflow-wrap: anywhere; white-space: pre-line; margin-top: 3px; }
 .inbox-item-chevron { display: inline-grid; align-self: center; place-items: center; color: var(--accent); }
 .inbox-item-chevron svg { width: 15px; height: 15px; }
 .inbox-read-button { display: grid; place-items: center; margin-right: 16px; padding: 7px; border: 1px solid var(--border-subtle); border-radius: 7px; background: var(--bg-surface); color: var(--text-muted); flex-shrink: 0; }

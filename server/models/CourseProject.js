@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const { Schema } = mongoose;
 const studentRef = { type: Schema.Types.ObjectId, ref: 'Student', required: true };
+const userRef = { type: Schema.Types.ObjectId, ref: 'User' };
 
 const applicationSchema = new Schema({
   applicant: studentRef,
@@ -16,6 +17,18 @@ const teamSchema = new Schema({
   owner: { ...studentRef, required: false },
   members: [studentRef],
   randomlyAssignedMembers: [studentRef],
+  evaluator: userRef,
+  evaluationBooking: {
+    type: new Schema({
+      slot: { type: Schema.Types.ObjectId, ref: 'EvaluationSlot', required: true },
+      attendees: [studentRef],
+      bookedBy: userRef,
+      automatic: Boolean,
+      conflicts: [{ student: studentRef, type: { type: String } }],
+    }, { _id: false }),
+    default: undefined,
+  },
+  evaluationIssue: String,
   recruiting: { type: Boolean, default: true },
   applications: [applicationSchema],
 });
@@ -24,6 +37,8 @@ const notificationSchema = new Schema({
   recipient: studentRef,
   title: String,
   message: String,
+  link: String,
+  dedupeKey: String,
 });
 
 const courseProjectSchema = new Schema({
@@ -33,6 +48,13 @@ const courseProjectSchema = new Schema({
   teamSize: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
   formationDeadline: { type: Date, required: true },
   finalizedAt: { type: Date, default: null },
+  evaluationStart: Date,
+  evaluationEnd: Date,
+  evaluatorsAssignedAt: Date,
+  evaluatorReminderAt: Date,
+  bookingAnnouncedAt: Date,
+  noEvaluatorNoticeAt: Date,
+  evaluationsAssignedAt: Date,
   teams: [teamSchema],
   pendingNotifications: [notificationSchema],
 }, { timestamps: true, optimisticConcurrency: true });

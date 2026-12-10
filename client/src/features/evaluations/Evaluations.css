@@ -1020,3 +1020,41 @@
 @media (prefers-reduced-motion: reduce) {
   .eval-ill-strike { stroke-dashoffset: 0; }
 }
+.eval-slot-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--space-3);
+  align-self: stretch;
+  width: 100%;
+  margin: 0 0 var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+}
+
+.eval-slot-facts dt { color: var(--text-muted); font-size: 0.8125rem; }
+.eval-slot-facts dd { margin: 0; font-size: 1rem; font-weight: 700; }
+
+.eval-attendee-heading {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.eval-booked-roster {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 13rem);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.eval-booked-roster > .eval-ill {
+  width: 100%;
+  height: auto;
+  margin: 0;
+}
+
+@media (max-width: 700px) {
+  .eval-booked-roster { grid-template-columns: minmax(0, 1fr); }
+  .eval-booked-roster > .eval-ill { width: min(100%, 11rem); justify-self: center; }
+}

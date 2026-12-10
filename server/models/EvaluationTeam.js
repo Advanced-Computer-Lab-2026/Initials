@@ -7,6 +7,7 @@ const mongoose = require('mongoose');
 // book one of them even after the registration deadline.
 const staffCancellationSchema = new mongoose.Schema({
 reason: { type: String, required: true },
+replacementTimes: String,
 start: Date,
 end: Date,
 room: String,

@@ -160,7 +160,8 @@ test('an admin can create and edit a catalogue mapping that changes the student 
   const firstMatches = (await recommend([skill, secondSkill])).body.blocked;
   assert.deepEqual(firstMatches.map((item) => item.code), [course.courseCode]);
   const [first] = firstMatches;
-  assert.equal(first.score, 50);
+  assert.equal(first.score, 100);
+  assert.equal(first.explanation, '1 of 1 required skills matched');
   assert.deepEqual(first.matchedSkills.map((item) => item._id), [skill]);
   assert.deepEqual(first.missingPrerequisites, [{ code: 'TEST 101', name: 'Introductory Course' }]);
   assert.equal((await recommend([outsideSkill], otherPath)).body.blocked[0].score, 100);
@@ -169,6 +170,9 @@ test('an admin can create and edit a catalogue mapping that changes the student 
   assert.equal(updated.body._id, created.body._id);
   assert.equal(mappings.size, 1);
   assert.deepEqual((await request(route, admin)).body, updated.body);
+  const partial = (await recommend([skill])).body.blocked[0];
+  assert.equal(partial.score, 50);
+  assert.deepEqual(partial.missingSkills.map((item) => item._id), [secondSkill]);
   assert.equal((await recommend([skill, secondSkill])).body.blocked[0].score, 100);
   assert.equal((await recommend([outsideSkill], otherPath)).body.blocked.length, 0);
   courseResults = [{ course: { _id: prerequisite, courseCode: 'TEST 101' } }];
@@ -201,7 +205,7 @@ test('an admin can create and edit a catalogue mapping that changes the student 
   const saved = await request(route, admin, 'PUT', { careerPathIds: [newPath.body._id], skillIds: [cloudSkill._id] });
   assert.equal(saved.status, 200);
   const cloudMatches = await recommend([cloudSkill._id, skill], newPath.body._id);
-  assert.equal(cloudMatches.body.eligible[0].score, 50);
+  assert.equal(cloudMatches.body.eligible[0].score, 100);
   assert.deepEqual(cloudMatches.body.eligible[0].matchedSkills, [cloudSkill]);
 
   const sharedSkillRoute = `${skillsRoute}/${skill}`;

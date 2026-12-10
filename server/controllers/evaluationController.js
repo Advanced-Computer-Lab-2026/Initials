@@ -1,6 +1,7 @@
 // Feature 5: team evaluation scheduling.
 // Course staff (dr/ta of the offering) create evaluations; a team leader registers the team,
 // sees the slots where everybody is free and books one.
+const mongoose = require('mongoose');
 const EvaluationEvent = require('../models/EvaluationEvent');
 const EvaluationSlot = require('../models/EvaluationSlot');
 const EvaluationTeam = require('../models/EvaluationTeam');
@@ -10,6 +11,7 @@ const Student = require('../models/Student');
 const User = require('../models/User');
 const Instructor = require('../models/Instructor');
 const CourseOffering = require('../models/CourseOffering');
+const CourseProject = require('../models/CourseProject');
 const { notifyMany } = require('../services/notificationService');
 const { TEACHING_ROLES } = require('../utils/roles');
 const {
@@ -31,7 +33,7 @@ function sendError(res, error, fallback) {
 async function loadEvent(req) {
   if (!isId(req.params.id)) throw evaluationError(400, 'Invalid evaluation id');
   const event = await EvaluationEvent.findById(req.params.id).populate({ path: 'courseOffering', populate: { path: 'course', select: 'courseCode name' } });
-  if (!event) throw evaluationError(404, 'Evaluation not found');
+  if (!event || event.project) throw evaluationError(404, 'Evaluation not found');
   if (isStaff(req.user)) {
     await offeringTaughtBy(req.user, event.courseOffering._id);
   } else if (req.user.role === 'student') {
@@ -52,7 +54,7 @@ async function myTeam(event, userId) {
     .populate('slot', 'start end room');
 }
 
-const deadlinePassed = (event) => new Date() > event.registrationDeadline || event.status !== 'Open';
+const deadlinePassed = (event) => new Date() >= event.registrationDeadline || event.status !== 'Open';
 // Slots the staff offered this team after cancelling its booking (only while it has no new booking).
 const offeredTo = (team) => (team?.staffCancellation && !team.slot ? (team.staffCancellation.offeredSlots || []).map(String) : []);
 // Before the deadline any free slot; after it, only one of the slots the staff offered.
@@ -99,6 +101,9 @@ return { rooms, windows: windows.map(({ date, startTime, endTime }) => ({ date, 
 exports.createEvaluation = async (req, res) => {
 try {
     const offering = await offeringTaughtBy(req.user, req.body.courseOfferingId);
+    if (await CourseProject.exists({ courseOffering: offering._id, evaluationStart: { $type: 'date' } })) {
+      throw evaluationError(409, 'Use the course project’s evaluation page to schedule its assigned teams.');
+    }
     const title = String(req.body.title || '').trim();
     const slotMinutes = Number(req.body.slotMinutes);
     const minTeamSize = Number(req.body.minTeamSize);
@@ -193,8 +198,10 @@ try {
     } else {
     return res.status(403).json({ message: 'Access denied for this role' });
     }
-    const events = await EvaluationEvent.find(filter)
-    .populate({ path: 'courseOffering', select: 'course', populate: { path: 'course', select: 'courseCode name' } })
+    const events = await EvaluationEvent.find({ ...filter, project: null })
+    .populate({ path: 'courseOffering', select: 'course term', populate: [
+      { path: 'course', select: 'courseCode name' }, { path: 'term', select: 'season academicYear' },
+    ] })
     .sort({ registrationDeadline: -1 }).lean();
 
     // Students also see whether they already have a team and a booking.
@@ -371,38 +378,38 @@ try {
 }
 };
 
-// DELETE /api/evaluations/:id/teams/:teamId/booking  (course staff, any time)  body: { reason, offeredSlotIds }
-// The booked slot is closed, and the team is offered at least one other slot where every member is free.
-// It may book one of those even after the deadline.
+// Close the cancelled slot and send the TA's proposed times to the whole team.
 exports.staffCancelBooking = async (req, res) => {
 try {
+    if (req.user.role !== 'ta') throw evaluationError(403, 'Only TAs can cancel evaluation bookings.');
     const event = await loadEvent(req);
-    if (!isStaff(req.user)) return res.status(403).json({ message: 'Only course staff can do this' });
-    const reason = String(req.body?.reason || '').trim();
-    if (!reason) return res.status(400).json({ message: 'A reason is required' });
+    if (event.registrationDeadline > new Date()) throw evaluationError(409, 'You can cancel only after the booking deadline.');
+    const replacementTimes = typeof req.body?.replacementTimes === 'string' ? req.body.replacementTimes.trim() : '';
+    if (!replacementTimes || replacementTimes.length > 1000) {
+      throw evaluationError(400, 'Enter your available replacement times in up to 1,000 characters.');
+    }
     const team = await staffTeam(req, event);
     if (!team.slot) return res.status(400).json({ message: 'This team has no booking' });
 
-    const wanted = [...new Set((req.body?.offeredSlotIds || []).map(String))];
-    if (!wanted.length) return res.status(400).json({ message: 'Offer the team at least one other slot' });
-    const free = await freeSlotsForTeam(event, team);
-    const offered = free.filter((slot) => wanted.includes(String(slot._id)));
-    if (offered.length !== wanted.length) return res.status(409).json({ message: 'Some of the offered slots are no longer free for every member. Refresh and choose again.' });
-
-    const slot = await cancelBooking(team);
-    if (!slot) return res.status(400).json({ message: 'This team has no booking' });
-    // The slot is closed too, so no team (this one included) can book it again.
-    await EvaluationSlot.updateOne({ _id: slot._id, team: null }, { closedReason: reason });
-    await EvaluationTeam.updateOne({ _id: team._id, slot: null }, {
-    staffCancellation: { reason, start: slot.start, end: slot.end, room: slot.room, offeredSlots: offered.map((s) => s._id), at: new Date() },
+    await mongoose.connection.transaction(async session => {
+      const reason = 'Cancelled by your TA';
+      const slot = await EvaluationSlot.findOneAndUpdate({ _id: team.slot, event: event._id, team: team._id },
+        { $set: { team: null, closedReason: reason } }, { session });
+      if (!slot) throw evaluationError(409, 'This booking changed. Refresh and try again.');
+      const updated = await EvaluationTeam.findOneAndUpdate({ _id: team._id, slot: slot._id }, { $set: {
+        slot: null, staffCancellation: { reason, replacementTimes, start: slot.start, end: slot.end, room: slot.room, at: new Date() },
+      } }, { session });
+      if (!updated) throw evaluationError(409, 'This booking changed. Refresh and try again.');
+      const evaluator = req.user.fullName || 'your TA';
+      const contact = req.user.email ? ` at ${req.user.email}` : '';
+      await notifyMany(updated.members, {
+        type: 'evaluation-cancelled',
+        title: `Evaluation booking cancelled: ${event.courseOffering.course.courseCode} · ${event.title}`,
+        message: `Your team’s evaluation on ${cairo.format(slot.start)}–${cairo.format(slot.end)} Cairo time in ${slot.room} was cancelled.\n\nReplacement times from ${evaluator}:\n${replacementTimes}\n\nContact ${evaluator}${contact} and tell them which of these times work for you.`,
+        link: `/evaluations/${event._id}`,
+      }, { session });
     });
-    await notifyMany(team.members, {
-    type: 'evaluation-cancelled',
-    title: `${event.courseOffering.course.courseCode}: ${event.title}`,
-    message: `Your booking on ${when(slot)} was cancelled by the course staff: ${reason}. The staff offered ${offered.length === 1 ? 'this time' : 'these times'} instead: ${offered.map(when).join('; ')}. Your team leader can book ${offered.length === 1 ? 'it' : 'one of them'}${deadlinePassed(event) ? ', even though registration has closed' : ''}.`,
-    link: `/evaluations/${event._id}`,
-    });
-    return res.json({ message: `Booking cancelled. The team was offered ${offered.length} other ${offered.length === 1 ? 'slot' : 'slots'} and notified.` });
+    return res.json({ message: 'Booking cancelled. The team was notified of your replacement times.' });
 } catch (error) {
     return sendError(res, error, 'Could not cancel the booking');
 }

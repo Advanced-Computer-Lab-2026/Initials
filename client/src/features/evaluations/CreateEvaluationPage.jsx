@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import api from '../../api/axios'
 import Icon from '../../components/Icon'
 import { ErrorNotice, Loading, Notice, PageHeader } from '../../components/ui'
 import { getErrorMessage } from '../../utils/feedback'
@@ -30,7 +31,11 @@ export default function CreateEvaluationPage() {
   const [tab, setTab] = useState('details')
 
   useEffect(() => {
-    getMyTeachingCourses().then(setCourses).catch(setLoadError)
+    Promise.all([getMyTeachingCourses(), api.get('/course-projects/evaluations', { feedback: false })])
+      .then(([allCourses, response]) => {
+        const linked = new Set(response.data.projects.map(project => project.courseOffering._id))
+        setCourses(allCourses.filter(course => !linked.has(course.offeringId)))
+      }).catch(setLoadError)
   }, [])
 
   const set = (patch) => setForm((current) => ({ ...current, ...patch }))

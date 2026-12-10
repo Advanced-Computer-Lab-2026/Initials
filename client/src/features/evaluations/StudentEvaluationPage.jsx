@@ -290,10 +290,13 @@ export default function StudentEvaluationPage({ id }) {
       {staffCancel && (
         <Notice tone="error" title="The course staff cancelled your booking">
           {dayLabel(staffCancel.start)}, {rangeLabel(staffCancel.start, staffCancel.end)} in {staffCancel.room} was cancelled on {dateTimeLabel(staffCancel.at)}.
-          {' '}Reason: “{staffCancel.reason}”.
+          {staffCancel.replacementTimes ? <>
+            <p style={{ whiteSpace: 'pre-line' }}>{staffCancel.replacementTimes}</p>
+            <p>Contact your evaluator and tell them which of these times work for you. Their contact details are in your cancellation notification.</p>
+          </> : <> {' '}Reason: “{staffCancel.reason}”.
           {' '}{offerCount === 0 ? 'Contact the course staff to arrange a new time.' : <>
             The staff offered {offerCount === 1 ? 'one time' : `${offerCount} times`} when everyone in your team is free{deadlinePassed ? '. Registration has closed, so only these can be booked' : ', marked below'}.
-            {' '}{team.isLeader ? 'Choose one below.' : `${leader?.fullName || 'Your leader'} needs to book one.`}</>}
+            {' '}{team.isLeader ? 'Choose one below.' : `${leader?.fullName || 'Your leader'} needs to book one.`}</>}</>}
         </Notice>
       )}
 

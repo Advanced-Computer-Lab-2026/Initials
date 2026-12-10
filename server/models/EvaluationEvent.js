@@ -10,6 +10,7 @@ const windowSchema = new mongoose.Schema({
 
 const evaluationEventSchema = new mongoose.Schema({
 courseOffering: { type: mongoose.Schema.Types.ObjectId, ref: 'CourseOffering', required: true, index: true },
+project: { type: mongoose.Schema.Types.ObjectId, ref: 'CourseProject' },
 term: { type: mongoose.Schema.Types.ObjectId, ref: 'Term', required: true },
 createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
 title: { type: String, required: true, trim: true },
@@ -23,5 +24,9 @@ status: { type: String, enum: ['Open', 'Closed'], default: 'Open' },
 // Set when the automatic "book before tomorrow's deadline" reminder went out, so it is sent only once.
 unbookedReminderSentAt: { type: Date, default: null },
 }, { timestamps: true });
+
+evaluationEventSchema.index({ project: 1, createdBy: 1 }, {
+  unique: true, partialFilterExpression: { project: { $type: 'objectId' } },
+});
 
 module.exports = mongoose.model('EvaluationEvent', evaluationEventSchema);

@@ -8,7 +8,9 @@ const { Slot } = require('../models/Slot');
 const EvaluationSlot = require('../models/EvaluationSlot');
 const EvaluationTeam = require('../models/EvaluationTeam');
 const EvaluationMember = require('../models/EvaluationMember');
+const CourseProject = require('../models/CourseProject');
 const { cairoToDate, cairoWeekday, cairoMinutes, toMinutes, overlaps } = require('../utils/cairoTime');
+const { normalizeRoomCode } = require('../utils/roomAvailability');
 
 // An error with an HTTP status, so the controller can answer with the right code.
 function evaluationError(status, message) {
@@ -62,18 +64,17 @@ return slots;
 
 // Drops the slots whose room is already in use: by a class in the timetable of that term,
 // or by a slot of another evaluation. Returns { usable, skipped }.
-async function removeRoomClashes(candidates, termId) {
-const rooms = [...new Set(candidates.map((slot) => slot.room))];
-const term = await Term.findById(termId).lean();
-const offerings = await CourseOffering.find({ term: termId }).select('slots').lean();
-const classes = await Slot.find({ _id: { $in: offerings.flatMap((o) => o.slots) }, room: { $in: rooms } })
-    .select('day startTime endTime room').lean();
+async function removeRoomClashes(candidates, termId, session = null, publishedOnly = false) {
+if (!candidates.length) return { usable: [], skipped: 0 };
+const term = await Term.findById(termId).session(session).lean();
+const offerings = await CourseOffering.find({ term: termId, ...(publishedOnly && { isPublished: true }) }).select('slots').session(session).lean();
+const classes = await Slot.find({ _id: { $in: offerings.flatMap((o) => o.slots) } })
+    .select('day startTime endTime room').session(session).lean();
 const times = candidates.map((slot) => slot.start.getTime());
 const evaluations = await EvaluationSlot.find({
-    room: { $in: rooms },
     start: { $lt: new Date(Math.max(...times) + 24 * 3600000) },
     end: { $gt: new Date(Math.min(...times) - 24 * 3600000) },
-}).select('start end room').lean();
+}).select('start end room').session(session).lean();
 
 const usable = [];
 let skipped = 0;
@@ -82,9 +83,10 @@ for (const slot of candidates) {
     const day = cairoWeekday(slot.start);
     const from = cairoMinutes(slot.start);
     const to = from + (slot.end - slot.start) / 60000;
-    const classClash = teaching && classes.some((c) => c.room === slot.room && c.day === day
+    const room = normalizeRoomCode(slot.room);
+    const classClash = teaching && classes.some((c) => normalizeRoomCode(c.room) === room && c.day === day
     && overlaps(from, to, toMinutes(c.startTime), toMinutes(c.endTime)));
-    const evaluationClash = evaluations.some((e) => e.room === slot.room && overlaps(slot.start, slot.end, e.start, e.end));
+    const evaluationClash = evaluations.some((e) => normalizeRoomCode(e.room) === room && overlaps(slot.start, slot.end, e.start, e.end));
     if (classClash || evaluationClash) skipped += 1; else usable.push(slot);
 }
 return { usable, skipped };
@@ -94,32 +96,45 @@ return { usable, skipped };
 
 // For each student: the weekly classes of their processed schedule in this term,
 // and the evaluations they booked in other events. Returns Map(studentId -> busy).
-async function busyTimesFor(studentIds, event) {
+async function busyTimesFor(studentIds, event, session = null) {
 const busy = new Map(studentIds.map((id) => [String(id), { classes: [], evaluations: [] }]));
-const term = await Term.findById(event.term).lean();
+const term = await Term.findById(event.term).session(session).lean();
 
 const schedules = await StudentSchedule.find({ student: { $in: studentIds }, term: event.term, status: 'Processed' })
-    .select('student courses').lean();
+    .select('student courses').session(session).lean();
 const slotIds = schedules.flatMap((s) => s.courses.flatMap((c) => [...c.lectureSlots, ...c.tutorialSlots, ...c.labSlots]));
-const slots = new Map((await Slot.find({ _id: { $in: slotIds } }).select('day startTime endTime').lean()).map((s) => [String(s._id), s]));
+const slots = new Map((await Slot.find({ _id: { $in: slotIds } }).select('day startTime endTime type').session(session).lean()).map((s) => [String(s._id), s]));
 for (const schedule of schedules) {
     const entry = busy.get(String(schedule.student));
     for (const course of schedule.courses) {
     for (const id of [...course.lectureSlots, ...course.tutorialSlots, ...course.labSlots]) {
         const slot = slots.get(String(id));
-        if (slot) entry.classes.push({ day: slot.day, from: toMinutes(slot.startTime), to: toMinutes(slot.endTime) });
+        if (slot) entry.classes.push({ day: slot.day, from: toMinutes(slot.startTime), to: toMinutes(slot.endTime), type: slot.type });
     }
     }
 }
 
   // Evaluations of other events that these students already booked.
-const memberships = await EvaluationMember.find({ student: { $in: studentIds }, event: { $ne: event._id } }).select('student team').lean();
-const teams = await EvaluationTeam.find({ _id: { $in: memberships.map((m) => m.team) }, slot: { $ne: null } }).select('slot').lean();
-const booked = new Map((await EvaluationSlot.find({ _id: { $in: teams.map((t) => t.slot) } }).select('start end').lean()).map((s) => [String(s._id), s]));
+const memberships = await EvaluationMember.find({ student: { $in: studentIds }, ...(event._id && { event: { $ne: event._id } }) }).select('student team').session(session).lean();
+const teams = await EvaluationTeam.find({ _id: { $in: memberships.map((m) => m.team) }, slot: { $ne: null } }).select('slot').session(session).lean();
+const booked = new Map((await EvaluationSlot.find({ _id: { $in: teams.map((t) => t.slot) } }).select('start end').session(session).lean()).map((s) => [String(s._id), s]));
 const teamSlot = new Map(teams.map((t) => [String(t._id), booked.get(String(t.slot))]));
 for (const membership of memberships) {
     const slot = teamSlot.get(String(membership.team));
     if (slot) busy.get(String(membership.student)).evaluations.push({ start: slot.start, end: slot.end });
+}
+
+const projects = await CourseProject.find({
+    ...(event.project && { _id: { $ne: event.project } }),
+    'teams.evaluationBooking.attendees': { $in: studentIds },
+}).select('teams.evaluationBooking').session(session).lean();
+const bookings = projects.flatMap(project => project.teams.map(team => team.evaluationBooking).filter(Boolean));
+const projectSlots = await EvaluationSlot.find({ _id: { $in: bookings.map(booking => booking.slot) } })
+    .select('start end').session(session).lean();
+const projectSlotById = new Map(projectSlots.map(slot => [String(slot._id), slot]));
+for (const booking of bookings) {
+    const slot = projectSlotById.get(String(booking.slot));
+    if (slot) for (const attendee of booking.attendees) busy.get(String(attendee))?.evaluations.push(slot);
 }
 
 return { busy, term };
@@ -244,6 +259,6 @@ return EvaluationSlot.findOneAndUpdate({ _id: team.slot, team: team._id }, { tea
 module.exports = {
 evaluationError, isId, same,
 offeringTaughtBy, enrolledStudentIds,
-generateSlotTimes, removeRoomClashes,
+generateSlotTimes, removeRoomClashes, busyTimesFor,
 slotStatesForTeam, bookSlot, cancelBooking, suggestTimesForTeam,
 };

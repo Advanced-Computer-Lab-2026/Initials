@@ -94,7 +94,7 @@ async function finalizeProject(id) {
 
 async function deliverNotifications(project) {
   for (const event of project.pendingNotifications) {
-    const key = { recipient: event.recipient, dedupeKey: 'course-project:' + event._id };
+    const key = { recipient: event.recipient, dedupeKey: 'course-project:' + (event.dedupeKey || event._id) };
     try {
       await Notification.updateOne(key, {
         $setOnInsert: {
@@ -102,6 +102,7 @@ async function deliverNotifications(project) {
           type: 'course-project',
           title: event.title,
           message: event.message,
+          link: event.link,
         },
       }, { upsert: true });
     } catch (error) {
@@ -124,6 +125,7 @@ function startProjectScheduler() {
       for await (const project of due) {
         await finalizeProject(project._id).catch(error => console.error('Project finalization failed', error));
       }
+      await require('./projectEvaluations').processDueProjects();
       const undelivered = CourseProject.find({ 'pendingNotifications.0': { $exists: true } })
         .select('pendingNotifications').lean().cursor();
       for await (const project of undelivered) {
@@ -142,5 +144,5 @@ function startProjectScheduler() {
 
 module.exports = {
   requireCondition, sameId, placesLeft, teamFor, enrolledStudents, editProject,
-  closePending, finalizeProject, startProjectScheduler,
+  closePending, finalizeProject, startProjectScheduler, deliverNotifications,
 };

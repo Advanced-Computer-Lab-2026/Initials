@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { dateTimeLabel, timeLabel } from '../../evaluations/cairoFormat'
 import { useAuth } from '../../../context/AuthContext'
 import { useScheduleSession } from '../ScheduleSessionContext'
 import { useApiQuery } from '../hooks/useApiQuery'
@@ -104,6 +106,13 @@ export default function MySchedulePage() {
       </div>
 
       {schedule.bachelorProject?.season && <Notice title="Bachelor project">{schedule.bachelorProject.season}</Notice>}
+      {schedule.projectEvaluations?.length > 0 && <section className="panel panel-body mb-4" aria-label="Project evaluations">
+        <h2>Project evaluations</h2>
+        <ul>{schedule.projectEvaluations.map(evaluation => <li key={evaluation.id}>
+          <Link to={evaluation.link}>{evaluation.course.courseCode} · {evaluation.title}</Link>
+          {' · '}{dateTimeLabel(evaluation.start)}–{timeLabel(evaluation.end)} Cairo time · {evaluation.room}
+        </li>)}</ul>
+      </section>}
       <WeeklySchedule sessions={schedule.sessions} />
     </div>
   );

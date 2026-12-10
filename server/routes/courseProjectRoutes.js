@@ -14,6 +14,7 @@ const {
 
 const studentOnly = authorizeRoles('student');
 const instructorOnly = authorizeRoles('dr');
+const evaluations = require('../services/projectEvaluations');
 
 function handler(action) {
   return async (req, res, next) => {
@@ -38,6 +39,8 @@ function projectSummary(project) {
     title: project.title,
     teamSize: project.teamSize,
     formationDeadline: project.formationDeadline,
+    evaluationStart: project.evaluationStart,
+    evaluationEnd: project.evaluationEnd,
     finalizedAt: project.finalizedAt,
     recruiting: !project.finalizedAt && project.formationDeadline > new Date(),
   };
@@ -85,14 +88,48 @@ function notify(project, recipient, title, message) {
 
 router.use(protect);
 
-function projectFields({ title, teamSize, formationDeadline }) {
+const projectEvaluationRoles = authorizeRoles('student', 'ta', 'dr');
+router.get('/evaluations', projectEvaluationRoles, handler(async (req, res) => {
+  res.json({ projects: await evaluations.list(req.user) });
+}));
+router.get('/:projectId/evaluation', projectEvaluationRoles, handler(async (req, res) => {
+  const attendees = typeof req.query.attendees === 'string' && req.query.attendees ? req.query.attendees.split(',') : [];
+  res.json(await evaluations.view(req.params.projectId, req.user, attendees, req.query.team));
+}));
+router.post('/:projectId/evaluation/slots', authorizeRoles('ta'), handler(async (req, res) => {
+  res.status(201).json(await evaluations.publish(req.params.projectId, req.user, req.body));
+}));
+router.post('/:projectId/evaluation/reminders', authorizeRoles('ta'), handler(async (req, res) => {
+  res.json(await evaluations.remindTeams(req.params.projectId, req.user));
+}));
+for (const [method, action] of [['post', 'book'], ['patch', 'move'], ['delete', 'cancel']]) {
+  router[method]('/:projectId/evaluation/booking', authorizeRoles('student', 'ta'), handler(async (req, res) => {
+    res.json(await evaluations.setBooking(req.params.projectId, req.user, action, req.body));
+  }));
+}
+
+function evaluationFields({ evaluationStart, evaluationEnd }, formationDeadline) {
+  const start = new Date(evaluationStart);
+  const end = new Date(evaluationEnd);
+  requireCondition([evaluationStart, evaluationEnd].every(value =>
+    typeof value === 'string' && /(?:Z|[+-]\d{2}:\d{2})$/i.test(value))
+    && formationDeadline < start && start > new Date() && start < end, 400,
+  'Evaluation dates must be in order, and evaluations must start in the future after team formation ends.');
+  return { evaluationStart: start, evaluationEnd: end };
+}
+
+function projectFields({ title, teamSize, formationDeadline, evaluationStart, evaluationEnd }) {
   requireCondition(typeof title === 'string' && title.trim() && title.trim().length <= 120,
     400, 'Enter a project title of up to 120 characters.');
   requireCondition(Number.isSafeInteger(teamSize) && teamSize >= 1, 400, 'Enter a positive whole team size.');
   const deadline = new Date(formationDeadline);
   requireCondition(typeof formationDeadline === 'string' && /(?:Z|[+-]\d{2}:\d{2})$/i.test(formationDeadline)
     && deadline > new Date(), 400, 'Enter a future formation deadline with a time zone.');
-  return { title: title.trim(), teamSize, formationDeadline: deadline };
+  const fields = { title: title.trim(), teamSize, formationDeadline: deadline };
+  if (evaluationStart !== undefined || evaluationEnd !== undefined) {
+    Object.assign(fields, evaluationFields({ evaluationStart, evaluationEnd }, deadline));
+  }
+  return fields;
 }
 
 async function requireCurrentTeachingOffering(user, offering, deadline) {
@@ -105,12 +142,26 @@ async function requireCurrentTeachingOffering(user, offering, deadline) {
     400, 'Choose a deadline between the semester start and end.');
 }
 
+router.put('/:projectId/evaluation-period', instructorOnly, handler(async (req, res) => {
+  const id = objectId(req.params.projectId);
+  const existing = await CourseProject.findById(id).select('courseOffering formationDeadline').lean();
+  requireCondition(existing, 404, 'Project not found.');
+  await requireCurrentTeachingOffering(req.user, existing.courseOffering, existing.formationDeadline);
+  const project = await editProject(id, current => {
+    requireCondition(!current.evaluationStart, 409, 'This project already has an evaluation period.');
+    current.set(evaluationFields(req.body ?? {}, current.formationDeadline));
+    return projectSummary(current);
+  });
+  res.json({ project });
+}));
+
 router.post('/', instructorOnly, handler(async (req, res) => {
   const offering = objectId(req.body?.courseOfferingId);
   const fields = projectFields(req.body);
   await requireCurrentTeachingOffering(req.user, offering, fields.formationDeadline);
   const duplicateMessage = 'This course offering already has a project.';
   requireCondition(!await CourseProject.exists({ courseOffering: offering }), 409, duplicateMessage);
+  requireCondition(fields.evaluationStart, 400, 'Enter the evaluation start and end times.');
   await CourseProject.init();
   let project;
   try {
@@ -131,6 +182,7 @@ router.patch('/:projectId', instructorOnly, handler(async (req, res) => {
   requireCondition(existing, 404, 'Project not found.');
   await requireCurrentTeachingOffering(req.user, existing.courseOffering, fields.formationDeadline);
   const project = await editProject(id, current => {
+    requireCondition(!current.evaluationStart || fields.evaluationStart, 400, 'Enter the evaluation start and end times.');
     requireCondition(current.teams.every(team => team.members.length <= fields.teamSize),
       409, 'The team size cannot be smaller than an existing team.');
     current.set(fields);

@@ -18,6 +18,7 @@ const cairo = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', weekd
 function dueFilter(now) {
   return {
     status: 'Open',
+    project: null,
     unbookedReminderSentAt: null,
     registrationDeadline: { $gt: now, $lte: new Date(now.getTime() + REMIND_BEFORE_MS) },
   };

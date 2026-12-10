@@ -12,6 +12,32 @@ const people = (members = []) => members.map((m) => `${m.fullName || m.email}${m
 // Downloads the evaluation timetable built from GET /api/evaluations/:id/dashboard.
 export default async function exportEvaluationPdf(dashboard) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
+  if (dashboard.project) {
+    const { project, person } = dashboard
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+    const slotById = new Map(project.slots.map(slot => [slot._id, slot]))
+    doc.setTextColor(...BRAND).setFont('helvetica', 'bold').setFontSize(16)
+    doc.text(`${project.course.courseCode} · ${project.title}`, 14, 18)
+    doc.setTextColor(...MUTED).setFont('helvetica', 'normal').setFontSize(10)
+    doc.text(project.course.name, 14, 25)
+    autoTable(doc, {
+      startY: 32,
+      head: [['Evaluator', 'Team members', 'Attending', 'Time (Cairo)', 'Room', 'Status']],
+      body: project.teams.map(team => {
+        const slot = slotById.get(team.booking?.slot)
+        const status = team.issue || (team.booking ? team.booking.automatic ? 'Automatically assigned' : 'Booked' : 'Unbooked')
+        const conflicts = team.booking?.conflicts?.map(item => `${person(item.student)} (${item.type})`).join(', ')
+        return [team.evaluator ? person(team.evaluator) : 'Unassigned', team.members.map(person).join('\n'),
+          team.booking?.attendees.map(person).join('\n') || '—',
+          slot ? `${dateTimeLabel(slot.start)} / ${rangeLabel(slot.start, slot.end)}` : '—', slot?.room || '—',
+          conflicts ? status + '\nConflicts: ' + conflicts : status]
+      }),
+      styles: { fontSize: 9, textColor: INK, cellPadding: 2.2, valign: 'top' },
+      headStyles: { fillColor: HEADER_BG, textColor: INK, fontStyle: 'bold' },
+    })
+    doc.save(`Evaluation_${safe(project.course.courseCode)}_${safe(project.title)}.pdf`)
+    return
+  }
   const { event, summary, slots, teamsWithoutBooking } = dashboard
   const course = event.courseOffering?.course
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })

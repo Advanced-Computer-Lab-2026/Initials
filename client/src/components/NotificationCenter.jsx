@@ -145,13 +145,16 @@ export default function NotificationCenter({ fullPage = false }) {
     const meta = CATEGORIES[kind]
     const time = formattedTime(notification.createdAt)
     const linked = notification.link?.startsWith('/') && !notification.link.startsWith('//')
+    const bookingAction = linked && notification.link.startsWith('/student/projects?') && notification.link.endsWith('&view=evaluation')
+      && /booking is open|book your project evaluation/i.test(notification.title)
     return <article key={notification._id} className={`inbox-item${notification.isRead ? '' : ' is-unread'}`} role="listitem">
-      <button type="button" className="inbox-item-main" disabled={busy} onClick={() => read(notification)} aria-label={`${notification.isRead ? '' : 'Unread: '}${notification.title}${linked ? '. Open details' : ''}`}>
+      <button type="button" className="inbox-item-main" disabled={busy} onClick={() => read(notification)} aria-label={`${notification.isRead ? '' : 'Unread: '}${notification.title}${bookingAction ? '. Book now' : linked ? '. Open details' : ''}`}>
         <span className={`inbox-category-icon inbox-category-${kind}`}><Icon name={meta.icon} /></span>
         <span className="inbox-item-content">
           <span className="inbox-item-meta"><span>{meta.label}</span>{time && <time dateTime={notification.createdAt}>{time}</time>}</span>
           <strong>{notification.title}{!notification.isRead && <span className="inbox-unread-dot" aria-label="Unread" />}</strong>
           {notification.message && <span className="inbox-item-message">{notification.message}</span>}
+          {bookingAction && <span className="inbox-item-message"><strong>Book Now</strong></span>}
         </span>
         {linked && <span className="inbox-item-chevron"><Icon name="chevron-right" /></span>}
       </button>

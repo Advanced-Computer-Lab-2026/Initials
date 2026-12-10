@@ -1,7 +1,7 @@
 ﻿import { EmptyState } from '../ui'
 
 function ElectiveRow({ elective }) {
-  const { code, name, completed, score, explanation, matchedSkills, missingPrerequisites } = elective
+  const { code, name, completed, score, explanation, matchedSkills, missingSkills = [], missingPrerequisites } = elective
   return (
     <li className="career-elective">
       <span className="career-code">{code}</span>
@@ -11,7 +11,12 @@ function ElectiveRow({ elective }) {
           {completed && <span className="career-completed">Completed</span>}
         </div>
         {matchedSkills.length > 0 && (
-          <p className="career-matched">{matchedSkills.map((skill) => skill.name).join(' · ')}</p>
+          <p className="career-matched"><strong>Matched skills</strong> {matchedSkills.map((skill) => skill.name).join(', ')}</p>
+        )}
+        {missingSkills.length > 0 && (
+          <p className="career-matched">
+            <strong>{score === null ? 'Skills for this elective' : 'Missing skills'}</strong> {missingSkills.map((skill) => skill.name).join(', ')}
+          </p>
         )}
         {missingPrerequisites?.length > 0 && (
           <p className="career-prerequisites">
