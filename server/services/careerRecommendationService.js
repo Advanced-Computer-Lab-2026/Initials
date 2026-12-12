@@ -72,6 +72,14 @@ async function loadStudentRecord(studentId) {
 }
 
 // The major's catalogue includes electives outside the student's recorded requirements.
+function electiveEligibility(course, record) {
+  const completed = record.completed.has(idOf(course)) || (record.completedDataMining && DATA_MINING_CODES.has(course.courseCode));
+  const missingPrerequisites = (course.prerequisites || [])
+    .filter((p) => !record.completed.has(idOf(p)))
+    .map((p) => ({ code: p.courseCode, name: p.name }));
+  return { completed, missingPrerequisites };
+}
+
 function isRelevantElective(course, record) {
   return course?.courseType === 'elective' && (course.facultyMajor || []).includes(record.major);
 }
@@ -108,7 +116,7 @@ async function recommendElectives(studentId, body) {
   for (const mapping of relevantMappings) {
     const course = mapping.course;
     if (!publishedCourses.has(idOf(course))) continue;
-    const completed = record.completed.has(idOf(course)) || (record.completedDataMining && DATA_MINING_CODES.has(course.courseCode));
+    const { completed, missingPrerequisites } = electiveEligibility(course, record);
 
     const courseSkillIds = new Set(mapping.skillIds.map(idOf));
     const matchedSkills = selectedSkills.filter((s) => courseSkillIds.has(idOf(s)));
@@ -131,11 +139,6 @@ async function recommendElectives(studentId, body) {
         : `${matchedSkills.length} of ${requiredSkillCount} required skills matched`,
     };
 
-    // Step 5: prerequisites the student has not completed yet.
-    const missingPrerequisites = (course.prerequisites || [])
-      .filter((p) => !record.completed.has(idOf(p)))
-      .map((p) => ({ code: p.courseCode, name: p.name }));
-
     if (!completed && missingPrerequisites.length) blocked.push({ ...item, missingPrerequisites });
     else eligible.push(item);
   }
@@ -154,4 +157,4 @@ async function recommendElectives(studentId, body) {
   return response;
 }
 
-module.exports = { recommendElectives, validateSelection };
+module.exports = { recommendElectives, validateSelection, loadStudentRecord, isRelevantElective, electiveEligibility };

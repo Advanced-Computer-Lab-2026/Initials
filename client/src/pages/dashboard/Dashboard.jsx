@@ -269,7 +269,7 @@ function AdminDashboard({ groups }) {
   return (
     <div className="dash-grid">
       <DashPanel index={0} className="span-12" title="Set up the term">
-        <ShortcutList items={pick(groups, 'Academic terms', 'Course catalog', 'Course offerings', 'Manage Elective Mappings')} />
+        <ShortcutList items={pick(groups, 'Academic terms', 'Course catalog', 'Course offerings', 'Career Path Management')} />
       </DashPanel>
       <DashPanel index={1} className="span-7" title="Accounts" action={<Link className="btn btn-secondary btn-sm" to="/admin/users">Manage accounts</Link>}>
         <Loadable result={result} rows={4}>

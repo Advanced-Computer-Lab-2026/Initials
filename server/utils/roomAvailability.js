@@ -36,7 +36,7 @@ function consecutiveSlotRange(options, startNumber, count) {
   const selected = options.slice(startIndex, startIndex + count);
   if (selected.length !== count) return null;
   for (let index = 1; index < selected.length; index += 1) {
-    if (toMinutes(selected[index - 1].endTime) !== toMinutes(selected[index].startTime)) return null;
+    if (toMinutes(selected[index - 1].endTime) > toMinutes(selected[index].startTime)) return null;
   }
   return selected;
 }

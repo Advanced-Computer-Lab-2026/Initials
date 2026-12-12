@@ -1,37 +1,44 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
-export default function SkillPicker({ pathName, skills, selectedIds, onToggle }) {
+export default function SkillPicker({ skills, selectedIds, onToggle, open, onOpenChange }) {
   const [search, setSearch] = useState('')
+  const input = useRef(null)
   const query = search.trim().toLowerCase()
   const visibleSkills = skills.filter(({ name }) => name.toLowerCase().includes(query))
     .sort((a, b) => a.name.localeCompare(b.name))
 
   return (
-    <div className="career-skill-picker">
-      {skills.length > 0 ? (
-        <>
-          <div className="career-skill-toolbar">
-            <label>
-              <span className="sr-only">Search {pathName} skills</span>
-              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search skills" />
+    <div className="career-picker" onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) onOpenChange(false)
+    }} onKeyDown={(event) => {
+      if (event.key === 'Escape' && open) {
+        event.preventDefault()
+        input.current.focus()
+        onOpenChange(false)
+      }
+    }}>
+      <div className="career-picker-input">
+        <label className="sr-only" htmlFor="career-skill-search">Search skills</label>
+        <input ref={input} id="career-skill-search" type="search" value={search}
+          placeholder="Search and add skills…" onFocus={() => onOpenChange(true)}
+          onClick={() => onOpenChange(true)} onChange={(event) => {
+            setSearch(event.target.value)
+            onOpenChange(true)
+          }} />
+        <button type="button" aria-label="Browse skills" aria-expanded={open} aria-controls="career-skill-options"
+          onClick={() => onOpenChange(!open)}>⌄</button>
+      </div>
+      <div id="career-skill-options" className="career-options" hidden={!open}>
+        <fieldset>
+          <legend className="sr-only">Available skills</legend>
+          {visibleSkills.length ? visibleSkills.map(({ _id, name }) => (
+            <label key={_id} onMouseDown={(event) => { if (event.target === event.currentTarget) event.preventDefault() }}>
+              <input type="checkbox" checked={selectedIds.includes(_id)} onChange={() => onToggle(_id)} />
+              {name}
             </label>
-            <span className="career-context" role="status">{selectedIds.length} selected</span>
-          </div>
-          <fieldset className="career-fieldset">
-            <legend className="sr-only">{pathName} skills</legend>
-            {visibleSkills.length ? (
-              <div className="career-skills">
-                {visibleSkills.map((skill) => (
-                  <label key={skill._id} className="career-skill">
-                    <input type="checkbox" checked={selectedIds.includes(skill._id)} onChange={() => onToggle(skill._id)} />
-                    {skill.name}
-                  </label>
-                ))}
-              </div>
-            ) : <p className="career-context" role="status">No skills match your search.</p>}
-          </fieldset>
-        </>
-      ) : <p className="career-context">No skills have been listed for this path yet.</p>}
+          )) : <p className="career-context" role="status">No skills match your search.</p>}
+        </fieldset>
+      </div>
     </div>
   )
 }

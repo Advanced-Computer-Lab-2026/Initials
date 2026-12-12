@@ -1,5 +1,17 @@
 const mongoose = require('mongoose');
 const { offeringConflicts } = require('../services/offeringConflicts');
+const { normalizeRoomCode, intervalsOverlap } = require('../utils/roomAvailability');
+const { indexRooms, roomAssignmentProblem, availableRoomFor,
+    loadRoomInventory, withRoomWrite } = require('../services/physicalRooms');
+
+class RoomAssignmentError extends Error {}
+
+function setPhysicalRoom(slot, inventory) {
+    const room = inventory.byCode.get(normalizeRoomCode(slot.room));
+    const problem = roomAssignmentProblem(slot, room);
+    if (problem) throw new RoomAssignmentError(problem);
+    return Object.assign(slot, { room: room.code, roomId: room._id });
+}
 const Instructor = require('../models/Instructor');
 
 const Course = require('../models/Course');
@@ -465,7 +477,7 @@ const instructorBelongsToOffering = (
 const findConflict = async (
     offering,
     slotData,
-    excludeSlotId = null
+    excludeSlotId = null, session = null
 ) => {
 
     /*
@@ -479,7 +491,7 @@ const findConflict = async (
                 term:
                     offering.term
             })
-            .select('slots');
+            .select('slots').session(session);
 
 
     /*
@@ -508,7 +520,7 @@ const findConflict = async (
 
             day:
                 slotData.day
-        });
+        }).session(session);
 
 
     const newStart =
@@ -571,8 +583,9 @@ const findConflict = async (
            ------------------------- */
 
         if (
-            existing.room.toLowerCase() ===
-            slotData.room.toLowerCase()
+            ((existing.roomId && slotData.roomId)
+                ? String(existing.roomId) === String(slotData.roomId)
+                : normalizeRoomCode(existing.room) === normalizeRoomCode(slotData.room))
         ) {
             return (
                 `Room ${slotData.room} is already occupied ` +
@@ -922,6 +935,9 @@ const createSlot = async (
             sessions[0];
 
 
+        const inventory = indexRooms(await loadRoomInventory());
+        sessions.forEach(slot => setPhysicalRoom(slot, inventory));
+
         /* =====================================================
            THE COURSE FIXES HOW MANY SESSIONS A GROUP HAS PER WEEK
            (2 contact hours = 1 session)
@@ -1040,47 +1056,23 @@ const createSlot = async (
            CHECK CONFLICT
            ===================================================== */
 
-        for (const session of sessions) {
-
-            const conflict =
-                await findConflict(
-                    offering,
-                    session
-                );
-
-            if (conflict) {
-                return res.status(400).json({
-                    message:
-                        conflict
-                });
+        const created = await withRoomWrite(sessions.map(slot => slot.roomId), async dbSession => {
+            const currentInventory = indexRooms(await loadRoomInventory(dbSession));
+            const currentOffering = await CourseOffering.findById(offering._id).session(dbSession);
+            if (!currentOffering) throw new RoomAssignmentError('Course offering no longer exists.');
+            const existingGroup = await Slot.findOne({ _id: { $in: currentOffering.slots },
+                type: slotData.type, groupNumber: slotData.groupNumber }).session(dbSession);
+            if (existingGroup) throw new RoomAssignmentError('This session group already exists.');
+            for (const slot of sessions) {
+                setPhysicalRoom(slot, currentInventory);
+                const conflict = await findConflict(currentOffering, slot, null, dbSession);
+                if (conflict) throw new RoomAssignmentError(conflict);
             }
-        }
-
-
-        /* =====================================================
-           CREATE THE SLOTS
-           ===================================================== */
-
-        const created =
-            await Slot.insertMany(
-                sessions.map((session) => ({
-                    ...session,
-                    assignedCount:
-                        0
-                }))
-            );
-
-
-        /*
-         Add Slot references into CourseOffering.
-        */
-        offering.slots.push(
-            ...created.map((slot) => slot._id)
-        );
-
-        await offering.save();
-
-
+            const inserted = await Slot.insertMany(sessions.map(slot => ({ ...slot, assignedCount: 0 })), { session: dbSession });
+            await CourseOffering.updateOne({ _id: currentOffering._id },
+                { $push: { slots: { $each: inserted.map(slot => slot._id) } } }, { session: dbSession });
+            return inserted;
+        });
         const result =
             await Slot
                 .find({
@@ -1105,6 +1097,7 @@ const createSlot = async (
             );
 
     } catch (error) {
+        if (error instanceof RoomAssignmentError) return res.status(400).json({ message: error.message });
 
         console.error(error);
 
@@ -1450,21 +1443,13 @@ const duplicateOfferings = async (
         if (!sourceOfferings.length) {
             return res.status(404).json({ message: 'The source academic term has no course offerings.' });
         }
-        const [courses, sourceSlots, targetSlots] = await Promise.all([
+        const [courses, sourceSlots] = await Promise.all([
             Course.find({ _id: { $in: sourceOfferings.map(item => item.course) } }).select('courseCode').lean(),
-            Slot.find({ _id: { $in: sourceOfferings.flatMap(item => item.slots) } }).lean(),
-            Slot.find({ _id: { $in: targetOfferings.flatMap(item => item.slots) } }).lean()
+            Slot.find({ _id: { $in: sourceOfferings.flatMap(item => item.slots) } }).lean()
         ]);
         const courseById = new Map(courses.map(course => [String(course._id), course]));
         const slotById = new Map(sourceSlots.map(slot => [String(slot._id), slot]));
         const existingCourses = new Set(targetOfferings.map(item => String(item.course)));
-        const timetable = new Map();
-        const addToTimetable = slot => {
-            const daySlots = timetable.get(slot.day) || [];
-            daySlots.push(slot);
-            timetable.set(slot.day, daySlots);
-        };
-        targetSlots.forEach(addToTimetable);
         const copied = [];
         const skipped = [];
         const conflicts = [];
@@ -1480,43 +1465,52 @@ const duplicateOfferings = async (
                 continue;
             }
             const slotsToCopy = sourceOffering.slots.map(id => slotById.get(String(id))).filter(Boolean);
-            const copies = slotsToCopy.map(slot => {
-                const { type, groupNumber, day, startTime, endTime, room, capacity, instructor } = slot;
-                return { type, groupNumber, day, startTime, endTime, room, capacity, instructor, assignedCount: 0 };
-            });
-            for (const slot of copies) {
-                const conflict = (timetable.get(slot.day) || []).map(existing => {
-                    if (toMinutes(slot.startTime) >= toMinutes(existing.endTime) ||
-                        toMinutes(existing.startTime) >= toMinutes(slot.endTime)) return null;
-                    if (existing.room.toLowerCase() === slot.room.toLowerCase()) {
-                        return `Room ${slot.room} is already occupied during this time.`;
-                    }
-                    if (slot.instructor && existing.instructor && String(slot.instructor) === String(existing.instructor)) {
-                        return 'The instructor already has another slot during this time.';
-                    }
-                    return null;
-                }).find(Boolean);
-                if (conflict) conflicts.push({ course: course.courseCode, type: slot.type, groupNumber: slot.groupNumber, conflict });
-                addToTimetable(slot);
-            }
-            // One insertion for all slots, retaining schema validation and resetting seats.
-            const inserted = copies.length ? await Slot.insertMany(copies) : [];
-            let newOffering;
+            let outcome;
             try {
-                newOffering = await CourseOffering.create({
-                    course: sourceOffering.course,
-                    term: targetTerm._id,
-                    instructors: sourceOffering.instructors,
-                    eligibleGroups: sourceOffering.eligibleGroups,
-                    slots: inserted.map(slot => slot._id),
-                    isPublished: false
+                outcome = await withRoomWrite(null, async session => {
+                    const inventory = indexRooms(await loadRoomInventory(session));
+                    const target = await CourseOffering.find({ term: targetTerm._id }).select('course slots').session(session).lean();
+                    if (target.some(item => String(item.course) === String(sourceOffering.course))) {
+                        throw new RoomAssignmentError('Course offering already exists in target term.');
+                    }
+                    const occupied = await Slot.find({ _id: { $in: target.flatMap(item => item.slots) } }).session(session).lean();
+                    const copies = [];
+                    const instructorConflicts = [];
+                    for (const original of slotsToCopy) {
+                        const { type, groupNumber, day, startTime, endTime, capacity, instructor, room, roomId } = original;
+                        const slot = { type, groupNumber, day, startTime, endTime, capacity, instructor, room, roomId, assignedCount: 0 };
+                        const selectedRoom = availableRoomFor(slot, inventory, occupied);
+                        if (!selectedRoom) {
+                            throw new RoomAssignmentError('No compatible free room for ' + type + ' group ' + groupNumber
+                                + ' on ' + day + ' ' + startTime + '–' + endTime + ' (' + capacity + ' seats).');
+                        }
+                        Object.assign(slot, { room: selectedRoom.code, roomId: selectedRoom._id });
+                        if (instructor && occupied.some(other => other.day === day && other.instructor
+                            && String(other.instructor) === String(instructor) && intervalsOverlap(other, slot))) {
+                            instructorConflicts.push({ course: course.courseCode, type, groupNumber,
+                                conflict: 'The instructor already has another slot during this time.' });
+                        }
+                        occupied.push(slot);
+                        copies.push(slot);
+                    }
+                    const inserted = copies.length ? await Slot.insertMany(copies, { session }) : [];
+                    const [newOffering] = await CourseOffering.create([{
+                        course: sourceOffering.course,
+                        term: targetTerm._id,
+                        instructors: sourceOffering.instructors,
+                        eligibleGroups: sourceOffering.eligibleGroups,
+                        slots: inserted.map(slot => slot._id),
+                        isPublished: false
+                    }], { session });
+                    return { newOffering, instructorConflicts };
                 });
             } catch (error) {
-                if (inserted.length) {
-                    await Slot.deleteMany({ _id: { $in: inserted.map(slot => slot._id) } });
-                }
-                throw error;
+                if (!(error instanceof RoomAssignmentError)) throw error;
+                skipped.push({ course: course.courseCode, reason: error.message });
+                continue;
             }
+            const { newOffering, instructorConflicts } = outcome;
+            conflicts.push(...instructorConflicts);
             existingCourses.add(String(sourceOffering.course));
             copied.push({ course: course.courseCode, offeringId: newOffering._id });
         }
@@ -1914,6 +1908,8 @@ const updateSlot = async (
 
 
         /* A lecture is taught by an instructor (Dr); a tutorial or lab by a teaching assistant. */
+        setPhysicalRoom(newSlot, indexRooms(await loadRoomInventory()));
+
         const newSlotStaffProblem =
             await slotStaffProblem(newSlot, offering);
 
@@ -1942,48 +1938,26 @@ const updateSlot = async (
            CHECK CONFLICT
            ===================================================== */
 
-        const conflict =
-            await findConflict(
-                offering,
-                newSlot,
-                slot._id
-            );
-
-
-        if (conflict) {
-            return res.status(400).json({
-                message:
-                    conflict
+        await withRoomWrite([slot.roomId, newSlot.roomId].filter(Boolean), async dbSession => {
+            setPhysicalRoom(newSlot, indexRooms(await loadRoomInventory(dbSession)));
+            const current = await Slot.findById(slot._id).session(dbSession);
+            if (!current) throw new RoomAssignmentError('This slot no longer exists.');
+            if (newSlot.capacity < current.assignedCount) {
+                throw new RoomAssignmentError('Capacity cannot be lower than the current assigned-student count of ' + current.assignedCount + '.');
+            }
+            const conflict = await findConflict(offering, newSlot, slot._id, dbSession);
+            if (conflict) throw new RoomAssignmentError(conflict);
+            Object.assign(current, {
+                day: newSlot.day,
+                startTime: newSlot.startTime,
+                endTime: newSlot.endTime,
+                room: newSlot.room,
+                roomId: newSlot.roomId,
+                capacity: newSlot.capacity,
+                instructor: newSlot.instructor,
             });
-        }
-
-
-        /* =====================================================
-           SAVE CHANGES
-           ===================================================== */
-
-        slot.day =
-            newSlot.day;
-
-        slot.startTime =
-            newSlot.startTime;
-
-        slot.endTime =
-            newSlot.endTime;
-
-        slot.room =
-            newSlot.room;
-
-        slot.capacity =
-            newSlot.capacity;
-
-        slot.instructor =
-            newSlot.instructor;
-
-
-        await slot.save();
-
-
+            await current.save({ session: dbSession });
+        });
         const result =
             await Slot
                 .findById(
@@ -1997,6 +1971,7 @@ const updateSlot = async (
 
 
     } catch (error) {
+        if (error instanceof RoomAssignmentError) return res.status(400).json({ message: error.message });
 
         console.error(error);
 

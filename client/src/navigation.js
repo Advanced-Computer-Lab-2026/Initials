@@ -11,7 +11,7 @@ export function navigationFor(user) {
       items: [
         { name: 'Academic terms', path: '/admin/terms', icon: 'calendar', description: 'Set term dates and registration deadlines.' },
         { name: 'Course catalog', path: '/admin/catalog', icon: 'book', description: 'Maintain courses, credit hours and prerequisites.' },
-        { name: 'Manage Elective Mappings', path: '/admin/elective-mappings', icon: 'layers', description: 'Link catalogue electives to career paths and skills.' },
+        { name: 'Career Path Management', path: '/admin/elective-mappings', icon: 'layers', description: 'Manage career paths, skills and elective recommendations.' },
         { name: 'Course offerings', path: '/admin/offerings', icon: 'layers', description: 'Open courses for a term and schedule their sessions.' },
       ],
     })

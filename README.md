@@ -392,24 +392,21 @@ npm --prefix client ci
 
 ### Step 3 — Configure Environment Variables
 
-Create a `.env` file inside the `server` folder.
+Copy [server/.env.example](server/.env.example) to `server/.env`. Set
+`JWT_SECRET` to a private development value. Configure optional integrations
+only when you need them.
 
-```dotenv
-MONGODB_URI="mongodb+srv://samatamermaged_db_user:mPfx2NOvRnCkhjh4@cluster0.wgsc85h.mongodb.net/test?retryWrites=true&w=majority"
-PORT=5000
-JWT_SECRET=2a994d3380bc58820641a6d674c2fa1717155f33b31da024f43521415fe8993a
-EMAIL_USER=samatamermaged@gmail.com
-EMAIL_APP_PASSWORD=fzds idcx ywjj gocb
-STRIPE_SECRET_KEY=rkcs_test_51UgPksRQDDbHivAwrNpoxX10GKSK097Kl2BNbyvqyOu5JENRdQUEY3YiU2iq9QI7GnnP8ZlEPBGphhCnaU7BG700QVFTnutD
-STRIPE_WEBHOOK_SECRET=whsec_NyXXNxphVO6j5jLX4fHdPuHBir2uxbGN
-PAYMENTS_RETURN_ORIGIN=http://localhost:3000
-GOOGLE_CLIENT_ID=164224384031-vpgqqn3co6jbcts9upe9u4lusq2bd9hi.apps.googleusercontent.com
-GOOGLE_CLIENT_SECRET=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
-GOOGLE_REDIRECT_URI=http://localhost:5000/api/calendar/callback
-CLIENT_URL=http://localhost:3000
-PROBATION_STARTUP_TEST_EMAIL=jana.dogheim@student.guc.edu.eg
+To see the same current semester, room assignments, career mappings, JTA
+offers, and demo accounts as the rest of the team, use the team's existing
+development database URI for `MONGODB_URI`. Obtain it from the database owner
+through a private channel. A Git pull downloads source code and seed scripts.
+MongoDB stores the live records separately.
 
-```
+For local testing, use a separate development MongoDB replica set. JTA
+decisions and other transactional workflows require replica-set support.
+Seed scripts live in `server/seed` and `server/scripts`. The evaluation
+preparation script defaults to a plan. Use `--apply` only on a disposable
+development database where replacing evaluation records is intended.
 
 ### Step 4 — Start the Backend
 

@@ -17,9 +17,11 @@ async function main() {
  const cached=offline?EJSON.parse(fs.readFileSync(path.join(local,'catalogue.json'),'utf8')):null;
  const courses = cached?.courses || await model('Course').find().lean();
  const terms = cached?.terms || await model('Term').find().sort({ termStart: 1 }).lean();
- fs.writeFileSync(path.join(local,'catalogue.json'),EJSON.stringify({courses,terms}));
+ const rooms = offline ? cached?.rooms : await model('Room').find().lean();
+ if (!rooms?.length) throw Error('A physical room inventory is required. Refresh the online catalogue before using offline mode.');
+ fs.writeFileSync(path.join(local,'catalogue.json'),EJSON.stringify({courses,terms,rooms}));
  const {buildDataset}=require('./sprintEvaluationDataset.cjs');
- const plan=await buildDataset(courses,terms);
+ const plan=await buildDataset(courses,terms,rooms);
  const counts=Object.fromEntries([...plan.data].map(([name,rows])=>[name,rows.length]));
  console.log(JSON.stringify({mode:process.argv.includes('--apply')?'apply':'plan',currentTerm:`${plan.current.season} ${plan.current.academicYear}`,counts,students:plan.cases.length},null,2));
  const writeGuide=backup=>{
@@ -50,7 +52,7 @@ async function main() {
  const session=await mongoose.startSession();
  try{await session.withTransaction(async()=>{
    console.log('Replacing records inside transaction...');
-   for(const collection of collections)if(![MONGOOSE_COLLECTION('Course'),MONGOOSE_COLLECTION('Term')].includes(collection.name)&&snapshot.collections[collection.name].length)await db.collection(collection.name).deleteMany({}, {session});
+   for(const collection of collections)if(![MONGOOSE_COLLECTION('Course'),MONGOOSE_COLLECTION('Term'),MONGOOSE_COLLECTION('Room')].includes(collection.name)&&snapshot.collections[collection.name].length)await db.collection(collection.name).deleteMany({}, {session});
    for(const [collection,rows]of plan.data)if(rows.length)await db.collection(collection).insertMany(rows,{session,ordered:true});
    await model('Term').updateOne({_id:plan.current._id},{$set:{advisingDeadline:plan.deadline,scheduleSwapDeadline:plan.deadline}},{session,timestamps:false});
    if(await model('Student').countDocuments({currentSemester:{$mod:[2,1]}}).session(session))throw Error('Odd-semester students found.');
@@ -96,7 +98,7 @@ async function resumableReset(plan,writeGuide){
    fs.writeFileSync(statePath,JSON.stringify(state,null,2));
  }
  const persist=()=>fs.writeFileSync(statePath,JSON.stringify(state,null,2));
- const preserved=[MONGOOSE_COLLECTION('Course'),MONGOOSE_COLLECTION('Term')];
+ const preserved=[MONGOOSE_COLLECTION('Course'),MONGOOSE_COLLECTION('Term'),MONGOOSE_COLLECTION('Room')];
  if(!state.committed){
    await parallel(state.collections.filter(name=>!preserved.includes(name)&&!state.cleared.includes(name)),async name=>{await retry(()=>db.collection(name).deleteMany({}));state.cleared.push(name);persist();console.log(`Cleared ${name}`);});
    await parallel([...plan.data].filter(([name])=>!state.inserted.includes(name)),async([name,rows])=>{

@@ -61,6 +61,8 @@ const slotSchema = new mongoose.Schema(
             trim: true
         },
 
+        roomId: { type: mongoose.Schema.Types.ObjectId, ref: 'Room' },
+
         capacity: {
             type: Number,
             required: true,

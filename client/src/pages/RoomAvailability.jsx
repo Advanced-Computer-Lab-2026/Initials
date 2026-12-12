@@ -1,272 +1,201 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import api from '../api/axios'
 import DataTable from '../components/DataTable'
-import FilterBar from '../components/FilterBar'
 import { EmptyState, ErrorNotice, Loading, PageHeader } from '../components/ui'
+import './RoomAvailability.css'
 
-const quiet = { feedback: false }
-const messageOf = (error) => error.response?.data?.message || error.message
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const DAY_MODES = [['weekday', 'Weekday'], ['date', 'Specific date']]
-const TIME_MODES = [['slots', 'Teaching slots'], ['custom', 'Custom time']]
-const byRoomCode = new Intl.Collator(undefined, { numeric: true })
+const TIME_MODES = [['slots', 'Academic slots'], ['custom', 'Custom time range'], ['afterHours', 'After teaching hours']]
+const EMPTY = { term: '', day: '', timeMode: 'slots', slot: '', count: 1, start: '', end: '', building: '', roomType: '', capacity: '' }
+const errorMessage = (error) => error.response?.data?.message || error.message
+const timeRange = ({ startTime, endTime }) => startTime + '–' + (endTime === '24:00' ? 'midnight' : endTime)
 
-function dayForDate(date) {
-  if (!date) return ''
-  return DAYS[new Date(`${date}T00:00:00.000Z`).getUTCDay()]
+function SelectField({ label, value, choices, onChange, placeholder, disabled }) {
+  return <label className="room-finder-field">
+    <span>{label}</span>
+    <select value={value} onChange={event => onChange(event.target.value)} disabled={disabled}>
+      {placeholder && <option value="">{placeholder}</option>}
+      {choices.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+    </select>
+  </label>
 }
 
-const toFilterOptions = (entries) => entries.map(([value, text]) => ({ value, text }))
-const preferredTerm = (terms) => (terms?.find((term) => term.isCurrent) ?? terms?.[0])?.id ?? ''
-const slotKey = ({ startTime, endTime }) => startTime + '|' + endTime
-const roomKey = code => code.normalize('NFKC').toUpperCase().replace(/[^\p{L}\p{N}]/gu, '')
-
 export default function RoomAvailability() {
+  const [form, setForm] = useState(EMPTY)
   const [terms, setTerms] = useState(null)
-  const [selectedTermId, setSelectedTermId] = useState('')
-  const [dateMode, setDateMode] = useState('')
-  const [day, setDay] = useState('')
-  const [date, setDate] = useState('')
-  const [searchMode, setSearchMode] = useState('')
-  const [slot, setSlot] = useState('')
-  const [slotCount, setSlotCount] = useState('')
-  const [startTime, setStartTime] = useState('')
-  const [endTime, setEndTime] = useState('')
-  const [building, setBuilding] = useState('')
-  const [roomQuery, setRoomQuery] = useState('')
-  const [reload, setReload] = useState(0)
-  const [inventory, setInventory] = useState(null)
-  const [inventoryError, setInventoryError] = useState('')
-  const [loadedOptions, setLoadedOptions] = useState({ key: '', data: null })
-  const [loadedResult, setLoadedResult] = useState({ key: '', data: null })
-  const [failure, setFailure] = useState({ key: '', message: '' })
-
-  const termId = selectedTermId || preferredTerm(terms)
-  const optionsKey = termId
-  const selectedDay = dateMode === 'date' ? dayForDate(date) : day
-  const customTime = searchMode === 'custom'
-  const resultKey = `${termId}|${selectedDay}|${dateMode === 'date' ? date : ''}|${searchMode}|${slot}|${slotCount}|${startTime}|${endTime}`
-  const options = loadedOptions.key === optionsKey ? loadedOptions.data : null
-  const result = loadedResult.key === resultKey ? loadedResult.data : null
-  const filteringTime = Boolean(dateMode || day || searchMode || slot)
-  const timetableError = filteringTime && [`terms|${reload}`, optionsKey, resultKey].includes(failure.key) ? failure.message : ''
-  const error = inventoryError || timetableError
+  const [termsError, setTermsError] = useState('')
+  const [termsRetry, setTermsRetry] = useState(0)
+  const [metadata, setMetadata] = useState(null)
+  const [metadataRetry, setMetadataRetry] = useState(0)
+  const [search, setSearch] = useState(null)
+  const inFlight = useRef(null)
 
   useEffect(() => {
     const controller = new AbortController()
-    api.get('/rooms', { ...quiet, signal: controller.signal })
+    api.get('/schedule-lookups/terms', { signal: controller.signal, feedback: false })
       .then(({ data }) => {
         if (controller.signal.aborted) return
-        setInventory(data.rooms)
-        setInventoryError('')
-      })
-      .catch((err) => { if (!controller.signal.aborted) setInventoryError(messageOf(err)) })
-    return () => controller.abort()
-  }, [reload])
-
-  useEffect(() => {
-    const refresh = () => { if (!document.hidden) setReload(value => value + 1) }
-    const timer = window.setInterval(refresh, 5000)
-    window.addEventListener('focus', refresh)
-    return () => {
-      window.clearInterval(timer)
-      window.removeEventListener('focus', refresh)
-    }
-  }, [])
-
-  useEffect(() => {
-    let active = true
-    api.get('/schedule-lookups/terms', quiet)
-      .then(({ data }) => {
-        if (!active) return
         setTerms(data.terms)
+        setTermsError('')
+        setForm(previous => previous.term ? previous : { ...previous, term: data.terms.find(term => term.isCurrent)?.id ?? '' })
       })
-      .catch((err) => { if (active) setFailure({ key: `terms|${reload}`, message: messageOf(err) }) })
-    return () => { active = false }
-  }, [reload])
-
-  useEffect(() => {
-    if (!termId) return undefined
-    let active = true
-    api.get(`/rooms/slot-options?term=${encodeURIComponent(termId)}`, quiet)
-      .then(({ data }) => {
-        if (!active) return
-        setLoadedOptions({ key: optionsKey, data })
-        setFailure((current) => current.key === optionsKey ? { key: '', message: '' } : current)
-        setSlot((current) => data.slots.some((option) => slotKey(option) === current) ? current : '')
-      })
-      .catch((err) => { if (active) setFailure({ key: optionsKey, message: messageOf(err) }) })
-    return () => { active = false }
-  }, [termId, optionsKey, reload])
-
-  const slotOptions = options?.slots ?? []
-  const startIndex = slotOptions.findIndex((option) => slotKey(option) === slot)
-  const consecutiveCounts = useMemo(() => {
-    if (startIndex < 0) return []
-    const available = [1]
-    for (let index = startIndex + 1; index < slotOptions.length; index += 1) {
-      if (slotOptions[index - 1].endTime !== slotOptions[index].startTime) break
-      available.push(available.length + 1)
-    }
-    return available
-  }, [startIndex, slotOptions])
-  useEffect(() => {
-    if (options && slotCount && !consecutiveCounts.includes(Number(slotCount))) setSlotCount('')
-  }, [options, consecutiveCounts, slotCount])
-  const effectiveSlotCount = Number(slotCount || '1')
-  const rangeStart = customTime ? startTime : slotOptions[startIndex]?.startTime
-  const rangeEnd = customTime ? endTime : slotOptions[startIndex + effectiveSlotCount - 1]?.endTime
-  const canSearch = Boolean(
-    selectedDay && options?.days.includes(selectedDay) &&
-    (customTime ? startTime && endTime && startTime < endTime : consecutiveCounts.includes(effectiveSlotCount))
-  )
-
-  useEffect(() => {
-    if (!canSearch) return undefined
-    const controller = new AbortController()
-    const params = new URLSearchParams({ term: termId })
-    if (dateMode === 'date') params.set('date', date)
-    else params.set('day', day)
-    params.set('startTime', rangeStart)
-    params.set('endTime', rangeEnd)
-    api.get(`/rooms/availability?${params}`, { ...quiet, signal: controller.signal })
-      .then(({ data }) => {
-        if (controller.signal.aborted) return
-        setLoadedResult({ key: resultKey, data })
-        setFailure((current) => current.key === resultKey ? { key: '', message: '' } : current)
-      })
-      .catch((err) => { if (!controller.signal.aborted) setFailure({ key: resultKey, message: messageOf(err) }) })
+      .catch(error => { if (!controller.signal.aborted) setTermsError(errorMessage(error)) })
     return () => controller.abort()
-  }, [canSearch, termId, day, date, dateMode, rangeStart, rangeEnd, resultKey, reload])
+  }, [termsRetry])
 
-  const rooms = (canSearch ? result?.rooms : inventory) ?? []
-  const scopedRooms = building ? rooms.filter((room) => room.building === building) : rooms
-  const search = roomKey(roomQuery)
-  const visibleRooms = scopedRooms.filter((room) => roomKey(room.code).includes(search))
-    .sort((a, b) => byRoomCode.compare(a.code, b.code))
-  const buildings = [...new Set(inventory?.map((room) => room.building).filter(Boolean) ?? [])].sort()
-  let filterHint
-  if (filteringTime && !canSearch && !error) {
-    if (terms?.length === 0) filterHint = 'There is no timetable to check yet.'
-    else if (selectedDay && options && !options.days.includes(selectedDay)) {
-      filterHint = `Choose a date on a study day (${options.days.join(', ')}).`
-    } else if (customTime && startTime && endTime && startTime >= endTime) {
-      filterHint = 'Choose an end time after the start time.'
-    } else if (searchMode === 'slots' && options && !slotOptions.length) {
-      filterHint = 'This semester has no teaching slots. Choose Custom time to check a time range.'
-    } else filterHint = 'Select a day and time to check timetable availability.'
+  useEffect(() => {
+    if (!form.term) return
+    const term = form.term
+    const controller = new AbortController()
+    api.get('/rooms/slot-options', { params: { term }, signal: controller.signal, feedback: false })
+      .then(({ data }) => { if (!controller.signal.aborted) setMetadata({ term, data }) })
+      .catch(error => { if (!controller.signal.aborted) setMetadata({ term, error: errorMessage(error) }) })
+    return () => controller.abort()
+  }, [form.term, metadataRetry])
+
+  useEffect(() => () => inFlight.current?.abort(), [])
+
+  function clearResults() {
+    inFlight.current?.abort()
+    setSearch(null)
   }
 
-  function changeDateMode(value) {
-    setDateMode(value)
-    setDay('')
-    setDate('')
+  function update(values) {
+    clearResults()
+    setForm(previous => ({ ...previous, ...values }))
   }
 
-  function changeTimeMode(value) {
-    setSearchMode(value)
-    setSlot('')
-    setSlotCount('')
-    setStartTime('')
-    setEndTime('')
+  function reset() {
+    clearResults()
+    setForm({ ...EMPTY, term: terms?.find(term => term.isCurrent)?.id ?? '' })
   }
 
-  const filterSetters = {
-    term: setSelectedTermId, dateMode: changeDateMode, day: setDay, date: setDate, timeMode: changeTimeMode,
-    slot: setSlot, slotCount: setSlotCount, startTime: setStartTime, endTime: setEndTime, building: setBuilding,
+  const currentMetadata = metadata?.term === form.term ? metadata : null
+  const options = currentMetadata?.data
+  const slots = options?.slots ?? []
+  const startIndex = slots.findIndex(slot => String(slot.number) === form.slot)
+  const consecutive = []
+  if (startIndex >= 0) {
+    for (const item of slots.slice(startIndex)) {
+      if (consecutive.at(-1)?.endTime > item.startTime) break
+      consecutive.push(item)
+    }
   }
-  const fields = [
-    { key: 'term', label: 'Semester', value: selectedTermId, all: 'Current semester',
-      options: (terms ?? []).filter((term) => term.id !== preferredTerm(terms)).map((term) => ({ value: term.id, text: term.name })) },
-    { key: 'dateMode', label: 'Choose by', value: dateMode, all: 'Any',
-      options: toFilterOptions(DAY_MODES) },
-    dateMode === 'date'
-      ? { key: 'date', type: 'date', label: 'Date', value: date, all: 'Any' }
-      : { key: 'day', label: 'Weekday', value: day, all: 'Any', disabled: !options,
-          options: (options?.days ?? []).map((value) => ({ value, text: value })) },
-    { key: 'timeMode', label: 'Time', value: searchMode, all: 'Any',
-      options: toFilterOptions(TIME_MODES) },
-    ...(!customTime ? [
-      { key: 'slot', label: 'Starting slot', value: slot, all: 'Any', disabled: !slotOptions.length,
-        options: slotOptions.map((option) => ({ value: slotKey(option), text: `${option.label} · ${option.startTime}–${option.endTime}` })) },
-      { key: 'slotCount', label: 'Consecutive slots', value: slotCount, all: 'Any', disabled: consecutiveCounts.length < 2,
-        options: consecutiveCounts.map((count) => ({ value: String(count), text: `${count} ${count === 1 ? 'slot' : 'slots'}` })) },
-    ] : [
-      { key: 'startTime', type: 'time', label: 'Start time', value: startTime, all: 'Any' },
-      { key: 'endTime', type: 'time', label: 'End time', value: endTime, all: 'Any' },
-    ]),
-    { key: 'building', label: 'Building', value: building, all: 'Any', disabled: !buildings.length,
-      options: buildings.map((value) => ({ value, text: value })) },
-  ]
+  const afterHours = options?.afterHoursByDay?.[form.day]
+  const validCustom = Boolean(form.start && form.end && form.start < form.end)
+  const validCapacity = !form.capacity || (/^\d+$/.test(form.capacity) && Number.isSafeInteger(Number(form.capacity)) && Number(form.capacity) > 0)
+  const timeReady = ({
+    slots: startIndex >= 0 && form.count <= consecutive.length,
+    custom: validCustom,
+    afterHours: Boolean(afterHours),
+  })[form.timeMode]
+  const canSearch = options?.hasSchedule && options.days.includes(form.day) && timeReady && validCapacity
 
-  function resetFilters() {
-    setSelectedTermId('')
-    setRoomQuery('')
-    changeDateMode('')
-    changeTimeMode('')
-    setBuilding('')
+  async function findRooms(event) {
+    event.preventDefault()
+    if (!canSearch || search?.loading) return
+    inFlight.current?.abort()
+    const controller = new AbortController()
+    inFlight.current = controller
+    setSearch({ loading: true })
+    const params = { term: form.term, day: form.day, mode: form.timeMode }
+    if (form.timeMode === 'slots') Object.assign(params, { startSlot: form.slot, slotCount: form.count })
+    if (form.timeMode === 'custom') Object.assign(params, { startTime: form.start, endTime: form.end })
+    if (form.building) params.building = form.building
+    if (form.roomType) params.roomType = form.roomType
+    if (form.capacity) params.minCapacity = form.capacity
+    try {
+      const { data } = await api.get('/rooms/availability', { params, signal: controller.signal, feedback: false })
+      if (!controller.signal.aborted) setSearch({ result: data })
+    } catch (error) {
+      if (!controller.signal.aborted) setSearch({ error: errorMessage(error) })
+    }
   }
 
-  return (
-    <div className="page">
-      <PageHeader
-        title="Room availability"
-        description="Find rooms with no class scheduled during your chosen time. Room access is handled separately."
-      />
-
-      <FilterBar
-        search={roomQuery}
-        onSearch={setRoomQuery}
-        searchLabel="Search by room code"
-        placeholder="Search by room code"
-        searchChip
-        filterButtonVariant="primary"
-        fields={fields}
-        onChange={(key, value) => filterSetters[key](value)}
-        onClear={resetFilters}
-        clearLabel="Reset filters"
-      />
-
-      {error ? (
-        <ErrorNotice title="Rooms could not be loaded" error={error} onRetry={() => {
-          setInventoryError('')
-          setReload((value) => value + 1)
-        }} />
-      ) : !inventory || (canSearch && !result) ? (
-        <Loading label={canSearch ? 'Checking room availability…' : 'Loading rooms…'} />
-      ) : filterHint ? <p className="muted" role="status">{filterHint}</p> : (
-        <>
-          {!scopedRooms.length ? (
-            <EmptyState title={canSearch ? 'No rooms available' : 'No rooms in the inventory'}>
-              {canSearch ? 'Try a different time or building.' : 'There are no rooms to show for this selection.'}
-            </EmptyState>
-          ) : !visibleRooms.length ? (
-            <EmptyState title="No rooms match that code">Check the room code or clear the search.</EmptyState>
-          ) : (
-            <DataTable layout="list" noun="rooms">
-              <caption className="sr-only">{canSearch ? 'Available rooms for the selected time' : 'Room inventory'}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Room</th>
-                  <th scope="col">Building</th>
-                  <th scope="col">Room type</th>
-                  <th scope="col">Seats</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleRooms.map((room) => (
-                  <tr key={room.id}>
-                    <td><span className="cell-title">{room.code}</span></td>
-                    <td>{room.building || '—'}</td>
-                    <td>{room.roomType || '—'}</td>
-                    <td>{room.capacity ?? 'Not recorded'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </DataTable>
-          )}
-        </>
-      )}
-    </div>
-  )
+  const result = search?.result
+  return <div className="page room-finder">
+    <PageHeader title="Room availability" description="Check which rooms are free on your semester timetable. Physical access is handled separately." />
+    <form className="room-finder-panel" onSubmit={findRooms}>
+      <section className="room-finder-group" aria-labelledby="room-when-heading">
+        <h2 id="room-when-heading">Semester and time</h2>
+        {termsError && <ErrorNotice title="Could not load semesters" error={termsError}
+          onRetry={() => { setTermsError(''); setTermsRetry(value => value + 1) }} />}
+        <div className="room-finder-fields">
+          <SelectField label="Academic semester" value={form.term} placeholder={!terms ? 'Loading semesters…' : 'Select a semester'}
+            choices={(terms ?? []).map(term => [term.id, term.name + (term.isCurrent ? ' (active)' : '')])}
+            onChange={term => update({ term, slot: '', count: 1 })} disabled={!terms?.length} />
+          <SelectField label="Weekday" value={form.day} placeholder="Select a weekday"
+            choices={(options?.days ?? []).map(day => [day, day])} onChange={day => update({ day })} disabled={!options} />
+        </div>
+        {form.term && !currentMetadata && <Loading label="Loading the semester timetable…" />}
+        {currentMetadata?.error && <ErrorNotice title="Could not load the timetable" error={currentMetadata.error}
+          onRetry={() => { setMetadata(null); setMetadataRetry(value => value + 1) }} />}
+        {options && !options.hasSchedule && <p className="room-finder-note" role="status">No room assignments are recorded for this semester. Choose another semester.</p>}
+        <fieldset className="room-finder-time">
+          <legend>Search by</legend>
+          <div className="room-finder-choices">
+            {TIME_MODES.map(([key, label]) => <label className="room-finder-choice" key={key}>
+              <input type="radio" name="room-time-mode" checked={form.timeMode === key} onChange={() => update({ timeMode: key })} />
+              <strong>{label}</strong>
+            </label>)}
+          </div>
+        </fieldset>
+        {form.timeMode === 'slots' && <div className="room-finder-fields">
+          <SelectField label="Starting slot" value={startIndex < 0 ? '' : form.slot} placeholder="Select a slot"
+            choices={slots.map(slot => [slot.number, slot.label + ' · ' + timeRange(slot)])}
+            onChange={slot => update({ slot, count: 1 })} disabled={slots.length === 0} />
+          <SelectField label="Through" value={consecutive.length ? form.count : ''}
+            placeholder={consecutive.length ? undefined : 'Select a starting slot first'} disabled={consecutive.length < 2}
+            choices={consecutive.map((slot, index) => [index + 1, slot.label + ' · ends ' + slot.endTime])}
+            onChange={count => update({ count: Number(count) })} />
+        </div>}
+        {form.timeMode === 'custom' && <>
+          <div className="room-finder-fields">
+            <label className="room-finder-field"><span>Start time</span><input type="time" value={form.start} onChange={event => update({ start: event.target.value })} /></label>
+            <label className="room-finder-field"><span>End time</span><input type="time" value={form.end} onChange={event => update({ end: event.target.value })} /></label>
+          </div>
+          {form.start && form.end && !validCustom && <p className="room-finder-note" role="status">Choose an end time after the start time.</p>}
+        </>}
+        {form.timeMode === 'afterHours' && <p className="room-finder-note">
+          {afterHours ? timeRange(afterHours) + '. Check physical access separately.'
+            : form.day && options ? 'No teaching hours are recorded for this weekday.' : 'Select a weekday to see its after-hours range.'}
+        </p>}
+      </section>
+      <section className="room-finder-group" aria-labelledby="room-preferences-heading">
+        <h2 id="room-preferences-heading">Room preferences <small>Optional</small></h2>
+        <div className="room-finder-fields">
+          <SelectField label="Building" value={form.building} placeholder="Any"
+            choices={(options?.buildings ?? []).map(building => [building, building])} onChange={building => update({ building })} />
+          <SelectField label="Room type" value={form.roomType} placeholder="Any"
+            choices={(options?.roomTypes ?? []).map(roomType => [roomType, roomType])} onChange={roomType => update({ roomType })} />
+          <label className="room-finder-field"><span>Minimum seats</span>
+            <input type="number" min="1" step="1" list="room-capacities" placeholder="Any" value={form.capacity}
+              aria-invalid={!validCapacity} onChange={event => update({ capacity: event.target.value })} />
+            <datalist id="room-capacities">{options?.capacities.map(value => <option key={value} value={value} />)}</datalist>
+          </label>
+        </div>
+      </section>
+      <div className="room-finder-actions">
+        <button type="button" className="btn btn-secondary" onClick={reset}>Reset</button>
+        <button type="submit" className="btn btn-primary" disabled={!canSearch || search?.loading}>Find Available Rooms</button>
+      </div>
+    </form>
+    {search && <section className="room-finder-panel room-finder-results" aria-label="Availability results">
+      {search.loading ? <Loading label="Checking room availability…" />
+        : search.error ? <ErrorNotice title="Availability could not be verified" error={search.error} />
+          : <>
+            <h2>{result.rooms.length} {result.rooms.length === 1 ? 'available room' : 'available rooms'}</h2>
+            <p className="room-finder-note">{result.term.name} · {result.day} · {timeRange(result.period)}</p>
+            {result.rooms.length === 0 ? <EmptyState title="No rooms match these requirements">Try a different time or broaden your room preferences.</EmptyState> :
+              <DataTable layout="list" noun="rooms">
+                <caption className="sr-only">Rooms available throughout the requested period</caption>
+                <thead><tr>{['Room', 'Building', 'Room type', 'Seats', 'Requested time', 'Status'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+                <tbody>{result.rooms.map(room => <tr key={room.id}>
+                  <td><strong>{room.code}</strong></td><td>{room.building || 'Unclassified'}</td><td>{room.roomType || 'Unclassified'}</td>
+                  <td>{room.capacity ?? 'Not recorded'}</td><td>{timeRange(result.period)}</td>
+                  <td><span className="room-finder-available">Available</span></td>
+                </tr>)}</tbody>
+              </DataTable>}
+          </>}
+    </section>}
+  </div>
 }

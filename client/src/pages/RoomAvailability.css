@@ -1,0 +1,40 @@
+.room-finder { max-width: 74rem; margin-inline: auto; }
+.room-finder-panel {
+  background: var(--bg-surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: clamp(1rem, 3vw, 1.6rem); display: grid; gap: 1rem;
+}
+.room-finder-results { margin-top: 1rem; }
+.room-finder-group { display: grid; gap: .85rem; }
+.room-finder-group + .room-finder-group { border-top: 1px solid var(--border); padding-top: 1rem; }
+.room-finder-panel h2 { margin: 0; font-size: 1.15rem; font-weight: 700; line-height: 1.25; }
+.room-finder-panel h2 small { margin-inline-start: .45rem; color: var(--text-muted); font-size: .8rem; font-weight: 500; }
+.room-finder-choices, .room-finder-fields {
+  display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+.room-finder-time { border: 0; min-width: 0; padding: 0; margin: 0; }
+.room-finder-time legend { padding: 0; margin-bottom: .35rem; font-size: .875rem; font-weight: 600; }
+.room-finder-choice {
+  display: flex; gap: .55rem; align-items: center; padding: .65rem .75rem;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer;
+}
+.room-finder-choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.room-finder-choice:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.room-finder-field { display: grid; gap: .35rem; min-width: 0; font-size: .875rem; font-weight: 600; }
+.room-finder-note { color: var(--text-muted); margin: 0; }
+.room-finder-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .6rem; border-top: 1px solid var(--border); padding-top: 1rem; }
+.room-finder-available {
+  display: inline-flex; align-items: center; gap: .35rem; border-radius: 999px;
+  padding: .2rem .55rem; color: var(--success); background: var(--success-soft); font-weight: 700; font-size: .8rem;
+}
+.room-finder-available::before { content: ''; width: .4rem; height: .4rem; background: currentColor; border-radius: 50%; }
+.room-finder-results .record-list tbody tr {
+  grid-template-columns: minmax(5.5rem, 1fr) minmax(4rem, .7fr) minmax(6rem, 1fr) minmax(3rem, .5fr) minmax(6rem, 1fr) minmax(6rem, 1fr);
+  gap: .65rem 1rem; padding: .8rem .25rem;
+}
+.room-finder-results .record-list td:first-child { grid-column: auto; }
+@media (max-width: 880px) {
+  .room-finder-results .record-list tbody tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .room-finder-results .record-list tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

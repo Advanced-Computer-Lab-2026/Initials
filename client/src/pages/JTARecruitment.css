@@ -120,3 +120,136 @@
 @media (max-width: 900px) {
   .jta-columns { grid-template-columns: minmax(0, 1fr); }
 }
+
+.jta-student {
+  width: 100%;
+  gap: var(--space-4);
+}
+.jta-student-stack { display: grid; align-content: start; gap: var(--space-3); min-width: 0; }
+.jta-student-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: var(--space-2);
+}
+.jta-student-tabs .btn[aria-pressed="true"] {
+  background: var(--chrome-bg);
+  border-color: var(--chrome-bg);
+  color: var(--chrome-text);
+}
+.jta-student-search { position: relative; width: 100%; }
+.jta-student-search svg {
+  position: absolute;
+  inset-inline-start: .75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.jta-student-search input { width: 100%; min-height: 2.625rem; padding-inline-start: 2.25rem; }
+.jta-student-offers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.jta-student-card {
+  min-width: 0;
+  padding: clamp(1rem, 2vw, 1.25rem);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+}
+.jta-student-offers > .jta-student-card { grid-template-rows: 1fr auto auto auto; }
+.jta-student-offers > .jta-student-card:only-child { grid-column: 1 / -1; }
+.jta-student-card :is(h2, h3, p) { margin: 0; }
+.jta-student-card h2 { font-size: 1.12rem; font-weight: 650; overflow-wrap: anywhere; }
+.jta-student-card h3, .jta-student-card legend { font-weight: 650; font-size: 1rem; }
+.jta-student-offer-title, .jta-student-submit {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.jta-student-offer-title > div { min-width: 0; }
+.jta-student-code { font-size: .875rem; font-weight: 650; color: var(--accent); }
+.jta-student-lab-count { display: flex; align-items: center; gap: var(--space-2); font-size: .9rem; color: var(--text-muted); }
+.jta-student :is(.jta-student-search svg, .jta-student-lab-count svg, .jta-student-back svg) {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+.jta-student-card .jta-deadlines {
+  width: 100%;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+.jta-view-apply { justify-self: end; }
+.jta-student-detail { width: 100%; }
+.jta-student-back {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: .9rem;
+}
+.jta-student-back:hover { text-decoration: underline; }
+.jta-student-hero { background: var(--accent-soft); border-color: transparent; }
+.jta-student-hero h2 { font-size: 1.35rem; }
+.jta-student-hero .jta-deadlines > div { background: var(--bg-surface); }
+.jta-student-academic {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr) minmax(0, 1fr);
+  gap: var(--space-3);
+  margin: 0;
+}
+.jta-student-academic dt { color: var(--text-muted); font-size: .875rem; }
+.jta-student-academic dd { margin: .15rem 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.jta-student-application-dates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.jta-student-card fieldset { min-width: 0; margin: 0; padding: 0; border: 0; gap: var(--space-2); }
+.jta-student-card legend { padding: 0; margin-bottom: var(--space-2); }
+.jta-student-lab {
+  display: grid;
+  grid-template-columns: auto minmax(3.5rem, .65fr) minmax(0, 1fr) minmax(5.5rem, 1fr) minmax(0, 1.3fr) auto;
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  gap: var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  background: var(--bg-surface);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.jta-student-lab input { margin: 0; accent-color: var(--accent); }
+.jta-student-lab:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); }
+.jta-student-lab:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.jta-student-lab:has(input:disabled) { background: var(--bg-raised); color: var(--text-muted); cursor: default; }
+.jta-student-submit { align-items: center; padding: var(--space-2) 0; }
+.jta-student-results { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border-subtle); }
+.jta-student-results li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.jta-student-results li > div { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.jta-student-results li > div span { color: var(--text-muted); }
+.jta-student-assigned { padding: var(--space-3); border-radius: var(--radius-sm); background: var(--accent-soft); }
+.jta-student-assigned ul { margin: var(--space-1) 0 0; padding-inline-start: 1.25rem; }
+
+@media (max-width: 46rem) {
+  .jta-student-offers { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 35rem) {
+  .jta-student-academic { grid-template-columns: minmax(0, 1fr); }
+  .jta-student-lab { grid-template-columns: auto 1fr 1fr; }
+  .jta-student-lab > :nth-child(4) { grid-column: 2; }
+}

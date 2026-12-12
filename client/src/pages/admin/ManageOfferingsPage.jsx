@@ -146,6 +146,7 @@ export default function ManageOfferingsPage() {
   const [terms, setTerms] = useState([]);
   const [courses, setCourses] = useState([]);
   const [instructors, setInstructors] = useState([]);
+  const [rooms, setRooms] = useState([]);
   const displayInstructor = (value) => instructorLabel(instructors.find((item) => item._id === getId(value)) || value);
   const [loading, setLoading] = useState(true);
   const [publishingId, setPublishingId] = useState(null);
@@ -217,16 +218,18 @@ export default function ManageOfferingsPage() {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [offeringRes, termRes, courseRes, instructorRes] = await Promise.all([
+      const [offeringRes, termRes, courseRes, instructorRes, roomRes] = await Promise.all([
         axios.get(API),
         axios.get(TERMS_API),
         axios.get(COURSES_API),
         axios.get('/api/instructors'),
+        axios.get('/api/rooms', { params: { inventory: 'physical' } }),
       ]);
       setOfferings(offeringRes.data || []);
       setTerms(termRes.data || []);
       setCourses(courseRes.data || []);
       setInstructors(instructorRes.data || []);
+      setRooms(roomRes.data.rooms || []);
       setError('');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load course offerings.');
@@ -384,7 +387,7 @@ export default function ManageOfferingsPage() {
       day: slot.day,
       startTime: slot.startTime,
       endTime: slot.endTime,
-      room: slot.room,
+      room: physicalRoomCode(slot) || '',
       capacity: String(slot.capacity),
       instructor: getId(slot.instructor),
     });
@@ -403,7 +406,7 @@ export default function ManageOfferingsPage() {
   const validateSlot = (form) => {
     const errors = {};
     const rows = form.sessions || [form];
-    if (rows.some((row) => !row.room.trim())) errors.room = 'Room is required.';
+    if (rows.some(row => !roomValue(row.room))) errors.room = 'Select a compatible physical room with enough seats.';
     if (!Number.isInteger(Number(form.groupNumber)) || Number(form.groupNumber) < 1) {
       errors.groupNumber = 'Enter a positive whole number.';
     }
@@ -522,6 +525,18 @@ export default function ManageOfferingsPage() {
       setDuplicating(false);
     }
   };
+
+  const roomKinds = { lecture: 'Lecture Hall', tutorial: 'Tutorial Room', lab: 'Lab Room' };
+  const matchingRooms = rooms.filter(room => room.roomType === roomKinds[slotPanel?.type] &&
+    Number.isFinite(room.capacity) && room.capacity >= Number(slotPanel?.capacity || 0));
+  const normalizeRoom = code => String(code ?? '').normalize('NFKC').toUpperCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const physicalRoomCode = slot => rooms.find(room => (slot.roomId
+    ? room.id === getId(slot.roomId) : normalizeRoom(room.code) === normalizeRoom(slot.room)))?.code;
+  const roomOptions = <>
+    <option value="">{matchingRooms.length ? 'Select a physical room' : 'No rooms match this session and capacity'}</option>
+    {matchingRooms.map(room => <option key={room.id} value={room.code}>{room.code} · {room.capacity} seats</option>)}
+  </>;
+  const roomValue = code => matchingRooms.some(room => room.code === code) ? code : '';
 
   const currentSlotOffering = offerings.find((o) => o._id === slotOfferingId);
   const slotStaffType = staffTypeForSlot(slotPanel?.type);
@@ -853,7 +868,7 @@ export default function ManageOfferingsPage() {
                                   <td className="px-3 py-3 font-semibold">{slot.groupNumber}</td>
                                   <td className="px-3 py-3">{slot.day}</td>
                                   <td className="px-3 py-3 whitespace-nowrap">{slot.startTime} – {slot.endTime}</td>
-                                  <td className="px-3 py-3">{slot.room}</td>
+                                  <td className="px-3 py-3">{physicalRoomCode(slot) || <span className="text-muted">Unresolved room</span>}</td>
                                   <td className="px-3 py-3">{displayInstructor(slot.instructor)}</td>
                                   <td className="px-3 py-3">{slot.capacity}</td>
                                   <td className="px-3 py-3 font-semibold text-brand">
@@ -1190,7 +1205,7 @@ export default function ManageOfferingsPage() {
                   </div>
 
                   <Field label="Room" error={slotErrors.room}>
-                    <input value={slotPanel.room} onChange={(e) => setSlotPanel({ ...slotPanel, room: e.target.value })} placeholder="C7.201" className={inputCls(slotErrors.room)} />
+                    <select value={roomValue(slotPanel.room)} onChange={(e) => setSlotPanel({ ...slotPanel, room: e.target.value })} className={inputCls(slotErrors.room)}>{roomOptions}</select>
                   </Field>
                 </>
               ) : (
@@ -1207,8 +1222,8 @@ export default function ManageOfferingsPage() {
                               {DAYS.map((day) => <option key={day}>{day}</option>)}
                             </select>
                           </Field>
-                          <Field label="Room" error={!row.room.trim() ? slotErrors.room : undefined}>
-                            <input value={row.room} onChange={(e) => setRow({ room: e.target.value })} placeholder="C7.201" className={inputCls(!row.room.trim() && slotErrors.room)} />
+                          <Field label="Room" error={!roomValue(row.room) ? slotErrors.room : undefined}>
+                            <select value={roomValue(row.room)} onChange={(e) => setRow({ room: e.target.value })} className={inputCls(!roomValue(row.room) && slotErrors.room)}>{roomOptions}</select>
                           </Field>
                           <Field label="Start time" error={slotErrors.time}>
                             <input type="time" value={row.startTime} onChange={(e) => setRow({ startTime: e.target.value })} className={inputCls(slotErrors.time)} />

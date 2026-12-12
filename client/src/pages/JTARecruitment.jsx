@@ -46,25 +46,40 @@ function Lab({ lab }) {
   </span>
 }
 
-function OfferList({ query, selectedId, onSelect }) {
+function StudentOffers({ query, search, onSearch, onSelect }) {
   if (query.error) return <ErrorNotice error={query.error} onRetry={query.reload} />
   if (!query.data) return <Loading label="Loading JTA offers…" />
   if (!query.data.offers.length) return <EmptyState title="No open JTA offers" />
-  return <ul className="jta-list jta-offer-list">
-    {query.data.offers.map(offer => <li key={offer.id}>
-      <button type="button" className="jta-offer-button" aria-pressed={offer.id === selectedId}
-        onClick={() => onSelect(offer.id)}>
-        <span><strong>{courseTitle(offer)}</strong>
-          <small>{offer.labs.length} {offer.labs.length === 1 ? 'lab' : 'labs'}
-            {offer.deadline && ' · Apply by ' + deadlineText(offer.deadline)}</small>
-          <small>{offer.labs.slice(0, 2).map(labText).join(' / ')}</small>
-          {offer.reviewDeadline && <small>TA decisions by {deadlineText(offer.reviewDeadline)}</small>}
-        </span>
-        <Status status={offer.status} />
-      </button>
-    </li>)}
-  </ul>
+  const term = search.trim().toLowerCase()
+  const offers = query.data.offers.filter(offer => courseTitle(offer).toLowerCase().includes(term))
+  return <section className="jta-student-stack" aria-label="Open offers">
+    <div className="jta-student-search">
+      <Icon name="search" />
+      <input type="search" aria-label="Search by course code or name" placeholder="Search by course code or name…"
+        value={search} onChange={event => onSearch(event.target.value)} />
+    </div>
+    {offers.length ? <div className="jta-student-offers">
+      {offers.map(offer => {
+        const course = offer.courseOffering?.course
+        const count = offer.labs.filter(lab => !lab.isFull).length
+        return <article key={offer.id} className="jta-student-card jta-student-stack">
+          <header className="jta-student-offer-title">
+            <div>
+              {course?.courseCode && <p className="jta-student-code">{course.courseCode}</p>}
+              <h2>{course?.name || courseTitle(offer)}</h2>
+            </div>
+            <Status status={offer.status} />
+          </header>
+          <p className="jta-student-lab-count"><Icon name="grid" />{count} available {count === 1 ? 'lab slot' : 'lab slots'}</p>
+          <OfferDeadlines offer={offer} />
+          <button type="button" className="btn btn-primary jta-view-apply"
+            aria-label={'View & Apply for ' + courseTitle(offer)} onClick={() => onSelect(offer.id)}>View &amp; Apply</button>
+        </article>
+      })}
+    </div> : <EmptyState title="No offers match your search" />}
+  </section>
 }
+
 
 function OfferDeadlines({ offer }) {
   return <dl className="jta-meta jta-deadlines">
@@ -186,12 +201,6 @@ function LabSchedule({ labs, application }) {
       </tr>)}</tbody>
     </table>
   </div>
-}
-
-function ApplicationLabs({ labs, application }) {
-  const requested = labs.filter(lab => application.selectedLabSlotIds.includes(lab._id))
-  if (!requested.length) return <p className="jta-muted">The requested labs are no longer scheduled.</p>
-  return <LabSchedule labs={requested} application={application} />
 }
 
 function ReviewOffer({ offerId }) {
@@ -321,33 +330,66 @@ function InstructorRecruitment() {
   </>
 }
 
+function StudentDecision({ status }) {
+  const text = { pending: 'Pending Review', accepted: 'Accepted', rejected: 'Not Selected' }
+  return <Badge tone={tones[status] || 'neutral'}>{text[status] || 'Unavailable'}</Badge>
+}
+
+function StudentLabResults({ labs, application }) {
+  const requested = labs.filter(lab => application.selectedLabSlotIds.includes(lab._id))
+  const assigned = requested.filter(lab => application.acceptedLabSlotIds.includes(lab._id))
+  return <div className="jta-student-stack">
+    <section className="jta-student-stack">
+      <h3>Requested labs</h3>
+      {requested.length ? <ul className="jta-student-results">
+        {requested.map(lab => <li key={lab._id}>
+          <div><strong>Lab {lab.groupNumber}</strong><span>{labText(lab)}</span></div>
+          <StudentDecision status={application.acceptedLabSlotIds.includes(lab._id) ? 'accepted'
+            : application.rejectedLabSlotIds.includes(lab._id) ? 'rejected' : 'pending'} />
+        </li>)}
+      </ul> : <p className="jta-muted">The requested labs are no longer scheduled.</p>}
+    </section>
+    {assigned.length > 0 && <section className="jta-student-assigned">
+      <h3>Assigned labs</h3>
+      <ul>{assigned.map(lab => <li key={lab._id}>Lab {lab.groupNumber} · {labText(lab)}</li>)}</ul>
+    </section>}
+  </div>
+}
+
 function ApplyToOffer({ offerId, onApplied }) {
   const query = useQuery(root + '/offers/' + offerId)
   const [selected, setSelected] = useState([])
   const [wasJta, setWasJta] = useState(false)
+  const [course, setCourse] = useState('')
+  const [supervisor, setSupervisor] = useState('')
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const { reload } = query
+  const deadline = query.data?.offer.deadline
+  const status = query.data?.offer.status
+  useEffect(() => {
+    if (!deadline || status !== 'open') return undefined
+    const delay = new Date(deadline).getTime() - Date.now()
+    if (delay <= 0 || delay > 2_147_483_647) return undefined
+    const timer = window.setTimeout(reload, delay + 250)
+    return () => window.clearTimeout(timer)
+  }, [deadline, status, reload])
   if (query.error) return <ErrorNotice error={query.error} onRetry={query.reload} />
   if (!query.data) return <Loading label="Loading offer details…" />
   const { offer, profile, application } = query.data
+  const offeredCourse = offer.courseOffering?.course
   const available = selected.filter(id => offer.labs.some(lab => lab._id === id && !lab.isFull))
+  const canSubmit = !busy && available.length > 0 && (!wasJta || Boolean(course.trim() && supervisor.trim()))
+
   async function apply(event) {
     event.preventDefault()
-    if (!available.length) return
-    const fields = new FormData(event.currentTarget)
-    const previousExperience = wasJta ? {
-      course: fields.get('previousCourse').trim(),
-      supervisor: fields.get('previousSupervisor').trim(),
-    } : undefined
-    if (wasJta && (!previousExperience.course || !previousExperience.supervisor)) {
-      setError('Enter your previous JTA course and supervisor, or clear the experience checkbox.')
-      return
-    }
+    if (!canSubmit) return
     setBusy(true)
     setError(null)
     try {
       await api.post(root + '/offers/' + offerId + '/applications', {
-        selectedLabSlotIds: available, previousExperience,
+        selectedLabSlotIds: available,
+        previousExperience: wasJta ? { course: course.trim(), supervisor: supervisor.trim() } : undefined,
       }, feedback)
       onApplied()
     } catch (requestError) {
@@ -356,106 +398,136 @@ function ApplyToOffer({ offerId, onApplied }) {
       setBusy(false)
     }
   }
-  return <section className="panel jta-panel jta-stack">
-    <div className="jta-heading"><h2>{courseTitle(offer)}</h2><Status status={offer.status} /></div>
-    <OfferDeadlines offer={offer} />
-    {application ? <div className="jta-stack">
-      <ApplicationLabs labs={offer.labs} application={application} />
-    </div> : offer.status !== 'open' ? <EmptyState boxed={false} title="This offer is closed to applications" />
-      : <form onSubmit={apply} className="jta-stack">
-      {error && <ErrorNotice error={error} title="Could not send the application" />}
-      <fieldset disabled={busy} className="jta-stack">
-        <legend>Your application details</legend>
-        <div className="jta-fields">
-          <label className="jta-field">Student ID<input readOnly value={profile?.studentId || ''} /></label>
-          <label className="jta-field">GUC email<input readOnly value={profile?.email || ''} /></label>
-          <label className="jta-field">Previous grade<input readOnly value={gradeText(profile?.previousGrade)} /></label>
+
+  return <div className="jta-student-stack">
+    <header className="jta-student-card jta-student-hero jta-student-stack">
+      <div className="jta-student-offer-title">
+        <div>
+          {offeredCourse?.courseCode && <p className="jta-student-code">{offeredCourse.courseCode}</p>}
+          <h2>{offeredCourse?.name || courseTitle(offer)}</h2>
         </div>
-      </fieldset>
-      <fieldset disabled={busy} className="jta-stack">
-        <legend>Select labs you want to teach</legend>
-        {offer.labs.map(lab => <label key={lab._id} className="jta-checkbox">
-          <input type="checkbox" disabled={lab.isFull} checked={available.includes(lab._id)}
-            onChange={event => {
-              const checked = event.target.checked
-              setSelected(ids => checked ? [...ids, lab._id] : ids.filter(id => id !== lab._id))
-            }} />
-          <Lab lab={lab} />
-        </label>)}
-      </fieldset>
-      <fieldset disabled={busy} className="jta-stack">
-        <legend>Previous JTA experience (optional)</legend>
-        <label className="jta-checkbox">
-          <input type="checkbox" checked={wasJta} onChange={event => setWasJta(event.target.checked)} />
-          I’ve worked as a JTA before
-        </label>
-        {wasJta && <div className="jta-fields">
-          <label className="jta-field">Previous JTA course
-            <input name="previousCourse" maxLength={120} required />
-          </label>
-          <label className="jta-field">Who supervised you?
-            <input name="previousSupervisor" maxLength={120} required />
-          </label>
-        </div>}
-        <button className="btn btn-primary" type="submit" disabled={!available.length}>
-          {busy ? 'Sending…' : 'Send application'}
-        </button>
-      </fieldset>
-    </form>}
+        <Status status={offer.status} />
+      </div>
+      <OfferDeadlines offer={offer} />
+    </header>
+    {application ? <article className="jta-student-card"><StudentLabResults labs={offer.labs} application={application} /></article>
+      : offer.status !== 'open' ? <EmptyState title="This offer is closed to applications" />
+      : <form onSubmit={apply} className="jta-student-stack">
+        {error && <ErrorNotice error={error} title="Could not send the application" />}
+        <section className="jta-student-card jta-student-stack">
+          <h3>Student academic information</h3>
+          <dl className="jta-student-academic">
+            <div><dt>Student ID</dt><dd>{profile?.studentId || 'Unavailable'}</dd></div>
+            <div><dt>GUC email</dt><dd>{profile?.email || 'Unavailable'}</dd></div>
+            <div><dt>Previous grade</dt><dd>{gradeText(profile?.previousGrade)}</dd></div>
+          </dl>
+        </section>
+        <div className="jta-student-card">
+          <fieldset disabled={busy} className="jta-student-stack">
+            <legend>Which labs would you like to teach?</legend>
+            {offer.labs.map(lab => <label key={lab._id} className="jta-student-lab">
+              <input type="checkbox" disabled={lab.isFull} checked={available.includes(lab._id)}
+                onChange={event => {
+                  const checked = event.target.checked
+                  setSelected(ids => checked ? [...ids, lab._id] : ids.filter(id => id !== lab._id))
+                }} />
+              <strong>Lab {lab.groupNumber}</strong>
+              <span>{lab.day}</span>
+              <span>{lab.startTime}–{lab.endTime}</span>
+              <span>{lab.room}</span>
+              {lab.isFull && <Badge tone="neutral">Filled</Badge>}
+            </label>)}
+          </fieldset>
+        </div>
+        <div className="jta-student-card">
+          <fieldset disabled={busy} className="jta-student-stack">
+            <legend>Previous JTA experience <span className="jta-muted">(optional)</span></legend>
+            <label className="jta-checkbox">
+              <input type="checkbox" checked={wasJta} onChange={event => setWasJta(event.target.checked)} />
+              I’ve worked as a JTA before
+            </label>
+            {wasJta && <div className="jta-fields">
+              <label className="jta-field">Previous JTA course
+                <input name="previousCourse" value={course} onChange={event => setCourse(event.target.value)} maxLength={120} required />
+              </label>
+              <label className="jta-field">Who supervised you?
+                <input name="previousSupervisor" value={supervisor} onChange={event => setSupervisor(event.target.value)} maxLength={120} required />
+              </label>
+            </div>}
+          </fieldset>
+        </div>
+        <div className="jta-student-submit">
+          <span className="jta-muted" role="status">{available.length} {available.length === 1 ? 'lab slot' : 'lab slots'} selected</span>
+          <button className="btn btn-primary" type="submit" disabled={!canSubmit}>{busy ? 'Submitting…' : 'Submit Application'}</button>
+        </div>
+      </form>}
+  </div>
+}
+
+function StudentApplications({ query }) {
+  if (query.error) return <ErrorNotice error={query.error} onRetry={query.reload} />
+  if (!query.data) return <Loading label="Loading your applications…" />
+  if (!query.data.applications.length) return <EmptyState title="No applications yet" />
+  return <section className="jta-student-stack" aria-label="My Applications">
+    {query.data.applications.map(application => {
+      const { offer } = application
+      const { course, term } = offer.courseOffering || {}
+      return <article key={application.id} className="jta-student-card jta-student-stack">
+        <header className="jta-student-offer-title">
+          <div>
+            {course?.courseCode && <p className="jta-student-code">{course.courseCode}</p>}
+            <h2>{course?.name || courseTitle(offer)}</h2>
+            {term?.season && <p className="jta-muted">{[term.season, term.academicYear].filter(Boolean).join(' ')}</p>}
+          </div>
+          <StudentDecision status={application.status} />
+        </header>
+        <dl className="jta-student-academic jta-student-application-dates">
+          <div><dt>Application date</dt><dd>{application.createdAt
+            ? <time dateTime={application.createdAt}>{deadlineText(application.createdAt)}</time> : 'Unavailable'}</dd></div>
+          {offer.reviewDeadline && <div><dt>TA decision deadline</dt>
+            <dd><time dateTime={offer.reviewDeadline}>{deadlineText(offer.reviewDeadline)}</time></dd></div>}
+        </dl>
+        <StudentLabResults labs={offer.labs} application={application} />
+      </article>
+    })}
   </section>
 }
 
 function StudentRecruitment() {
   const [params, setParams] = useSearchParams()
   const showingApplications = params.get('view') === 'applications'
-  const offerId = params.get('offer')
-  const offers = useQuery(showingApplications ? null : root + '/offers')
+  const offerId = showingApplications ? null : params.get('offer')
+  const offers = useQuery(!showingApplications && !offerId ? root + '/offers' : null)
   const applications = useQuery(showingApplications ? root + '/applications/mine' : null)
   const [success, setSuccess] = useState('')
-  return <>
-    <nav className="jta-actions" aria-label="JTA recruitment views">
+  const [search, setSearch] = useState('')
+  return <div className="jta-student jta-student-stack">
+    <nav className="jta-student-tabs" aria-label="JTA recruitment views">
       <button className="btn btn-secondary" type="button" aria-pressed={!showingApplications}
-        onClick={() => { setSuccess(''); setParams({}) }}>Browse offers</button>
+        onClick={() => { setSuccess(''); setParams({}) }}>Browse Offers</button>
       <button className="btn btn-secondary" type="button" aria-pressed={showingApplications}
-        onClick={() => setParams({ view: 'applications' })}>My applications</button>
+        onClick={() => setParams({ view: 'applications' })}>My Applications</button>
     </nav>
-    {success && <Notice tone="success">{success}</Notice>}
-    {showingApplications ? <section className="jta-stack" aria-label="My applications">
-      {applications.error ? <ErrorNotice error={applications.error} onRetry={applications.reload} />
-        : !applications.data ? <Loading label="Loading your applications" />
-        : !applications.data.applications.length ? <EmptyState title="No applications yet" />
-        : applications.data.applications.map(application => {
-          const { course, term } = application.offer.courseOffering || {}
-          return <article key={application.id} className="panel jta-panel jta-stack">
-            <header className="jta-application-course">
-              <h2>{course?.name || courseTitle(application.offer)}</h2>
-              <p>
-                {course?.courseCode && <strong>{course.courseCode}</strong>}
-                {term?.season && <span>{[term.season, term.academicYear].filter(Boolean).join(' ')}</span>}
-              </p>
-            </header>
-            <OfferDeadlines offer={application.offer} />
-            <h3>Requested labs</h3>
-            <ApplicationLabs labs={application.offer.labs} application={application} />
-          </article>
-        })}
-    </section> : <div className={offerId ? 'jta-columns' : 'jta-stack'}>
-      <section className="panel jta-panel jta-stack">
-        <h2>Open offers</h2>
-        <OfferList query={offers} selectedId={offerId} onSelect={id => setParams({ offer: id })} />
-      </section>
-      {offerId && <ApplyToOffer key={offerId} offerId={offerId} onApplied={() => {
-        setSuccess('Application sent.')
-        setParams({ view: 'applications' })
-      }} />}
-    </div>}
-  </>
+    {success && showingApplications && <Notice tone="success">{success}</Notice>}
+    {showingApplications ? <StudentApplications query={applications} />
+      : offerId ? <div className="jta-student-detail jta-student-stack">
+        <a href="?" className="jta-student-back" onClick={event => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+          event.preventDefault()
+          setParams({})
+        }}><Icon name="arrow-left" />Back to offers</a>
+        <ApplyToOffer key={offerId} offerId={offerId} onApplied={() => {
+          setSuccess('Your application was received and is awaiting TA review.')
+          setParams({ view: 'applications' })
+        }} />
+      </div> : <StudentOffers query={offers} search={search} onSearch={setSearch} onSelect={id => setParams({ offer: id })} />}
+  </div>
 }
 
 export default function JTARecruitment() {
   const { user } = useAuth()
   return <div className="page jta-page jta-stack">
-    <PageHeader title="JTA recruitment" />
+    <PageHeader title="JTA recruitment" description={user.role === 'student' ? 'Explore teaching opportunities and apply to become a Junior Teaching Assistant.' : undefined} />
     {user.role === 'student' ? <StudentRecruitment /> : user.role === 'dr' ? <InstructorRecruitment /> : <TARecruitment />}
   </div>
 }

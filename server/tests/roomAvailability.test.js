@@ -1,6 +1,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
+const { updateSlot } = require('../controllers/offeringController');
 const User = require('../models/User');
 const Term = require('../models/Term');
 const Room = require('../models/Room');
@@ -70,13 +72,24 @@ test('when every room is occupied, nothing is available', () => {
 const TERM_ID = '670000000000000000000d01';
 const USER_ID = '670000000000000000000d02';
 
-const chain = (value) => ({ select: () => ({ lean: async () => value, sort: () => ({ lean: async () => value }) }) });
+const chain = value => {
+  const query = {
+    select: () => query, sort: () => query, session: () => query, populate: () => query,
+    lean: async () => value, then: (resolve, reject) => Promise.resolve(value).then(resolve, reject),
+  };
+  return query;
+};
 
 async function startServer(t, { offerings, slots, rooms = ROOMS.map((room) => ({ ...room, _id: room.code })) }) {
   const previousSecret = process.env.JWT_SECRET;
   process.env.JWT_SECRET = 'room-test-secret';
   t.mock.method(User, 'findById', () => ({ select: async () => ({ _id: USER_ID, role: 'student', isActive: true }) }));
   t.mock.method(Term, 'findById', () => chain({ _id: TERM_ID, season: 'Spring', academicYear: '2025-2026' }));
+  t.mock.method(Term, 'find', ({ termStart, termEnd }) => {
+    const match = new Date('2026-12-01') < termStart.$lt && new Date('2026-12-31') >= termEnd.$gte;
+    return chain(match ? [{ _id: TERM_ID, season: 'Winter', academicYear: '2026-2027',
+      termStart: new Date('2026-12-01'), teachingStart: new Date('2026-12-01'), teachingEnd: new Date('2026-12-29') }] : []);
+  });
   const offeringFind = t.mock.method(CourseOffering, 'find', ({ term, isPublished }) => chain(offerings.filter(
     (offering) => (!offering.term || offering.term === term) &&
       (isPublished === undefined || offering.isPublished === isPublished),
@@ -196,4 +209,183 @@ test('invalid term, day or slot is refused with a clear message', async (t) => {
   const badSlot = await fetch(`${base}/availability?term=${TERM_ID}&day=Sunday&slot=9`, { headers });
   assert.equal(badSlot.status, 400);
   assert.match((await badSlot.json()).message, /from 1 to 3/);
+});
+
+test('date-based finder resolves the term and filters registered rooms for the whole range', async (t) => {
+  const rooms = [
+    { _id: 'a', code: 'C1-1', building: 'C1', roomType: 'Lab', capacity: 30 },
+    { _id: 'b', code: 'C1-2', building: 'C1', roomType: 'Lab', capacity: 30 },
+    { _id: 'c', code: 'C1-3', building: 'C1', roomType: 'Classroom', capacity: 40 },
+    { _id: 'd', code: 'C1-4', building: 'C1', roomType: 'Lab', capacity: 10 },
+  ];
+  const { base, headers } = await startServer(t, {
+    rooms,
+    offerings: [{ term: TERM_ID, isPublished: true, slots: ['morning', 'later'] }],
+    slots: [
+      { _id: 'morning', ...slot('Sunday', '08:00', '09:30', 'Y1-1') },
+      { _id: 'later', ...slot('Sunday', '10:00', '11:30', 'C1-1') },
+    ],
+  });
+  const request = path => fetch(base + path, { headers });
+  const options = await (await request('/slot-options?date=2026-12-06')).json();
+  assert.equal(options.term.id, TERM_ID);
+  assert.equal(options.day, 'Sunday');
+  assert.deepEqual(options.roomTypes, ['Classroom', 'Lab']);
+  assert.deepEqual(options.capacities, [10, 30, 40]);
+  assert.deepEqual(options.afterHours, { label: 'After teaching hours', startTime: '11:30', endTime: '24:00' });
+  const criteria = 'date=2026-12-06&building=C1&roomType=Lab&minCapacity=20';
+  const multi = await request('/availability?' + criteria + '&startSlot=1&slotCount=2');
+  assert.equal(multi.status, 200);
+  const result = await multi.json();
+  assert.deepEqual(result.rooms.map(room => room.code), ['C1-2']);
+  assert.deepEqual([result.period.startTime, result.period.endTime], ['08:00', '11:30']);
+  const custom = await (await request('/availability?' + criteria + '&startTime=09:45&endTime=10:15')).json();
+  assert.deepEqual(custom.rooms.map(room => room.code), ['C1-2']);
+  const afterHours = await (await request('/availability?' + criteria + '&mode=afterHours')).json();
+  assert.deepEqual(afterHours.rooms.map(room => room.code), ['C1-1', 'C1-2']);
+  assert.equal((await request('/slot-options?date=2027-01-01')).status, 404);
+  assert.equal((await request('/slot-options?date=2026-02-30')).status, 400);
+  assert.equal((await request('/availability?' + criteria.replace('minCapacity=20', 'minCapacity=x') + '&startSlot=1')).status, 400);
+});
+test('semester search excludes any assigned overlap and offers day-specific after-hours times', async (t) => {
+  const rooms = [
+    { _id: 'one', code: 'C3-201', building: 'C3', roomType: 'Classroom', capacity: 45 },
+    { _id: 'two', code: 'C3-202', building: 'C3', roomType: 'Classroom', capacity: 45 },
+  ];
+  const { base, headers } = await startServer(t, {
+    rooms,
+    offerings: [{ term: TERM_ID, isPublished: true, slots: ['first', 'thursday'] },
+      { term: TERM_ID, isPublished: false, slots: ['second'] }],
+    slots: [
+      { _id: 'first', ...slot('Sunday', '08:00', '09:30', 'C3-201') },
+      { _id: 'second', ...slot('Sunday', '10:00', '11:30', 'C3-202') },
+      { _id: 'thursday', ...slot('Thursday', '16:00', '18:00', 'C3-201') },
+    ],
+  });
+  const options = await (await fetch(base + '/slot-options?term=' + TERM_ID, { headers })).json();
+  assert.equal(options.hasSchedule, true);
+  assert.ok(options.days.includes('Sunday'));
+  assert.equal(options.afterHoursByDay.Sunday.startTime, '11:30');
+  assert.equal(options.afterHoursByDay.Thursday.startTime, '18:00');
+  const url = base + '/availability?term=' + TERM_ID + '&day=Sunday';
+  const single = await (await fetch(url + '&mode=slots&startSlot=1', { headers })).json();
+  assert.deepEqual(single.rooms.map(room => room.code), ['C3-202']);
+  const consecutive = await (await fetch(url + '&mode=slots&startSlot=1&slotCount=2', { headers })).json();
+  assert.deepEqual(consecutive.rooms, []);
+  const custom = await (await fetch(url + '&mode=custom&startTime=09:45&endTime=10:15', { headers })).json();
+  assert.deepEqual(custom.rooms.map(room => room.code), ['C3-201']);
+  const after = await (await fetch(url + '&mode=afterHours', { headers })).json();
+  assert.equal(after.period.startTime, '11:30');
+  assert.equal(after.rooms.length, 2);
+});
+
+test('semester without room assignments exposes an empty timetable and refuses availability results', async (t) => {
+  const { base, headers } = await startServer(t, {
+    offerings: [{ isPublished: true, slots: ['placeholder'] }],
+    slots: [{ _id: 'placeholder', ...slot('Sunday', '08:00', '10:00', 'CSEN202-1-lab') }],
+  });
+  const metadata = await (await fetch(base + '/slot-options?term=' + TERM_ID, { headers })).json();
+  assert.equal(metadata.hasSchedule, false);
+  const response = await fetch(base + '/availability?term=' + TERM_ID + '&day=Sunday&mode=custom&startTime=08:00&endTime=11:00', { headers });
+  assert.equal(response.status, 409);
+  assert.match((await response.json()).message, /No room assignments/);
+});
+test('physical room identity, category filters and unresolved overlaps stay consistent', async (t) => {
+  const rooms = [
+    { _id: 'one', code: 'C3-201', building: 'C3', roomType: 'Classroom', capacity: 45 },
+    { _id: 'two', code: 'C7-203', building: 'C7', roomType: 'Tutorial Room', capacity: 40 },
+    { _id: 'three', code: 'D4.101', building: 'D4', roomType: 'Lab', capacity: 30 },
+    { _id: 'four', code: 'A1-101', building: 'A1', roomType: 'Lecture hall', capacity: 150 },
+    { _id: 'five', code: 'B2-203', building: 'B2', roomType: 'Tutorial Room', capacity: 20 },
+  ];
+  const assigned = { _id: 'tutorial', roomId: 'one', ...slot('Sunday', '08:00', '10:00', 'outdated cached label') };
+  const unresolved = { _id: 'unresolved', ...slot('Sunday', '12:00', '14:00', 'CSEN1001-1-lab') };
+  const { base, headers } = await startServer(t, {
+    rooms, offerings: [{ term: TERM_ID, slots: ['tutorial', 'unresolved'] }], slots: [assigned, unresolved],
+  });
+  const search = (interval, filters = '') => fetch(base + '/availability?term=' + TERM_ID
+    + '&day=Sunday&mode=custom&' + interval + filters, { headers });
+  const morning = 'startTime=08:00&endTime=10:00';
+  const filters = '&building=C&roomType=Tutorial%20Room&minCapacity=40';
+  const first = await (await search(morning, filters)).json();
+  assert.deepEqual(first.rooms.map(room => room.code), ['C7-203']);
+  assert.equal(first.rooms[0].building, 'C');
+  assert.equal(first.rooms[0].roomType, 'Tutorial Room');
+  assert.equal((await (await search(morning, filters.replace('40', '50'))).json()).rooms.length, 0);
+  for (const [building, code] of [['A', 'A1-101'], ['B', 'B2-203'], ['D', 'D4.101']]) {
+    assert.deepEqual((await (await search(morning, '&building=' + building)).json()).rooms.map(room => room.code), [code]);
+  }
+  assigned.roomId = 'two';
+  const moved = await (await search(morning, filters)).json();
+  assert.deepEqual(moved.rooms.map(room => room.code), ['C3-201']);
+  for (const interval of ['startTime=12:00&endTime=14:00', 'startTime=11:30&endTime=12:15']) {
+    const response = await search(interval, filters);
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).message, /unresolved room/);
+  }
+});
+
+test('physical allocator requires compatible type, adequate capacity and a free time', () => {
+  const { availableRoomFor, indexRooms, roomAssignmentProblem } = require('../services/physicalRooms');
+  const rooms = [
+    { _id: '1', code: 'C3-201', roomType: 'Classroom', capacity: 45 },
+    { _id: '2', code: 'H1', roomType: 'Lecture hall', capacity: 200 },
+    { _id: '3', code: 'D4.101', roomType: 'Lab', capacity: 30 },
+  ];
+  const inventory = indexRooms(rooms);
+  const candidate = { ...slot('Monday', '09:00', '10:00', ''), type: 'lecture', capacity: 40 };
+  assert.equal(availableRoomFor(candidate, inventory, []).code, 'H1');
+  assert.equal(availableRoomFor(candidate, inventory, [slot('Monday', '08:00', '09:30', 'H1')]), undefined);
+  assert.equal(availableRoomFor(candidate, inventory, [slot('Monday', '08:00', '09:00', 'H1')]).code, 'H1');
+  assert.match(roomAssignmentProblem(candidate, rooms[0]), /Lecture Hall/);
+  assert.equal(availableRoomFor({ ...candidate, type: 'lab' }, inventory, []), undefined);
+});
+test('Course Offerings room edit immediately changes the availability results', async (t) => {
+  const offeringId = '670000000000000000000101';
+  const slotId = '670000000000000000000102';
+  const otherSlotId = '670000000000000000000103';
+  const rooms = [
+    { _id: 'old', code: 'C3-201', building: 'C3', roomType: 'Classroom', capacity: 45 },
+    { _id: 'next', code: 'C7-203', building: 'C7', roomType: 'Tutorial Room', capacity: 40 },
+    { _id: 'conflict', code: 'C7-204', building: 'C7', roomType: 'Tutorial Room', capacity: 40 },
+    { _id: 'small', code: 'C7-205', building: 'C7', roomType: 'Tutorial Room', capacity: 10 },
+    { _id: 'lab', code: 'D4.101', building: 'D4', roomType: 'Lab', capacity: 30 },
+  ];
+  const offering = { _id: offeringId, term: TERM_ID, slots: [slotId, otherSlotId], instructors: [], isPublished: true };
+  const record = {
+    _id: slotId, ...slot('Sunday', '08:00', '10:00', 'C3-201'), roomId: 'old',
+    type: 'tutorial', groupNumber: 1, capacity: 30, assignedCount: 0,
+    toObject() { return { ...this }; }, async save() {},
+  };
+  const other = { _id: otherSlotId, ...slot('Sunday', '09:30', '11:00', 'C7-204'), roomId: 'conflict' };
+  const { base, headers } = await startServer(t, { offerings: [offering], slots: [record, other], rooms });
+  t.mock.method(CourseOffering, 'findById', () => chain(offering));
+  t.mock.method(Slot, 'findById', () => chain(record));
+  t.mock.method(mongoose.connection, 'transaction', work => work({}));
+  t.mock.method(Room.collection, 'updateMany', async () => ({ matchedCount: 1 }));
+  const edit = room => new Promise(resolve => updateSlot({ params: { id: offeringId, slotId }, body: { room } }, {
+    status(code) { this.code = code; return this; },
+    json(body) { resolve({ status: this.code, body }); return this; },
+  }));
+  const search = async () => (await (await fetch(base + '/availability?term=' + TERM_ID
+    + '&day=Sunday&mode=custom&startTime=08:00&endTime=10:00&roomType=Tutorial%20Room', { headers })).json())
+    .rooms.map(room => room.code);
+  assert.ok(!(await search()).includes('C3-201'));
+  for (const [room, reason] of [
+    ['CSEN1001-1-tutorial', /physical room/],
+    ['C7-205', /enough recorded seats/],
+    ['D4.101', /requires a Tutorial Room/],
+    ['C7.204', /already occupied/],
+  ]) {
+    const result = await edit(room);
+    assert.equal(result.status, 400);
+    assert.match(result.body.message, reason);
+  }
+  const edited = await edit('C7-203');
+  assert.equal(edited.status, 200);
+  assert.equal(record.roomId, 'next');
+  assert.equal(record.room, 'C7-203');
+  const available = await search();
+  assert.ok(available.includes('C3-201'));
+  assert.ok(!available.includes('C7-203'));
 });

@@ -1,3 +1,4 @@
+const { normalizeRoomCode } = require('../utils/roomAvailability');
 const idOf = value => String(value?._id ?? value);
 
 function offeringConflicts(offerings) {
@@ -29,7 +30,10 @@ function offeringConflicts(offerings) {
                 const other = entry.slot;
                 if (idOf(slot) === idOf(other) || slot.startTime >= other.endTime || other.startTime >= slot.endTime) continue;
                 const resources = [];
-                if (slot.room?.trim().toLowerCase() === other.room?.trim().toLowerCase()) resources.push(`Room ${slot.room}`);
+                const sameRoom = slot.roomId && other.roomId
+                    ? idOf(slot.roomId) === idOf(other.roomId)
+                    : normalizeRoomCode(slot.room) && normalizeRoomCode(slot.room) === normalizeRoomCode(other.room);
+                if (sameRoom) resources.push(`Room ${slot.room}`);
                 if (slot.instructor && other.instructor && idOf(slot.instructor) === idOf(other.instructor)) {
                     resources.push(`Instructor ${slot.instructor.fullName || other.instructor.fullName || ''}`.trim());
                 }

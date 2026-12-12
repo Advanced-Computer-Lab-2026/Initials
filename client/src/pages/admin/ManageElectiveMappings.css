@@ -1,215 +1,244 @@
-.elective-mapping-layout {
+.career-admin { max-width: 78rem; margin-inline: auto; }
+.career-admin-panel, .career-admin-fields {
   display: grid;
-  grid-template-columns: minmax(15rem, 21rem) minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-5);
+  gap: var(--space-4);
+  min-width: 0;
 }
-
-.elective-section-heading {
+.career-admin-panel h2, .career-admin-panel h3, .career-admin-panel p, .career-admin-dialog h2,
+.career-admin-dialog p { margin: 0; }
+.career-admin-panel h2, .career-admin-dialog h2 { font-size: 1.2rem; }
+.career-admin-panel h3 { font-size: 1rem; }
+.career-admin-panel p, .career-admin-dialog p { overflow-wrap: anywhere; }
+.career-admin-heading, .career-admin-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2) var(--space-3);
 }
+.career-admin-heading { justify-content: space-between; }
+.career-admin-heading > div:first-child { min-width: 0; }
+.career-admin-heading :is(h2, h3) + p { margin-top: var(--space-1); }
+.career-admin .btn, .career-admin-dialog .btn { min-height: 2.2rem; padding: 0.35rem 0.65rem; }
+.career-admin .btn svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+.career-admin-danger { color: var(--danger); border: 1px solid var(--border-subtle); background: var(--bg-surface); }
+.career-admin-danger:hover:not(:disabled) { background: var(--danger-soft); }
+.career-admin-card {
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+}
+.career-admin-counts { color: var(--accent); font-size: 0.85rem; margin-top: var(--space-2) !important; }
+.career-admin-table {
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+}
+.career-admin-table table { width: 100%; border-collapse: collapse; }
+.career-admin-table th, .career-admin-table td { text-align: start; padding: var(--space-2) var(--space-3); }
+.career-admin-table thead { background: var(--bg-raised); }
+.career-admin-table tbody tr + tr { border-top: 1px solid var(--border-subtle); }
+.career-admin-pagination { justify-content: flex-end; }
+.career-admin-picker { display: grid; min-width: 0; gap: var(--space-1); }
+.career-admin-search { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1); }
+.career-admin-search > button svg { width: 1rem; height: 1rem; transform: rotate(90deg); }
+.career-admin-options {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + var(--space-1));
+  z-index: 5;
+  max-height: 12rem;
+  overflow: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-pop);
+}
+.career-admin-dialog .career-admin-options { position: static; grid-column: 1 / -1; box-shadow: none; }
+.career-admin-options > button {
+  display: block;
+  width: 100%;
+  text-align: start;
+  padding: 0.45rem 0.65rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  background: transparent;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.career-admin-options > button:is(:hover,:focus-visible) { background: var(--accent-soft); }
+.career-admin-options > p { padding: var(--space-2); }
+.career-admin-tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.career-admin-tags li { min-width: 0; }
+.career-admin-tags button {
+  color: var(--accent);
+  background: var(--accent-soft);
+  font: inherit;
+  font-size: 0.85rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 0.25rem 0.5rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.career-admin-tags button[data-invalid="true"], .career-admin-warning {
+  color: var(--warning);
+  background: var(--warning-soft);
+}
+.career-admin-warning { padding: var(--space-2); border-radius: var(--radius-sm); }
+.career-admin-save { border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
+.career-admin fieldset, .career-admin-dialog fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.career-admin-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(34rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  background: var(--bg-surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-5);
+}
+.career-admin-dialog::backdrop { background: var(--overlay); }
+.career-admin-dialog form, .career-admin-dialog fieldset { display: grid; gap: var(--space-3); }
+.career-admin-dialog fieldset > label { display: grid; gap: var(--space-3); }
+.career-admin-dialog .career-admin-actions { justify-content: flex-end; }
 
-.elective-section-heading :is(h2, h3) {
-  margin: 0;
+@media (max-width: 38rem) {
+  .career-admin-card { padding: var(--space-3); }
+  .career-admin-table .career-admin-actions { min-width: 8rem; }
 }
 
-.elective-mapping-editor section > .elective-section-heading {
-  margin: 0 0 var(--space-3);
-}
-
-.elective-mapping-editor .elective-mapping-skills > .elective-section-heading {
-  margin: 0;
-}
-
-.elective-catalogue-sections {
+.career-admin-summary {
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
 }
-
-.elective-catalogue-sections header {
-  display: grid;
-  gap: var(--space-1);
-  padding-bottom: var(--space-3);
-}
-
-.elective-catalogue-sections header :is(h2, p) {
-  margin: 0;
-}
-
-.elective-catalogue-sections > .elective-section-heading {
-  padding-block: var(--space-3);
-  border-top: 1px solid var(--border-subtle);
-}
-
-.elective-catalogue-sections > .elective-section-heading:last-child {
-  padding-bottom: 0;
-}
-
-.elective-section-actions .elective-remove-action {
-  border-color: var(--accent);
+.career-admin-summary > div {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
   background: var(--accent-soft);
   color: var(--accent);
 }
-
-.elective-catalogue-drawer {
-  position: fixed;
-  inset: 0 0 0 auto;
-  box-sizing: border-box;
-  width: min(100%, 27rem);
-  max-width: none;
-  max-height: none;
-  height: 100dvh;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-left: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  color: var(--text);
-  box-shadow: var(--shadow-pop);
-}
-
-.elective-catalogue-drawer::backdrop {
-  background: rgb(0 0 0 / 35%);
-}
-
-.elective-catalogue-drawer[open] {
-  animation: elective-catalogue-enter 220ms ease-out;
-}
-
-.elective-catalogue-form {
+.career-admin-summary dt { font-size: 0.875rem; font-weight: 600; }
+.career-admin-summary dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.career-admin-dashboard-grid {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
-  padding: var(--space-5);
 }
-
-.elective-catalogue-form header {
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.elective-catalogue-form .form-grid {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@keyframes elective-catalogue-enter {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .elective-catalogue-drawer[open] { animation: none; }
-}
-
-.elective-section-actions,
-.elective-catalogue-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.elective-catalogue-actions {
-  margin-top: var(--space-3);
-}
-
-.elective-mapping-catalogue .search-field {
-  width: 100%;
-  min-width: 0;
-}
-
-.elective-mapping-courses {
+.career-admin-action-card {
   display: grid;
-  gap: 0;
-  max-height: 65vh;
-  overflow-y: auto;
+  justify-items: start;
+  align-content: start;
+  gap: var(--space-3);
+}
+.career-admin-action-card h2 { margin: 0 0 var(--space-1); font-size: 1.1rem; }
+.career-admin-action-card p { margin: 0; }
+.career-admin-action-icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: var(--radius-sm);
+}
+.career-admin-action-icon svg { width: 1.25rem; height: 1.25rem; }
+.career-admin-action-card > .btn { align-self: end; }
+.career-admin-back { justify-self: start; }
+.career-admin-select { display: grid; gap: var(--space-1); }
+.career-admin-derived { border-top: 1px solid var(--border-subtle); padding-top: var(--space-2); }
+.career-admin-derived summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.career-admin-derived p { margin-top: var(--space-1); }
+
+@media (max-width: 40rem) {
+  .career-admin-dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+  .career-admin-summary { gap: var(--space-1); }
+  .career-admin-summary > div { padding: var(--space-2); }
+  .career-admin-summary dt { font-size: 0.75rem; }
+}
+
+.career-admin-panel { width: 100%; max-width: 64rem; margin-inline: auto; gap: var(--space-4); }
+.career-admin-back {
+  display: inline-flex; align-items: center; gap: var(--space-1); justify-self: start;
+  color: var(--accent); font-size: 0.875rem; font-weight: 600; text-decoration: none;
+}
+.career-admin-back:hover { text-decoration: underline; }
+.career-admin-back svg, .career-admin-table-search svg, .career-admin-derived svg {
+  width: 1rem; height: 1rem; flex-shrink: 0;
+}
+.career-admin-panel .career-admin-view-header h2 { font-size: clamp(1.25rem, 2.4vw, 1.65rem); }
+.career-admin-view-header p { margin-top: var(--space-1); }
+.career-admin-table-toolbar {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: var(--space-2) var(--space-4);
+}
+.career-admin-table-search { position: relative; width: min(100%, 22rem); }
+.career-admin-table-search svg {
+  position: absolute; inset-inline-start: 0.75rem; top: 50%; transform: translateY(-50%);
+  color: var(--text-muted); pointer-events: none;
+}
+.career-admin-table-search input { width: 100%; padding-inline-start: 2.25rem; }
+.career-admin-table .career-admin-row-actions { text-align: center; }
+.career-admin-row-actions .career-admin-actions { justify-content: center; flex-wrap: nowrap; white-space: nowrap; }
+.career-admin-table .career-admin-elective-count { text-align: center; white-space: nowrap; overflow-wrap: normal; padding-inline: var(--space-5); }
+.career-admin-table th { overflow-wrap: anywhere; }
+.career-admin-table tbody th { font-weight: 600; }
+.career-admin-search { position: relative; display: block; min-width: 0; }
+.career-admin-search input { width: 100%; padding-inline-end: 2.5rem; }
+.career-admin-picker-toggle {
+  position: absolute; inset-inline-end: 0.4rem; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; width: 2rem; height: 2rem;
+  background: transparent; border: 0; border-radius: var(--radius-sm);
+  color: var(--text-muted); cursor: pointer;
+}
+.career-admin-picker-toggle svg { width: 1rem; height: 1rem; transform: rotate(90deg); }
+.career-admin-picker-toggle[aria-expanded="true"] svg { transform: rotate(-90deg); }
+.career-admin-picker-toggle:hover { background: var(--accent-soft); color: var(--accent); }
+.career-admin-dialog .career-admin-options { margin-top: var(--space-1); }
+.career-admin-panel .career-admin-card { padding: clamp(1rem, 2.2vw, 1.5rem); }
+.career-admin-selection, .career-admin-associated { display: grid; gap: var(--space-3); }
+.career-admin-associated h3 { font-weight: 650; }
+.career-admin-selection > .career-admin-picker { width: 100%; }
+.career-admin-panel :is(input[type="search"], select) { min-height: 2.625rem; }
+.career-admin-form-footer { justify-content: flex-end; border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
+.career-admin-form-footer .btn-primary:disabled {
+  opacity: 1; background: var(--bg-raised); color: var(--text-muted); border-color: var(--border-subtle);
+}
+.career-admin-item-warning { display: block; color: var(--warning); font-size: 0.8rem; }
+.career-admin-derived summary {
+  display: flex; align-items: center; gap: var(--space-2); list-style: none;
+}
+.career-admin-derived summary::-webkit-details-marker { display: none; }
+.career-admin-derived[open] summary svg { transform: rotate(90deg); }
+.career-admin-derived summary + p { margin-top: var(--space-2); }
+
+.career-admin-table-toolbar-fill {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.career-admin-table-toolbar-fill .career-admin-table-search { width: 100%; }
+.career-admin-table-toolbar-fill .btn { min-height: 2.625rem; }
+.career-admin-derived-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-2);
   margin: var(--space-3) 0 0;
   padding: 0;
   list-style: none;
 }
-
-.elective-mapping-courses button {
-  display: grid;
-  width: 100%;
-  gap: var(--space-1);
-  padding: var(--space-3);
-  border: 0;
-  border-bottom: 1px solid var(--border-subtle);
-  border-inline-start: 3px solid transparent;
-  background: var(--bg-surface);
-  color: var(--text);
-  text-align: start;
-  cursor: pointer;
-}
-
-.elective-mapping-courses button span {
-  color: var(--text-muted);
+.career-admin-derived-list li {
+  padding: 0.35rem var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  overflow-wrap: anywhere;
   font-size: 0.875rem;
-}
-
-.elective-mapping-courses button:hover,
-.elective-mapping-courses button[aria-pressed="true"] {
-  border-inline-start-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.elective-mapping-courses button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
-}
-
-.elective-mapping-editor,
-.elective-mapping-skills {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.elective-mapping-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.elective-mapping-heading :is(p, h2),
-.elective-mapping-skills :is(h3, p) {
-  margin: 0;
-}
-
-.elective-mapping-fieldset {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.elective-mapping-fieldset legend {
-  margin-bottom: var(--space-2);
-  padding: 0;
-  font-weight: 650;
-}
-
-.elective-mapping-skills {
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--border-subtle);
-}
-
-.elective-mapping-choices {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: var(--space-2);
-}
-
-@media (max-width: 760px) {
-  .elective-mapping-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .elective-mapping-courses {
-    max-height: 35vh;
-  }
 }

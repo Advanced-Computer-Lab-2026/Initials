@@ -1,3 +1,4 @@
+const { loadCareerExplorer } = require('../services/careerExplorerService');
 const careerRecommendations = require('../services/careerRecommendationService');
 const CareerPreference = require('../models/CareerPreference');
 const electiveMappings = require('../services/electiveMappingService');
@@ -108,6 +109,75 @@ exports.savePreference = async (req, res, next) => {
     ).lean();
 
     return res.json(toPreference(saved));
+  } catch (error) {
+    return handle(error, res, next);
+  }
+};
+
+exports.getCareerExplorer = async (req, res, next) => {
+  try {
+    return res.json(await loadCareerExplorer(req.user._id));
+  } catch (error) {
+    return handle(error, res, next);
+  }
+};
+exports.getManagementCatalogue = async (_req, res, next) => {
+  try {
+    return res.json(await careerCatalogue.getManagementCatalogue());
+  } catch (error) {
+    return handle(error, res, next);
+  }
+};
+
+exports.updateCareerPath = async (req, res, next) => {
+  try {
+    await careerCatalogue.updateCareerPath(req.params.pathId, req.body);
+    return res.status(204).end();
+  } catch (error) {
+    return handle(error, res, next);
+  }
+};
+
+exports.saveSkill = async (req, res, next) => {
+  try {
+    await careerCatalogue.saveSkill(req.params.skillId, req.body);
+    return res.status(req.params.skillId ? 204 : 201).end();
+  } catch (error) {
+    return handle(error, res, next);
+  }
+};
+
+exports.deactivateSkill = async (req, res, next) => {
+  try {
+    await careerCatalogue.deactivateSkill(req.params.skillId);
+    return res.status(204).end();
+  } catch (error) {
+    return handle(error, res, next);
+  }
+};
+
+exports.updatePathMapping = async (req, res, next) => {
+  try {
+    await electiveMappings.updatePathMapping(req.params.courseId, req.params.pathId, req.body);
+    return res.status(204).end();
+  } catch (error) {
+    return handle(error, res, next);
+  }
+};
+
+exports.saveElectiveSkills = async (req, res, next) => {
+  try {
+    await electiveMappings.saveElectiveSkills(req.params.courseId, req.body);
+    return res.status(204).end();
+  } catch (error) {
+    return handle(error, res, next);
+  }
+};
+
+exports.saveCareerElectives = async (req, res, next) => {
+  try {
+    await electiveMappings.saveCareerElectives(req.params.pathId, req.body);
+    return res.status(204).end();
   } catch (error) {
     return handle(error, res, next);
   }

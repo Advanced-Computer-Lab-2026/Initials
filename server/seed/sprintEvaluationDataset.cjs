@@ -5,11 +5,12 @@ const { requiredSessionsOf, findOverlap } = require('../utils/groupRules');
 const { calculateAllowance, calculateBachelorEligibility } = require('../services/advisingEligibility');
 const { calculateCost, checkEligibility } = require('../services/extraHoursRules');
 const { courseCategory } = require('../services/bachelorProjectService');
+const { indexRooms, availableRoomFor } = require('../services/physicalRooms');
 const M = name => m.model(name);
 const id = () => new m.Types.ObjectId();
 const key = value => String(value?._id || value);
 
-async function buildDataset(courses, terms) {
+async function buildDataset(courses, terms, rooms) {
  const now = new Date();
  const at = days => new Date(now.getTime() - days * 86400000);
  const data = new Map();
@@ -19,6 +20,20 @@ async function buildDataset(courses, terms) {
    const object = doc.toObject({ virtuals: false });
    const rows = data.get(Model.collection.name) || []; rows.push(object); data.set(Model.collection.name, rows);
    return object;
+ };
+ const inventory = indexRooms(rooms);
+ const roomsInUse = new Map();
+ const addPhysicalSlot = (term, fields, courseCode) => {
+   const occupied = roomsInUse.get(key(term)) ?? [];
+   const selectedRoom = availableRoomFor(fields, inventory, occupied);
+   if (!selectedRoom) {
+     throw Error('No compatible free room for ' + courseCode + ' ' + fields.type + ' group ' + fields.groupNumber
+       + ' on ' + fields.day + ' ' + fields.startTime + ' (' + fields.capacity + ' seats). No dataset was applied.');
+   }
+   const slot = add('Slot', { ...fields, room: selectedRoom.code, roomId: selectedRoom._id });
+   occupied.push(slot);
+   roomsInUse.set(key(term), occupied);
+   return slot;
  };
  const byCode = new Map(courses.map(c => [c.courseCode, c]));
  const C = code => { const course = byCode.get(code); if (!course) throw Error(`Catalogue course missing: ${code}`); return course; };
@@ -83,7 +98,7 @@ async function buildDataset(courses, terms) {
          const free=Array.from({length:36},(_,i)=>i).filter(i=>!occupied.has(i));
          position=free[(free.indexOf(position)+Math.floor(free.length/2))%free.length];
        }
-       const slot=add('Slot',{type,groupNumber:number,...timeFor(position),room:`${course.courseCode.replace(/\s/g,'')}-${group}-${type}`,capacity:40,assignedCount:0,instructor:type==='lecture'?team.dr._id:team.ta._id});
+       const slot=addPhysicalSlot(term,{type,groupNumber:number,...timeFor(position),capacity:40,assignedCount:0,instructor:type==='lecture'?team.dr._id:team.ta._id},course.courseCode);
        slotMap.set(key(slot),slot);offering.slots.push(slot._id);selected.push(slot._id);
        if(type==='lecture'){const list=selectionMap.get(`${key(offering)}:lecture:${group}`)||[];list.push(slot._id);selectionMap.set(`${key(offering)}:lecture:${group}`,list);}
      }
@@ -164,10 +179,10 @@ async function buildDataset(courses, terms) {
  const full=student('Amr Lotfy',6,'Assigned the final seat of an alternative lecture',{failed:['CSEN 602']});schedule(full,['CSEN 602']);
  // A real reservation makes the alternative full; another alternative intentionally clashes.
  const operating=offer('CSEN 602');const original=slotMap.get(key(malak.schedule.courses[0].lectureSlots[0]));
- const fullSlot=add('Slot',{...original,_id:id(),groupNumber:4,day:'Thursday',startTime:'18:00',endTime:'20:00',room:'C7-204',capacity:1,assignedCount:0});
+ const fullSlot=addPhysicalSlot(current,{...original,_id:id(),groupNumber:4,day:'Thursday',startTime:'18:00',endTime:'20:00',room:undefined,roomId:undefined,capacity:1,assignedCount:0},'CSEN 602');
  slotMap.set(key(fullSlot),fullSlot);operating.slots.push(fullSlot._id);full.schedule.courses[0].lectureSlots=[fullSlot._id];
  const clashAgainst=slotMap.get(key(malak.schedule.courses[1].labSlots[0]));
- const clashSlot=add('Slot',{...original,_id:id(),groupNumber:5,day:clashAgainst.day,startTime:clashAgainst.startTime,endTime:clashAgainst.endTime,room:'C7-205',capacity:20,assignedCount:0});slotMap.set(key(clashSlot),clashSlot);operating.slots.push(clashSlot._id);
+ const clashSlot=addPhysicalSlot(current,{...original,_id:id(),groupNumber:5,day:clashAgainst.day,startTime:clashAgainst.startTime,endTime:clashAgainst.endTime,room:undefined,roomId:undefined,capacity:20,assignedCount:0},'CSEN 602');slotMap.set(key(clashSlot),clashSlot);operating.slots.push(clashSlot._id);
  function slotRequest(entry,index,status='Pending',note='Prefer a later group because of commuting.'){
    const assignment=entry.schedule.courses[index];const o=[...offeringMap.values()].find(o=>key(o)===key(assignment.courseOffering));
    const field=assignment.lectureSlots.length?'lectureSlots':assignment.labSlots.length?'labSlots':'tutorialSlots';

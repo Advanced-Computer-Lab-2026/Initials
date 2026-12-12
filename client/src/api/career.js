@@ -46,3 +46,38 @@ export async function saveElectiveMapping(courseId, mapping) {
   const { data } = await api.put(`/career/mappings/${courseId}`, mapping, { feedback: false })
   return data
 }
+
+export async function getCareerExplorer({ signal } = {}) {
+  const { data } = await api.get('/career/explorer', { signal })
+  return data
+}
+
+export async function getCareerManagement({ signal } = {}) {
+  const { data } = await api.get('/career/management', { signal })
+  return data
+}
+
+export function updateCareerPath(pathId, body) {
+  return api.patch('/career-paths/' + pathId, body, { feedback: false })
+}
+
+export function saveCareerSkill(skillId, body) {
+  return skillId ? api.patch('/career/skills/' + skillId, body, { feedback: false })
+    : api.post('/career/skills', body, { feedback: false })
+}
+
+export function deactivateCareerSkill(skillId) {
+  return api.delete('/career/skills/' + skillId, { feedback: false })
+}
+
+export function updateElectivePathMapping(courseId, pathId, body) {
+  return api.patch('/career/mappings/' + courseId + '/paths/' + pathId, body, { feedback: false })
+}
+
+export function saveElectiveSkills(courseId, body) {
+  return api.put('/career/mappings/' + courseId + '/skills', body, { feedback: false })
+}
+
+export function saveCareerElectives(pathId, body) {
+  return api.put('/career-paths/' + pathId + '/electives', body, { feedback: false })
+}

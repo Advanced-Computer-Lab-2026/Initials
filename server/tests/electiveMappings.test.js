@@ -131,6 +131,14 @@ test('an admin can create and edit a catalogue mapping that changes the student 
   const route = `mappings/${courseId}`;
   const initial = { careerPathIds: [path, otherPath], skillIds: [skill, outsideSkill] };
   assert.equal((await request('mappings', student)).status, 403);
+  for (const [endpoint, method] of [
+    ['/career/management', 'GET'], ['/career-paths/' + path, 'PATCH'],
+    ['/career/skills', 'POST'], ['/career/skills/' + skill, 'PATCH'], ['/career/skills/' + skill, 'DELETE'],
+  ]) {
+    const body = method === 'GET' ? undefined : {};
+    assert.equal((await request(endpoint, null, method, body)).status, 401);
+    assert.equal((await request(endpoint, student, method, body)).status, 403);
+  }
   const listed = await request('mappings', admin);
   assert.deepEqual(listed.body.map((item) => item.courseCode), [course.courseCode, legacyDemo.courseCode]);
   published.delete(legacyDemo._id);
